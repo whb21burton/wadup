@@ -6,6 +6,9 @@ import { supabase } from '../../lib/supabase';
 import { CATEGORY_LABELS, formatTime } from '../../lib/data';
 import { socialDevelopmentEnabled } from '../../lib/social-development';
 import ProfileSettings from '../../components/ProfileSettings';
+import HomeSettings from '../../components/HomeSettings';
+import FoodRatingPhoto from '../../components/FoodRatingPhoto';
+import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 
 const AVATAR_COLORS = ['#FF4500', '#00E5FF', '#FFD700', '#7cffb0', '#ff6fb0', '#9b8cff'];
 function avatarColor(username) {
@@ -24,7 +27,7 @@ const TABS = [
   { id: 'checkins', label: 'Check-ins' },
   { id: 'saved',    label: 'Saved Places' },
   { id: 'photos',   label: 'Photos' },
-  ...(socialDevelopmentEnabled ? [{ id:'events',label:'Saved Events' },{ id:'settings',label:'Settings' }] : []),
+  ...(socialDevelopmentEnabled ? [{ id:'expertise',label:'Food Expertise' },{ id:'events',label:'Saved Events' },{ id:'settings',label:'Settings' }] : []),
 ];
 const PRIVATE_TABS = new Set(['checkins','saved','events','settings']);
 
@@ -46,6 +49,7 @@ export default function UserProfile() {
   const [photos,       setPhotos]       = useState(null);
   const [savedEvents,  setSavedEvents]  = useState(null);
   const [privateStats, setPrivateStats] = useState(null);
+  const [expertise,setExpertise] = useState(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -67,17 +71,19 @@ export default function UserProfile() {
     setProfile(null);
     setReviews(null);
     setPhotos(null);
+    setExpertise(null);
     const fields = 'id, username, city, is_local' + (socialDevelopmentEnabled ? ', display_name, biography, public_hometown, avatar_path' : '');
     (async () => {
       const {data:profileData,error} = await supabase.from('profiles').select(fields).eq('username',username).single();
       if (cancelled) return;
       if (error || !profileData) { setNotFound(true); setLoading(false); return; }
-      const [{count:reviews},{count:photos}] = await Promise.all([
+      const [{count:reviews},{count:photos},{data:verifiedLocal}] = await Promise.all([
         supabase.from('reviews').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
         supabase.from('venue_photos').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
+        socialDevelopmentEnabled ? supabase.rpc('wadup_public_local',{member:profileData.id}) : {},
       ]);
       if (cancelled) return;
-      setProfile(profileData);
+      setProfile({...profileData,is_local:socialDevelopmentEnabled ? Boolean(verifiedLocal) : profileData.is_local});
       setStats({reviews:reviews || 0, photos:photos || 0});
       setLoading(false);
     })();
@@ -106,9 +112,13 @@ export default function UserProfile() {
     let cancelled = false;
     const save = setter => ({data}) => { if (!cancelled) setter(data || []); };
     if (activeTab === 'reviews' && reviews === null) {
-      supabase.from('reviews').select('id, overall_rating, subcategory_ratings, tags, content, created_at, venues(id, name, category, subcategory)')
+      const legacy = supabase.from('reviews').select('id, overall_rating, subcategory_ratings, tags, content, created_at, venues(id, name, category, subcategory)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(save(setReviews));
+      if (socialDevelopmentEnabled) {
+        const visits = supabase.from('rating_visits').select(ratingVisitFields+',venues(id,name,category,subcategory)')
+          .eq('user_id',profile.id).eq('imported',false).order('created_at',{ascending:false}).limit(200);
+        Promise.all([visits,legacy]).then(([a,b])=>save(setReviews)({data:formatRatingVisits(a.data,b.data)}));
+      } else legacy.then(save(setReviews));
     } else if (activeTab === 'checkins' && isOwner && checkins === null) {
       supabase.from('checkins').select('id, created_at, venues(id, name, city, state)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
@@ -124,9 +134,11 @@ export default function UserProfile() {
     } else if (activeTab === 'events' && socialDevelopmentEnabled && isOwner && savedEvents === null) {
       supabase.from('saved_events').select('event_key, event_name, event_date, event_time, lat, lng')
         .eq('user_id',profile.id).order('event_date').order('event_time').then(save(setSavedEvents));
+    } else if (activeTab === 'expertise' && socialDevelopmentEnabled && expertise === null) {
+      supabase.rpc('wadup_food_progress',{member:profile.id}).then(save(setExpertise));
     }
     return () => { cancelled = true; };
-  }, [activeTab, profile, isOwner, reviews, checkins, savedVenues, photos, savedEvents]);
+  }, [activeTab, profile, isOwner, reviews, checkins, savedVenues, photos, savedEvents, expertise]);
 
   const goToTab = (tabId) => {
     setActiveTab(tabId);
@@ -208,7 +220,9 @@ export default function UserProfile() {
                       <span className="review-date">{formatDate(r.created_at)}</span>
                     </div>
                     <div className="review-rating-line">
-                      <span className="review-overall-rating">{(r.overall_rating || 0).toFixed(1)}/10</span>
+                      {r.overall_rating != null && <span className="review-overall-rating">
+                        {r.visitRating && (r.kind==='bar'?'Bar ':'Restaurant ')}{Number(r.overall_rating).toFixed(1)}/10
+                      </span>}
                     </div>
                     {socialDevelopmentEnabled && Object.entries(r.subcategory_ratings || {}).map(([category,rating]) =>
                       <div key={category} className="review-tag">{category} · {Number(rating).toFixed(1)}/10</div>)}
@@ -218,6 +232,13 @@ export default function UserProfile() {
                       </div>
                     )}
                     {r.content && <p className="review-content">{r.content}</p>}
+                    {r.foodVisits?.map(food=><FoodRatingPhoto key={food.id} rating={food}
+                      token={isOwner ? session.access_token : null} onUploaded={photo_path=>{
+                        setReviews(current=>current?.map(entry=>entry.id===r.id
+                          ? {...entry,foodVisits:entry.foodVisits.map(item=>item.id===food.id ? {...item,photo_path} : item)}
+                          : entry));
+                        setExpertise(null);
+                      }}/>)}
                   </div>
                 ))}
               </div>
@@ -287,18 +308,38 @@ export default function UserProfile() {
               </div>
             )
           )}
+          {activeTab === 'expertise' && socialDevelopmentEnabled && (
+            expertise === null ? <div className="cover-spin"/> :
+              <div className="reviews-list">{expertise.filter(food=>isOwner || food.earned || food.rating_count).map(food=>
+                <div key={food.specialty} className="review-card">
+                  <strong>{food.earned ? 'Pro '+food.label+' Rater' : food.label}</strong>
+                  <p>{food.rating_count} of {food.required_ratings} photo-backed food ratings</p>
+                  <p>{food.restaurant_count} of {food.required_restaurants} restaurant locations</p>
+                </div>
+              )}{!isOwner && !expertise.some(food=>food.earned || food.rating_count) && <p>No qualifying food ratings yet.</p>}</div>
+          )}
           {activeTab === 'settings' && socialDevelopmentEnabled && isOwner && (
-            <ProfileSettings key={profile.id} profile={profile} token={session.access_token}
-              onUpdate={fields => setProfile(current => current?.id === profile.id ? {...current,...fields} : current)} />
+            <>
+              <ProfileSettings key={profile.id} profile={profile} token={session.access_token}
+                onUpdate={fields => setProfile(current => current?.id === profile.id ? {...current,...fields} : current)} />
+              <HomeSettings key={profile.id} token={session.access_token}
+                onStatusChange={is_local => setProfile(current => current?.id === profile.id ? {...current,is_local} : current)} />
+            </>
           )}
           {activeTab === 'events' && socialDevelopmentEnabled && isOwner && (
             savedEvents === null ? <div className="cover-spin" /> : savedEvents.length ? <div className="browse-grid">
-              {savedEvents.map(event => <Link key={event.event_key} href="/" className="browse-card" onClick={() => {
+              {savedEvents.map(event => <div key={event.event_key} className="browse-card">
+              <Link href="/" onClick={() => {
                 sessionStorage.setItem('wadup_map_state',JSON.stringify({lat:event.lat,lng:event.lng,zoom:16,chip:'events',date:event.event_date}));
               }}>
                 <div className="browse-card-name">{event.event_name}</div>
                 <div className="browse-card-meta">{formatDate(event.event_date+'T12:00:00')} {event.event_time && `· ${formatTime(event.event_time)}`}</div>
-              </Link>)}
+              </Link>
+              <button className="auth-link" type="button" onClick={async () => {
+                const {error} = await supabase.from('saved_events').delete().eq('user_id',profile.id).eq('event_key',event.event_key);
+                if (!error) setSavedEvents(current=>current?.filter(saved=>saved.event_key!==event.event_key));
+              }}>Remove saved showtime</button>
+              </div>)}
             </div> : <p className="venue-empty-note">No saved events yet.</p>
           )}
         </div>

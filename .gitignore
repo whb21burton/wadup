@@ -13,3 +13,4 @@ node_modules
 WADUP/.env
 WADUP/.env.local
 WADUP/.env.*.local
+WADUP/supabase/.temp/

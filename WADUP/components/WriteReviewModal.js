@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { venueCategories } from '../lib/data';
+import { socialDevelopmentEnabled } from '../lib/social-development';
 
 // Rating choices come exclusively from this venue's assigned subcategories.
 function subcatOptionsFor(venue) {
@@ -14,13 +15,24 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
   const [content,       setContent]       = useState('');
   const [error,         setError]         = useState('');
   const [saving,        setSaving]        = useState(false);
+  const [ratingKind,    setRatingKind]    = useState('');
+  const [includeOverall,setIncludeOverall] = useState(true);
 
   if (!open) return null;
 
-  const subcatOptions = subcatOptionsFor(venue || {});
+  const categories = venueCategories(venue || {});
+  const kindOptions = [
+    ...(categories.includes('restaurant') ? [{id:'restaurant',label:'Restaurant'}] : []),
+    ...(categories.some(category=>['bars','nightlife'].includes(category)) ? [{id:'bar',label:'Bar'}] : []),
+  ];
+  const activeKind = ratingKind || kindOptions[0]?.id;
+  const subcatOptions = socialDevelopmentEnabled
+    ? (activeKind==='restaurant' ? venue?.foodSpecialties || [] : [])
+    : subcatOptionsFor(venue || {}).map(label=>({id:label,label}));
 
   const reset = () => {
     setOverallRating(8); setSubcatRatings({}); setContent(''); setError('');
+    setRatingKind(''); setIncludeOverall(true);
   };
   const close = () => { reset(); onClose(); };
 
@@ -45,8 +57,9 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
           venue_id: venue.id,
-          overall_rating: overallRating,
-          subcategory_ratings: subcatRatings,
+          ...(socialDevelopmentEnabled ? {kind:activeKind} : {}),
+          overall_rating: includeOverall ? overallRating : null,
+          subcategory_ratings: socialDevelopmentEnabled && activeKind==='bar' ? {} : subcatRatings,
           content: content.trim() || null,
         }),
       });
@@ -82,7 +95,16 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
           </div>
         ) : (
           <form className="review-modal-body" onSubmit={submit}>
-            <label>Rate Overall</label>
+            {socialDevelopmentEnabled && kindOptions.length>1 && <>
+              <label htmlFor="rating-kind">Rating type</label>
+              <select id="rating-kind" value={activeKind} onChange={event=>{setRatingKind(event.target.value);setSubcatRatings({});setIncludeOverall(true);}}>
+                {kindOptions.map(kind=><option key={kind.id} value={kind.id}>{kind.label}</option>)}
+              </select>
+            </>}
+            {socialDevelopmentEnabled && subcatOptions.length>0
+              ? <label><input type="checkbox" checked={includeOverall} onChange={event=>setIncludeOverall(event.target.checked)}/> Rate overall</label>
+              : <label>Rate Overall</label>}
+            {includeOverall && (
             <div className="rating-slider-row">
               <input
                 type="range" min="1" max="10" step="0.5"
@@ -91,19 +113,21 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
               />
               <span className="rating-slider-value">{overallRating.toFixed(1)} /10</span>
             </div>
+            )}
 
             {subcatOptions.length > 0 && (
               <>
                 <label>Subcategories (optional)</label>
                 <div className="subcat-rating-grid">
-                  {subcatOptions.map(subcat => (
-                    <div key={subcat} className="subcat-rating-row">
-                      <span className="subcat-rating-label">{subcat}</span>
+                  {subcatOptions.map(({id,label}) => (
+                    <div key={id} className="subcat-rating-row">
+                      <span className="subcat-rating-label">{label}</span>
                       <input
                         type="number" min="1" max="10" step="0.5"
                         placeholder="–"
-                        value={subcatRatings[subcat] ?? ''}
-                        onChange={(e) => setSubcatRating(subcat, e.target.value)}
+                        aria-label={label+' rating'}
+                        value={subcatRatings[id] ?? ''}
+                        onChange={(e) => setSubcatRating(id, e.target.value)}
                       />
                       <span className="subcat-rating-suffix">/10</span>
                     </div>

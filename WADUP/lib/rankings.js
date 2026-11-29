@@ -16,6 +16,7 @@
 
 import { supabase } from './supabase';
 import { venueMatchesChip, venueRatingScore, venueRatingTier } from './data';
+import { socialDevelopmentEnabled } from './social-development';
 
 const HOUR = 60 * 60 * 1000;
 const DAY  = 24 * HOUR;
@@ -230,18 +231,26 @@ export async function recalculateVenueRating(supabaseAdmin, venueId) {
   }
 
   const userIds = [...new Set(reviews.map(r => r.user_id).filter(Boolean))];
-  const [{ data: profiles }, { data: adminRoles }] = await Promise.all([
-    supabaseAdmin.from('profiles').select('id, is_local').in('id', userIds),
-    supabaseAdmin.from('admin_roles').select('user_id, role').in('user_id', userIds),
-  ]);
-  const profileById = new Map((profiles || []).map(p => [p.id, p]));
-  const adminRoleByUserId = new Map((adminRoles || []).map(r => [r.user_id, r]));
+  let weights;
+  if (socialDevelopmentEnabled && process.env.VERCEL_ENV !== 'production') {
+    const {data,error} = await supabaseAdmin.rpc('wadup_rating_weights',{venue:venueId,members:userIds});
+    if (error) throw new Error('Could not calculate verified rating weights.');
+    weights = new Map(data.map(row=>[row.user_id,row.weight]));
+  } else {
+    const [{data:profiles},{data:adminRoles}] = await Promise.all([
+      supabaseAdmin.from('profiles').select('id, is_local').in('id',userIds),
+      supabaseAdmin.from('admin_roles').select('user_id, role').in('user_id',userIds),
+    ]);
+    const profileById = new Map((profiles || []).map(profile=>[profile.id,profile]));
+    const roleById = new Map((adminRoles || []).map(role=>[role.user_id,role]));
+    weights = new Map(userIds.map(id=>[id,getVoteWeight(profileById.get(id),roleById.get(id))]));
+  }
 
   let totalWeight = 0, weightedSum = 0;
   const subcatSums = {}, subcatWeights = {};
 
   for (const review of reviews) {
-    const weight = getVoteWeight(profileById.get(review.user_id), adminRoleByUserId.get(review.user_id));
+    const weight = weights.get(review.user_id) ?? 1;
     totalWeight += weight;
     weightedSum += (review.overall_rating || 0) * weight;
 

@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import {createHash} from 'node:crypto';
 
 const MAX_UPLOAD = 2 * 1024 * 1024;
 
@@ -12,4 +13,13 @@ export async function sanitizePhoto(base64, size = 512) {
   const metadata = await image.metadata();
   if (!['jpeg','png','webp'].includes(metadata.format) || (metadata.pages || 1) !== 1) throw new Error('Unsupported photo format.');
   return image.autoOrient().resize(size,size,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer();
+}
+
+export async function foodPhotoFingerprints(photo) {
+  const thumbnail = await sharp(photo).resize(9,8,{fit:'fill'}).toColourspace('b-w').raw().toBuffer();
+  let similarity = '';
+  for (let y=0;y<8;y++) for (let x=0;x<8;x++) {
+    similarity += thumbnail[y*9+x] > thumbnail[y*9+x+1] ? '1' : '0';
+  }
+  return {fingerprint:createHash('sha256').update(photo).digest('hex'),similarity};
 }

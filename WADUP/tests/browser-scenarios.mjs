@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {createClient} from '@supabase/supabase-js';
 import sharp from 'sharp';
@@ -173,6 +173,8 @@ async function localAuth(viewport, expectedCount) {
   await page.getByRole('button',{name:'Log Out',exact:true}).waitFor();
   await page.goto(new URL(`/profile/${username}?tab=settings`,base).href);
   await page.getByText('Fixture Food Fan',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Private home settings'}).waitFor();
+  await page.getByRole('button',{name:'Validate and save home'}).waitFor();
   await page.getByLabel('Display name',{exact:true}).fill('Fixture Local Diner');
   await page.getByLabel('Biography',{exact:true}).fill('Testing the private development environment.');
   await page.getByRole('button',{name:'Save profile',exact:true}).click();
@@ -210,6 +212,28 @@ async function localAuth(viewport, expectedCount) {
   assert.equal(Number(payload.venue.weighted_rating),8);
   await page.reload();
   await page.getByText(review,{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Write a Review',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Rate overall'}).uncheck();
+  await page.getByLabel('Pizza rating',{exact:true}).fill('9');
+  const corrected=page.waitForResponse(r=>r.url().endsWith('/api/reviews/submit')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Submit Rating',exact:true}).click();
+  const correctedPayload=await (await corrected).json();
+  assert.equal(Number(correctedPayload.venue.weighted_rating),8);
+  assert.equal(Number(correctedPayload.venue.subcategory_weighted_ratings.Pizza),9);
+  assert.equal(correctedPayload.venue.food_rater_counts.Pizza,expectedCount);
+  await page.goto(new URL(`/profile/${username}`,base).href);
+  const foodPhoto=await sharp(randomBytes(32*32*3),{raw:{width:32,height:32,channels:3}}).png().toBuffer();
+  const photoInput=page.getByLabel('Add original pizza photo',{exact:true});
+  await photoInput.setInputFiles({name:'food.png',mimeType:'image/png',buffer:foodPhoto});
+  await page.getByAltText('pizza from this visit').waitFor();
+  await page.getByLabel('Replace original pizza photo',{exact:true})
+    .setInputFiles({name:'food-copy.png',mimeType:'image/png',buffer:foodPhoto});
+  await page.getByText('A matching food photo has already been submitted',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Food Expertise',exact:true}).click();
+  await page.getByText('1 of 100 photo-backed food ratings',{exact:true}).waitFor();
+  if (process.env.WADUP_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`food-expertise-${viewport.width}.png`),fullPage:true});
+  }
   assert.deepEqual(faults,[]);
   console.log(`Isolated signup, sign-out, sign-in, profile and rating passed at ${viewport.width}px`);
   await page.close();

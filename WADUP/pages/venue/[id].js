@@ -7,6 +7,8 @@ import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime } from '..
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
+import {socialDevelopmentEnabled} from '../../lib/social-development';
+import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 
 const MAP_EMOJI_OPTIONS = {
   restaurant: ['🍔','winged-burger','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕'],
@@ -374,11 +376,15 @@ export default function VenuePage() {
       setLoading(false);
       return;
     }
+    if (socialDevelopmentEnabled) {
+      const {data:specialties} = await supabase.from('venue_food_specialties').select('food_specialties(id,label)').eq('venue_id',id);
+      venueData.foodSpecialties = (specialties || []).map(row=>row.food_specialties).filter(Boolean);
+    }
     setVenue(venueData);
     setCurrentFlame(venueData.current_flame || 0);
 
     const todayIso = new Date().toISOString().slice(0, 10);
-    const [{ data: reviewData }, { data: eventData }, { data: scheduleData }, { data: flameData }] = await Promise.all([
+    const [{ data: reviewData }, { data: eventData }, { data: scheduleData }, { data: flameData }, {data:visitData}] = await Promise.all([
       // profiles!reviews_user_id_fkey disambiguates the embed — reviews also
       // reaches profiles indirectly via review_likes (many-to-many), so the
       // bare `profiles(...)` embed is ambiguous and PostgREST rejects it
@@ -393,8 +399,10 @@ export default function VenuePage() {
         .order('start_time', { ascending: true }),
       supabase.from('venue_schedule').select('*').eq('venue_id', id).order('day_of_week', { ascending: true }),
       supabase.from('venue_flames').select('id').eq('venue_id', id).eq('vote_date', todayIso),
+      socialDevelopmentEnabled ? supabase.from('rating_visits').select(ratingVisitFields+',profiles(username)')
+        .eq('venue_id',id).eq('imported',false).order('created_at',{ascending:false}).limit(200) : {},
     ]);
-    setReviews(reviewData || []);
+    setReviews(socialDevelopmentEnabled ? formatRatingVisits(visitData,reviewData) : reviewData || []);
     setEvents(eventData || []);
     setSchedule(scheduleData || []);
     setFlameVoteCount((flameData || []).length);
@@ -1012,7 +1020,9 @@ export default function VenuePage() {
                       <span className="review-date">{formatReviewDate(r.created_at)}</span>
                     </div>
                     <div className="review-rating-line">
-                      <span className="review-overall-rating">{(r.overall_rating || 0).toFixed(1)}/10</span>
+                      {r.overall_rating != null && <span className="review-overall-rating">
+                        {r.visitRating && (r.kind==='bar'?'Bar ':'Restaurant ')}{Number(r.overall_rating).toFixed(1)}/10
+                      </span>}
                       {r.subcategory_ratings && Object.keys(r.subcategory_ratings).length > 0 && (
                         <span className="review-subcat-ratings">
                           {Object.entries(r.subcategory_ratings).map(([subcat, rating]) => (
@@ -1034,7 +1044,12 @@ export default function VenuePage() {
                         {r.photo_urls.map((u, i) => <img key={i} src={u} alt="" />)}
                       </div>
                     )}
-                    <div className="review-actions">
+                    {r.foodVisits?.some(food=>food.photo_path) && <div className="review-photos">
+                      {r.foodVisits.filter(food=>food.photo_path).map(food=><img key={food.id} loading="lazy"
+                        src={supabase.storage.from('food-rating-photos').getPublicUrl(food.photo_path).data.publicUrl}
+                        alt={food.specialty+' from this visit'}/>)}
+                    </div>}
+                    {!r.visitRating && <div className="review-actions">
                       <button
                         className={`review-action-btn${myLikes.has(r.id) ? ' active' : ''}`}
                         onClick={() => toggleLike(r.id)}
@@ -1048,7 +1063,7 @@ export default function VenuePage() {
                       >
                         {reportedIds.has(r.id) ? 'Reported' : 'Report'}
                       </button>
-                    </div>
+                    </div>}
                     {r.business_response && (
                       <div className="business-response">
                         <div className="business-response-label">Response from {venue.name}</div>
