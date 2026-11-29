@@ -306,11 +306,77 @@ async function profilePrivacy(first, second) {
   console.log('Profile contact privacy passed for guest, ordinary user and authorized super admin');
 }
 
+async function localSocial(first,second) {
+  async function signedIn(account,viewport) {
+    const {page,faults}=await openPage(viewport,{lat:35.0456,lng:-85.3096,zoom:13});
+    await page.getByRole('button',{name:'Account',exact:true}).click();
+    const form=page.locator('.auth-form');
+    await form.locator('input[type=email]').fill(account.email);
+    await form.locator('input[type=password]').fill(account.password);
+    await form.getByRole('button',{name:'Log In',exact:true}).click();
+    await page.getByRole('button',{name:'Log Out',exact:true}).waitFor();
+    await page.context().grantPermissions(['geolocation'],{origin:base.origin});
+    await page.context().setGeolocation({latitude:35.0456,longitude:-85.3096,accuracy:8});
+    return {page,faults};
+  }
+  const [a,b]=await Promise.all([
+    signedIn(first,{width:1440,height:900}),
+    signedIn(second,{width:390,height:844}),
+  ]);
+  const profile = username=>new URL('/profile/'+username,base).href;
+  const venueUrl = new URL('/venue/'+fixtures.venueId,base).href;
+  try {
+    await a.page.goto(profile(second.username));
+    await a.page.getByRole('button',{name:'Follow',exact:true}).click();
+    await a.page.getByRole('button',{name:'Unfollow',exact:true}).waitFor();
+    assert.equal(await a.page.getByText('WADUP friend',{exact:false}).count(),0);
+    await b.page.goto(profile(first.username));
+    await b.page.getByRole('button',{name:'Follow',exact:true}).click();
+    await b.page.getByText('WADUP friend',{exact:false}).waitFor();
+    await b.page.getByRole('button',{name:'Unfollow',exact:true}).click();
+    await b.page.getByText('WADUP friend',{exact:false}).waitFor({state:'hidden'});
+    await b.page.getByRole('button',{name:'Follow',exact:true}).click();
+    await b.page.getByText('WADUP friend',{exact:false}).waitFor();
+
+    await a.page.goto(venueUrl+'?tab=reviews');
+    await a.page.getByRole('button',{name:'Write a Review',exact:true}).waitFor();
+    await a.page.getByText('Following',{exact:true}).waitFor();
+    assert.match(await a.page.locator('.reviews-list .review-card').first().textContent(),new RegExp(second.username));
+    await b.page.goto(venueUrl);
+    const checkin=b.page.getByRole('region',{name:'Verified check-ins'});
+    assert.equal(await checkin.getByRole('combobox').inputValue(),'none');
+    await checkin.getByRole('combobox').selectOption('selected');
+    await checkin.getByRole('checkbox',{name:'Fixture Local Diner',exact:true}).check();
+    await checkin.getByRole('button',{name:'Verify my device location once',exact:true}).click();
+    await checkin.getByRole('button',{name:'End check-in now',exact:true}).waitFor();
+    await a.page.getByRole('region',{name:'Verified check-ins'}).getByText(/last verified at/i).waitFor({timeout:25000});
+    if (process.env.WADUP_TEST_SCREENSHOTS) {
+      await b.page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,'check-in-mobile.png'),fullPage:true});
+    }
+    await checkin.getByRole('button',{name:'End check-in now',exact:true}).click();
+    await checkin.getByRole('button',{name:'End check-in now',exact:true}).waitFor({state:'hidden'});
+    await a.page.getByRole('region',{name:'Verified check-ins'}).getByText(/last verified at/i).waitFor({state:'hidden',timeout:25000});
+    await a.page.goto(profile(second.username));
+    await a.page.getByRole('button',{name:'Report profile',exact:true}).click();
+    await a.page.getByLabel('Reason for reporting').fill('Fictional profile report test');
+    await a.page.getByRole('button',{name:'Submit report',exact:true}).click();
+    await a.page.getByText('Report submitted.',{exact:true}).waitFor();
+    await a.page.getByRole('button',{name:'Block',exact:true}).click();
+    await a.page.getByRole('button',{name:'Unblock',exact:true}).waitFor();
+    await b.page.goto(profile(first.username));
+    await b.page.getByRole('button',{name:'Report profile',exact:true}).waitFor();
+    assert.equal(await b.page.getByRole('button',{name:'Follow',exact:true}).count(),0);
+    assert.deepEqual([...a.faults,...b.faults],[]);
+    console.log('Two-account follow, prioritized reviews, selected check-in, end sharing, reporting and blocking passed.');
+  } finally {await Promise.all([a.page.close(),b.page.close()]);}
+}
+
 try {
   const sizes=[{width:1440,height:900},{width:390,height:844}];
   if(mode==='local-auth') {
     const accounts=[];
     for (const [index,viewport] of sizes.entries()) accounts.push(await localAuth(viewport,index+1));
+    await localSocial(...accounts);
     await profilePrivacy(...accounts);
   }
   else for (const viewport of sizes) {

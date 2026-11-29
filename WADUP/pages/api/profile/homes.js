@@ -53,6 +53,10 @@ export default async function handler(req,res) {
   if (error) return res.status(error.code === '22023' ? 422 : 500).json({
     error:error.code === '22023' ? error.message : 'Could not update your private home settings.',
   });
+  if (req.method!=='GET') {
+    const refresh=await supabaseAdmin.rpc('wadup_refresh_member_ratings',{member:user.id,food:null});
+    if (refresh.error) return res.status(503).json({error:'Home updated. Rating scores could not be refreshed yet.'});
+  }
   const result = await supabaseAdmin.rpc('wadup_home_settings',{member:user.id});
   if (result.error) return res.status(500).json({error:'Could not load your private home settings.'});
   return res.json(result.data);

@@ -9,6 +9,7 @@ import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {socialDevelopmentEnabled} from '../../lib/social-development';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
+import VenuePresence from '../../components/VenuePresence';
 
 const MAP_EMOJI_OPTIONS = {
   restaurant: ['🍔','winged-burger','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕'],
@@ -279,6 +280,7 @@ export default function VenuePage() {
   const [rankings,  setRankings]  = useState({ trending: null, bestRated: null, localFavorite: false });
 
   const [session,  setSession]  = useState(null);
+  const [followedReviewers,setFollowedReviewers] = useState(new Set());
   const [profile,  setProfile]  = useState(null);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
@@ -301,6 +303,15 @@ export default function VenuePage() {
   // duplicate view — every time auth state changes.
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => {
+    setFollowedReviewers(new Set());
+    if (!socialDevelopmentEnabled || !session?.user) return;
+    let active=true;
+    supabase.rpc('wadup_my_following').then(({data})=>{
+      if (active) setFollowedReviewers(new Set(data || []));
+    });
+    return ()=>{active=false;};
+  },[session?.user.id]);
 
   // ── Auth session — same pattern used on the map page ──
   useEffect(() => {
@@ -629,6 +640,8 @@ export default function VenuePage() {
   };
 
   const sortedReviews = [...reviews].sort((a, b) => {
+    const priority = Number(followedReviewers.has(b.user_id))-Number(followedReviewers.has(a.user_id));
+    if (priority) return priority;
     if (sortMode === 'helpful') return (b.likes || 0) - (a.likes || 0);
     if (sortMode === 'highest') return (b.overall_rating || 0) - (a.overall_rating || 0);
     if (sortMode === 'lowest')  return (a.overall_rating || 0) - (b.overall_rating || 0);
@@ -803,6 +816,10 @@ export default function VenuePage() {
         </div>
 
         <div className="venue-body">
+          {socialDevelopmentEnabled && session &&
+            venueCategories(venue).some(category=>['restaurant','bars','nightlife','events','sports'].includes(category)) &&
+            <VenuePresence key={session.user.id+venue.id} venueId={venue.id} session={session}
+              performance={typeof router.query.performance==='string' ? router.query.performance : undefined}/>}
 
           {venue.google_photo_refs?.length > 0 && (
             <div className="google-photos-gallery">
@@ -1011,6 +1028,7 @@ export default function VenuePage() {
                   <div key={r.id} className="review-card">
                     <div className="review-card-header">
                       <span className="review-username">{r.profiles?.username || 'Anonymous'}</span>
+                      {followedReviewers.has(r.user_id) && <span className="review-tag">Following</span>}
                       {r.profiles?.is_local && r.profiles?.city === venue.city && (
                         <span className="local-badge">📍 Local</span>
                       )}

@@ -83,7 +83,8 @@ create function wadup_private.refresh_visit_ratings(target uuid) returns jsonb
 language sql volatile set search_path = '' as $$
   with personal as (
     select r.user_id,r.kind,r.specialty,avg(r.score) as score
-    from public.rating_visits r where r.venue_id=target
+    from public.rating_visits r where r.venue_id=target and
+      (r.specialty='' or exists(select from public.venue_food_specialties s where s.venue_id=target and s.specialty=r.specialty))
     group by r.user_id,r.kind,r.specialty
   ), weighted as (
     select p.*,wadup_private.rating_vote_weight(p.user_id,p.specialty,v.lat,v.lng) as weight
@@ -165,9 +166,37 @@ begin
 end;
 $$;
 
+create function public.wadup_replace_food_specialties(target uuid,foods text[]) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select from public.venues v where v.id=target and
+    'restaurant'=any(coalesce(nullif(v.categories,'{}'),array[v.category])) for update) then
+    raise exception 'Choose a restaurant venue' using errcode='22023';
+  end if;
+  if foods is null or exists(select from unnest(foods) name left join public.food_specialties f on f.id=name where f.id is null) then
+    raise exception 'Choose standardized food specialties' using errcode='22023';
+  end if;
+  delete from public.venue_food_specialties s where s.venue_id=target and not (s.specialty=any(foods));
+  insert into public.venue_food_specialties(venue_id,specialty)
+    select target,name from unnest(foods) name on conflict do nothing;
+  perform wadup_private.refresh_visit_ratings(target);
+end;
+$$;
+
+do $$
+declare target uuid;
+begin
+  for target in select distinct venue_id from public.rating_visits order by venue_id loop
+    perform wadup_private.refresh_visit_ratings(target);
+  end loop;
+end;
+$$;
+
 revoke execute on function wadup_private.refresh_visit_ratings(uuid) from public,anon,authenticated;
 revoke execute on function wadup_private.rating_vote_weight(uuid,text,double precision,double precision) from public,anon,authenticated;
 revoke execute on function public.wadup_submit_visit_rating(uuid,uuid,text,numeric,jsonb,text) from public,anon,authenticated;
 grant execute on function public.wadup_submit_visit_rating(uuid,uuid,text,numeric,jsonb,text) to service_role;
+revoke execute on function public.wadup_replace_food_specialties(uuid,text[]) from public,anon,authenticated;
+grant execute on function public.wadup_replace_food_specialties(uuid,text[]) to service_role;
 
 commit;

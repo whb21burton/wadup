@@ -9,6 +9,9 @@ on:
       - 'WADUP/tests/fixtures/homes.sql'
       - 'WADUP/tests/fixtures/rating-visits.sql'
       - 'WADUP/tests/fixtures/food-expertise.sql'
+      - 'WADUP/tests/fixtures/food-leaderboard.sql'
+      - 'WADUP/tests/fixtures/social-connections.sql'
+      - 'WADUP/tests/fixtures/shared-presence.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
       - 'WADUP/sql/profile-contact-privacy.sql'
       - 'WADUP/supabase/migrations/**'
@@ -68,6 +71,9 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/homes.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-visits.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-expertise.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-leaderboard.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/social-connections.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/shared-presence.sql
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           export WADUP_TEST_SUPABASE_URL="$API_URL" WADUP_LOCAL_AUTH_ISOLATED=true
           export WADUP_PLAYWRIGHT_ENTRY="$PWD/.wadup-browser/node_modules/playwright-core/index.mjs"

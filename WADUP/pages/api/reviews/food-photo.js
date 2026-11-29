@@ -20,9 +20,11 @@ export default async function handler(req,res) {
   if (req.method === 'DELETE') {
     const {data:role,error:roleError} = await supabaseAdmin.from('admin_roles').select('role').eq('user_id',user.id).maybeSingle();
     if (roleError || role?.role !== 'super_admin') return res.status(403).json({error:'Moderation access is required.'});
+    const {data:targetRating}=await supabaseAdmin.from('rating_visits').select('user_id,specialty').eq('id',target.data).maybeSingle();
     const {data:oldPath,error} = await supabaseAdmin.rpc('wadup_invalidate_food_photo',{target:target.data});
     if (error) return res.status(500).json({error:'Could not invalidate the photo.'});
     if (oldPath) await bucket.remove([oldPath]);
+    if (targetRating) await supabaseAdmin.rpc('wadup_refresh_member_ratings',{member:targetRating.user_id,food:targetRating.specialty});
     return res.json({photo_path:null});
   }
   const {data:rating} = await supabaseAdmin.from('rating_visits').select('id,specialty,imported')
@@ -48,5 +50,6 @@ export default async function handler(req,res) {
     });
   }
   if (previous?.startsWith(user.id+'/')) await bucket.remove([previous]);
+  await supabaseAdmin.rpc('wadup_refresh_member_ratings',{member:user.id,food:rating.specialty});
   return res.json({photo_path:path});
 }

@@ -131,12 +131,28 @@ begin
 end;
 $$;
 
+create function public.wadup_refresh_member_ratings(member uuid,food text default null) returns void
+language plpgsql security definer set search_path='' as $$
+declare target uuid;
+begin
+  for target in
+    select distinct r.venue_id from public.rating_visits r
+    where r.user_id=member and (food is null or r.specialty=food) order by r.venue_id
+  loop
+    perform 1 from public.venues v where v.id=target for update;
+    perform wadup_private.refresh_visit_ratings(target);
+  end loop;
+end;
+$$;
+
 revoke execute on function wadup_private.qualifying_food_visits(integer),
   wadup_private.refresh_food_expert(uuid,text,boolean) from public,anon,authenticated;
 revoke execute on function public.wadup_food_progress(uuid),
-  public.wadup_attach_food_photo(uuid,uuid,text,text,text),public.wadup_invalidate_food_photo(uuid)
+  public.wadup_attach_food_photo(uuid,uuid,text,text,text),public.wadup_invalidate_food_photo(uuid),
+  public.wadup_refresh_member_ratings(uuid,text)
   from public,anon,authenticated;
 grant execute on function public.wadup_food_progress(uuid) to anon,authenticated;
-grant execute on function public.wadup_attach_food_photo(uuid,uuid,text,text,text),public.wadup_invalidate_food_photo(uuid) to service_role;
+grant execute on function public.wadup_attach_food_photo(uuid,uuid,text,text,text),public.wadup_invalidate_food_photo(uuid),
+  public.wadup_refresh_member_ratings(uuid,text) to service_role;
 
 commit;
