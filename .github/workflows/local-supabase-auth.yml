@@ -59,7 +59,7 @@ jobs:
           max_frequency = "1s"
           [local_smtp]
           enabled = true
-          port = 54324
+          port = 54724
           EOF
           supabase --workdir "$fixture_workdir" start >/dev/null
           fixture_env="$(supabase --workdir "$fixture_workdir" status -o env)"
@@ -83,7 +83,7 @@ jobs:
           export WADUP_TEST_SUPABASE_URL="$API_URL" WADUP_LOCAL_AUTH_ISOLATED=true
           export WADUP_PLAYWRIGHT_ENTRY="$PWD/.wadup-browser/node_modules/playwright-core/index.mjs"
           export WADUP_BROWSER_FIXTURES="$PWD/tests/fixtures/auth.json" WADUP_BROWSER_URL=http://127.0.0.1:4427
-          export WADUP_TEST_MAILPIT_URL=http://127.0.0.1:54324
+          export WADUP_TEST_MAILPIT_URL=http://127.0.0.1:54724
           export WADUP_TEST_SCREENSHOTS="$RUNNER_TEMP/wadup-profile-screenshots"
           npm run build
           npm run start -- --hostname 127.0.0.1 --port 4427 &
