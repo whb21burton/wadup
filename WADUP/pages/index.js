@@ -18,6 +18,7 @@ import { socialDevelopmentEnabled } from '../lib/social-development';
 import { foodMapArea } from '../lib/food-map-area';
 import FoodLeaderboard from '../components/FoodLeaderboard';
 import {drawFriendPresence,useFriendPresence} from '../lib/friend-presence';
+import {eventPresenceVenueId} from '../lib/event-venues';
 import { EVENT_VENUES, matchEventVenue } from '../lib/event-venues';
 import { mergeOfficialEventRows } from '../lib/reconcile-venue-performances';
 import { preferredTicketRecord, suppressTicketDuplicates } from '../lib/ticket-quality';
@@ -399,7 +400,8 @@ export default function WadUp() {
     }
     friendPresenceByVenue.current=groups;
     for (const entry of pinRegistry.current.values()) {
-      drawFriendPresence(entry.el,groups.get(entry.event?.venueId || entry.id));
+      const venueId = entry.event ? eventPresenceVenueId(entry.event,venuesRef.current) : entry.id;
+      drawFriendPresence(entry.el,groups.get(venueId));
     }
   },[friendPresence]);
   const [profile,         setProfile]         = useState(null);
@@ -1788,7 +1790,7 @@ export default function WadUp() {
             const {error} = await supabase.from('saved_events').insert({
               user_id: account.id, event_key: String(show.id), event_name: show.name.slice(0,200),
               event_date: day, event_time: show.timeStr || null, lat: ev.lat, lng: ev.lng,
-              venue_id: /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(ev.venueId || '') ? ev.venueId : null,
+              venue_id: eventPresenceVenueId(ev,venuesRef.current),
             });
             button.textContent = !error || error.code === '23505' ? 'Saved privately' : 'Could not save. Try again';
             button.disabled = !error || error.code === '23505';
@@ -1871,7 +1873,10 @@ export default function WadUp() {
 
     const entry = { id: ev.id, type: 'tm', event: ev, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(ev.id, entry);
-    if (socialDevelopmentEnabled && friendPresenceByVenue.current.has(ev.venueId)) drawFriendPresence(el,friendPresenceByVenue.current.get(ev.venueId));
+    if (socialDevelopmentEnabled && friendPresenceByVenue.current.size) {
+      const venueId = eventPresenceVenueId(ev,venuesRef.current);
+      if (friendPresenceByVenue.current.has(venueId)) drawFriendPresence(el,friendPresenceByVenue.current.get(venueId));
+    }
   }, [zoomClass]);
   useEffect(() => { dropTMPinRef.current = dropTMPin; }, [dropTMPin]);
 

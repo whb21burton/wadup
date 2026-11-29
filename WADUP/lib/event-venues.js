@@ -15,3 +15,18 @@ export function matchEventVenue(event) {
  const name=normalize(event.venue_name||event.venueName);
  return EVENT_VENUES.find(v=>normalize(v.city)===normalize(event.city)&&normalize(v.state)===normalize(event.state)&&v.aliases.some(a=>normalize(a)===name))||null;
 }
+
+export function eventPresenceVenueId(event, venues) {
+ const reference = EVENT_VENUES.find(venue=>venue.id===event.venueId);
+ const name = event.venueName || reference?.name;
+ if (!name || event.lat==null || event.lng==null) return null;
+ const matches = venues.filter(venue=>{
+  if (venue.lat==null || venue.lng==null || normalize(venue.city)!==normalize(event.city) ||
+      normalize(venue.state)!==normalize(event.state)) return false;
+  const sameName = reference
+    ? venue.id===reference.legacyVenueId || reference.aliases.some(alias=>normalize(alias)===normalize(venue.name))
+    : normalize(venue.name)===normalize(name);
+  return sameName && Math.hypot(Number(venue.lat)-Number(event.lat),Number(venue.lng)-Number(event.lng))<0.004;
+ });
+ return matches.length===1 ? matches[0].id : null;
+}

@@ -7,7 +7,7 @@ import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
 import {renderEventPopup} from '../lib/event-popup.js';
 import {fetchOfficialSchedule} from '../lib/venue-schedule-fetch.js';
-import {matchEventVenue} from '../lib/event-venues.js';
+import {eventPresenceVenueId,matchEventVenue} from '../lib/event-venues.js';
 import {fetchSongbirdsEvents} from '../lib/songbirdsEvents.mjs';
 test('reported Lupita duplicate is suppressed only when replacement exists',()=>{
  const bad={tm_id:'Z7r9jZ1A7Pv4y'},good={tm_id:'rZ7HnEZ1Afr3OS'};
@@ -33,6 +33,13 @@ test('official calendar retains distinct performances and excludes canceled ones
 test('venue aliases resolve to same identity',()=>{
  const base={city:'Chattanooga',state:'TN'};
  assert.equal(matchEventVenue({...base,venue_name:'The Signal'}).id,matchEventVenue({...base,venue_name:'The Signal - Concert Hall'}).id);
+});
+test('event attendance links only to an unambiguous nearby venue profile',()=>{
+ const event={venueId:'chattanooga-songbirds',venueName:'Songbirds',city:'Chattanooga',state:'TN',lat:35.0369,lng:-85.30965};
+ const place={id:'place-one',name:'Songbirds Guitar Museum',city:'Chattanooga',state:'TN',lat:35.0369,lng:-85.30965};
+ assert.equal(eventPresenceVenueId(event,[place,{...place,id:'far',lat:35.25}]),'place-one');
+ assert.equal(eventPresenceVenueId(event,[place,{...place,id:'ambiguous'}]),null);
+ assert.equal(eventPresenceVenueId(event,[{...place,city:'Other City'}]),null);
 });
 test('shared calendars only attribute performances to the listed theater',()=>{
  const venue={id:'walker',website:'https://tivolichattanooga.com/',sharedSchedule:true,aliases:['Walker Theatre','The Walker Theatre']};
