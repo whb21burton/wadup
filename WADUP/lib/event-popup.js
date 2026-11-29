@@ -13,10 +13,14 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function renderEventPopup(ev, selectedDay, icon, affiliateAccount) {
-  const performances = (Array.isArray(ev.showings) && ev.showings.length ? ev.showings : [ev])
+export function eventPerformancesOnDay(ev, selectedDay) {
+  return (Array.isArray(ev.showings) && ev.showings.length ? ev.showings : [ev])
     .filter(show => show && show.dateStr === selectedDay)
     .sort((a,b) => ((a.dateStr || '') + 'T' + (a.timeStr || '')).localeCompare((b.dateStr || '') + 'T' + (b.timeStr || '')));
+}
+
+export function renderEventPopup(ev, selectedDay, icon, affiliateAccount) {
+  const performances = eventPerformancesOnDay(ev, selectedDay);
   const showingRows = performances.map(show => {
     const day = show.dateStr ? new Date(show.dateStr + 'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Date TBD';
     const fallback = officialTicketLink(show.officialUrl, show.venueWebsite, affiliateAccount) || ticketFallback(show) ||

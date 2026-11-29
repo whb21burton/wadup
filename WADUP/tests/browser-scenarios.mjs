@@ -1,10 +1,12 @@
 // Run with a separately installed playwright-core. Default mode blocks Google
 // and all writes. Live Maps and disposable local Auth tests opt in separately.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {createClient} from '@supabase/supabase-js';
+import sharp from 'sharp';
 
 const base = new URL(process.env.WADUP_BROWSER_URL);
 const localhost = url => ['127.0.0.1','localhost'].includes(url.hostname);
@@ -143,15 +145,56 @@ async function localAuth(viewport, expectedCount) {
   await form.locator('input[type=email]').fill(email);
   await form.locator('input[type=password]').nth(0).fill(password);
   await form.locator('input[type=password]').nth(1).fill(password);
-  await form.locator('input[type=tel]').fill('4235550100');
-  await form.getByPlaceholder('This becomes your local city').fill('Chattanooga');
+  await form.getByLabel('Display name (optional)').fill('Fixture Food Fan');
+  await form.getByLabel('Public hometown (optional)').fill('Chattanooga');
   await form.getByRole('button',{name:'Create Account',exact:true}).click();
+  await page.getByText(/check your email to confirm/i).waitFor();
+  const mailpit = new URL(process.env.WADUP_TEST_MAILPIT_URL);
+  if (mailpit.hostname !== staging.hostname || !localhost(mailpit)) throw Error('Use local Mailpit');
+  let verification;
+  for (let attempt=0;attempt<20&&!verification;attempt++) {
+    const list=await (await fetch(new URL('/api/v1/messages',mailpit))).json();
+    const mail=list.messages?.find(message=>message.To.some(recipient=>recipient.Address===email));
+    if (mail) {
+      const body=await (await fetch(new URL('/api/v1/message/'+mail.ID,mailpit))).json();
+      const href=body.HTML?.match(/href="([^"]+\/auth\/v1\/verify\?[^"]+)"/)?.[1];
+      if (href) verification=new URL(href.replaceAll('&amp;','&'));
+    }
+    if (!verification) await page.waitForTimeout(350);
+  }
+  assert.equal(verification?.origin,staging.origin,'Expected a confirmation link from the disposable stack');
+  await page.goto(verification.href);
+  await page.getByRole('button',{name:'Account',exact:true}).click();
   await page.getByRole('button',{name:'Log Out',exact:true}).click();
   await page.locator('.auth-tabs').getByRole('button',{name:'Log In',exact:true}).click();
   await form.locator('input[type=email]').fill(email);
   await form.locator('input[type=password]').fill(password);
   await form.getByRole('button',{name:'Log In',exact:true}).click();
   await page.getByRole('button',{name:'Log Out',exact:true}).waitFor();
+  await page.goto(new URL(`/profile/${username}?tab=settings`,base).href);
+  await page.getByText('Fixture Food Fan',{exact:true}).waitFor();
+  await page.getByLabel('Display name',{exact:true}).fill('Fixture Local Diner');
+  await page.getByLabel('Biography',{exact:true}).fill('Testing the private development environment.');
+  await page.getByRole('button',{name:'Save profile',exact:true}).click();
+  await page.getByText('Profile saved.',{exact:true}).waitFor();
+  await page.getByText('Fixture Local Diner',{exact:true}).waitFor();
+  const photo=await sharp({create:{width:32,height:32,channels:3,background:'#FF4500'}})
+    .jpeg().withExif({IFD0:{Artist:'Fictional image metadata'},IFD3:{GPSLatitudeRef:'N'}}).toBuffer();
+  await page.getByLabel('Profile picture',{exact:true}).setInputFiles({name:'fixture.jpg',mimeType:'image/jpeg',buffer:photo});
+  await page.getByText('Profile picture updated.',{exact:true}).waitFor();
+  const avatarSrc=await page.locator('.profile-hero-avatar img').getAttribute('src');
+  const avatar=await fetch(avatarSrc);
+  assert.equal(avatar.status,200);
+  const avatarMetadata=await sharp(Buffer.from(await avatar.arrayBuffer())).metadata();
+  assert.equal(avatarMetadata.format,'webp');
+  assert.equal(avatarMetadata.exif,undefined);
+  if (process.env.WADUP_TEST_SCREENSHOTS) {
+    await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
+    await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`profile-${viewport.width}.png`),fullPage:true});
+  }
+  await page.getByRole('button',{name:'Remove profile picture',exact:true}).click();
+  await page.getByText('Profile picture removed.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.profile-hero-avatar img').count(),0);
   assert.match(fixtures.venueId,/^[a-z0-9-]+$/i);
   await page.goto(new URL(`/venue/${fixtures.venueId}`,base).href);
   await page.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
@@ -203,7 +246,25 @@ async function profilePrivacy(first, second) {
     .select('id,email,phone').eq('username',second.username).single();
   assert.ifError(lookupError);
   assert.equal(target.email,second.email);
-  assert.equal(target.phone,'4235550100');
+  assert.equal(target.phone,null);
+  const token=signIn.data.session.access_token;
+  const settings=(body,bearer) => fetch(new URL('/api/profile/settings',base),{
+    method:'PATCH',headers:{'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},
+    body:JSON.stringify(body),
+  });
+  assert.equal((await settings({display_name:'Anonymous'},null)).status,401);
+  assert.equal((await settings({display_name:'Anonymous',id:target.id,is_local:true},token)).status,400);
+  const privileges=await member.from('profiles').update({is_local:true,is_suspended:false,account_type:'admin'}).eq('id',signIn.data.user.id);
+  assert.equal(privileges.error?.code,'42501');
+  const sampleEvent={event_key:'fixture-show-1',event_name:'Fixture Matinee',event_date:'2030-12-01',event_time:'14:00',lat:35.04,lng:-85.3};
+  const victim=createClient(staging.href,anonKey,options);
+  assert.ifError((await victim.auth.signInWithPassword({email:second.email,password:second.password})).error);
+  assert.ifError((await victim.from('saved_events').insert(sampleEvent)).error);
+  const privateEvents=await member.from('saved_events').select('event_name').eq('user_id',target.id);
+  assert.ifError(privateEvents.error);
+  assert.deepEqual(privateEvents.data,[]);
+  assert.equal((await member.from('saved_events').insert({...sampleEvent,user_id:target.id})).error?.code,'42501');
+  assert.equal((await guest.from('saved_events').select('event_name')).error?.code,'42501');
   const {error: grantError} = await service.from('admin_roles').insert([
     {user_id:signIn.data.user.id,role:'super_admin'},
     {user_id:target.id,role:'ambassador',assigned_cities:['Chattanooga']}

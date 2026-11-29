@@ -13,7 +13,8 @@ import { getAdminRole } from '../lib/admin';
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
-import { escapeHtml, renderEventPopup } from '../lib/event-popup';
+import { escapeHtml, eventPerformancesOnDay, renderEventPopup } from '../lib/event-popup';
+import { socialDevelopmentEnabled } from '../lib/social-development';
 import { EVENT_VENUES, matchEventVenue } from '../lib/event-venues';
 import { mergeOfficialEventRows } from '../lib/reconcile-venue-performances';
 import { preferredTicketRecord, suppressTicketDuplicates } from '../lib/ticket-quality';
@@ -1725,7 +1726,35 @@ export default function WadUp() {
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
     const openPopup = () => {
-      infoWindow.current.setContent(buildTMPopup());
+      const account = sessionRef.current?.user;
+      const html = buildTMPopup();
+      if (socialDevelopmentEnabled && account?.email_confirmed_at) {
+        const content = document.createElement('div');
+        content.innerHTML = html;
+        const day = activeDateRef.current || todayIsoStr();
+        const showingRows = content.querySelectorAll('.tm-showtimes > div');
+        eventPerformancesOnDay(ev, day).forEach((show, index) => {
+          if (!show.id || !show.name || !showingRows[index]) return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'popup-link';
+          button.textContent = 'Save showtime privately';
+          button.addEventListener('click', async () => {
+            if (sessionRef.current?.user?.id !== account.id) return;
+            button.disabled = true;
+            const {error} = await supabase.from('saved_events').insert({
+              user_id: account.id, event_key: String(show.id), event_name: show.name.slice(0,200),
+              event_date: day, event_time: show.timeStr || null, lat: ev.lat, lng: ev.lng,
+            });
+            button.textContent = !error || error.code === '23505' ? 'Saved privately' : 'Could not save. Try again';
+            button.disabled = !error || error.code === '23505';
+          });
+          showingRows[index].appendChild(button);
+        });
+        infoWindow.current.setContent(content);
+      } else {
+        infoWindow.current.setContent(html);
+      }
       infoWindow.current.open(map, marker);
     };
 

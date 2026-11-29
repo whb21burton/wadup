@@ -1,9 +1,11 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { CATEGORY_LABELS } from '../../lib/data';
+import { CATEGORY_LABELS, formatTime } from '../../lib/data';
+import { socialDevelopmentEnabled } from '../../lib/social-development';
+import ProfileSettings from '../../components/ProfileSettings';
 
 const AVATAR_COLORS = ['#FF4500', '#00E5FF', '#FFD700', '#7cffb0', '#ff6fb0', '#9b8cff'];
 function avatarColor(username) {
@@ -22,14 +24,15 @@ const TABS = [
   { id: 'checkins', label: 'Check-ins' },
   { id: 'saved',    label: 'Saved Places' },
   { id: 'photos',   label: 'Photos' },
+  ...(socialDevelopmentEnabled ? [{ id:'events',label:'Saved Events' },{ id:'settings',label:'Settings' }] : []),
 ];
+const PRIVATE_TABS = new Set(['checkins','saved','events','settings']);
 
 export default function UserProfile() {
   const router = useRouter();
   const { username, tab: tabParam } = router.query;
 
   const [session,       setSession]       = useState(null);
-  const [viewerProfile, setViewerProfile] = useState(null);
   const [profile,       setProfile]       = useState(null);
   const [loading,       setLoading]       = useState(true);
   const [notFound,      setNotFound]      = useState(false);
@@ -41,6 +44,8 @@ export default function UserProfile() {
   const [checkins,     setCheckins]     = useState(null);
   const [savedVenues,  setSavedVenues]  = useState(null);
   const [photos,       setPhotos]       = useState(null);
+  const [savedEvents,  setSavedEvents]  = useState(null);
+  const [privateStats, setPrivateStats] = useState(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -49,51 +54,48 @@ export default function UserProfile() {
   }, []);
 
   useEffect(() => {
-    if (!session?.user) { setViewerProfile(null); return; }
-    let cancelled = false;
-    supabase.from('profiles').select('id').eq('id', session.user.id).single()
-      .then(({ data, error }) => { if (!cancelled && !error) setViewerProfile(data); });
-    return () => { cancelled = true; };
-  }, [session]);
-
-  useEffect(() => {
     if (typeof tabParam === 'string' && TABS.some(t => t.id === tabParam)) setActiveTab(tabParam);
   }, [tabParam]);
 
-  const isOwner = !!(viewerProfile && profile && viewerProfile.id === profile.id);
+  const isOwner = Boolean(profile && session?.user.id === profile.id);
 
-  const loadProfile = useCallback(async () => {
-    if (!username) return;
+  useEffect(() => {
+    if (typeof username !== 'string') return;
+    let cancelled = false;
     setLoading(true);
     setNotFound(false);
-
-    const { data: profileData, error } = await supabase
-      .from('profiles').select('id, username, city, is_local').eq('username', username).single();
-    if (error || !profileData) { setNotFound(true); setLoading(false); return; }
-    setProfile(profileData);
-
-    const [
-      { count: reviewCount },
-      { data: checkinStats },
-      { data: savedStats },
-      { count: photoCount },
-    ] = await Promise.all([
-      supabase.from('reviews').select('id', { count: 'exact', head: true }).eq('user_id', profileData.id),
-      supabase.from('user_checkin_stats').select('total_checkins').eq('user_id', profileData.id).maybeSingle(),
-      supabase.from('user_saved_stats').select('saved_count').eq('user_id', profileData.id).maybeSingle(),
-      supabase.from('venue_photos').select('id', { count: 'exact', head: true }).eq('user_id', profileData.id),
-    ]);
-
-    setStats({
-      reviews: reviewCount || 0,
-      checkins: checkinStats?.total_checkins || 0,
-      saved: savedStats?.saved_count || 0,
-      photos: photoCount || 0,
-    });
-    setLoading(false);
+    setProfile(null);
+    setReviews(null);
+    setPhotos(null);
+    const fields = 'id, username, city, is_local' + (socialDevelopmentEnabled ? ', display_name, biography, public_hometown, avatar_path' : '');
+    (async () => {
+      const {data:profileData,error} = await supabase.from('profiles').select(fields).eq('username',username).single();
+      if (cancelled) return;
+      if (error || !profileData) { setNotFound(true); setLoading(false); return; }
+      const [{count:reviews},{count:photos}] = await Promise.all([
+        supabase.from('reviews').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
+        supabase.from('venue_photos').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
+      ]);
+      if (cancelled) return;
+      setProfile(profileData);
+      setStats({reviews:reviews || 0, photos:photos || 0});
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, [username]);
 
-  useEffect(() => { loadProfile(); }, [loadProfile]);
+  const profileId = profile?.id;
+  useEffect(() => {
+    setPrivateStats(null);
+    setCheckins(null);
+    setSavedVenues(null);
+    setSavedEvents(null);
+    if (!isOwner) return;
+    let cancelled = false;
+    Promise.all(['checkins','saved_venues'].map(table => supabase.from(table).select('user_id',{count:'exact',head:true}).eq('user_id',profileId)))
+      .then(([checkins,saved]) => { if (!cancelled) setPrivateStats({checkins:checkins.count || 0,saved:saved.count || 0}); });
+    return () => { cancelled = true; };
+  }, [isOwner,profileId]);
 
   // Reviews and photos are publicly readable; check-ins and saved places are
   // RLS-restricted to their own owner (private by design — nobody else can
@@ -101,24 +103,30 @@ export default function UserProfile() {
   // two tabs only actually fetch detail when the viewer is the profile owner.
   useEffect(() => {
     if (!profile) return;
+    let cancelled = false;
+    const save = setter => ({data}) => { if (!cancelled) setter(data || []); };
     if (activeTab === 'reviews' && reviews === null) {
-      supabase.from('reviews').select('*, venues(id, name, category, subcategory)')
+      supabase.from('reviews').select('id, overall_rating, subcategory_ratings, tags, content, created_at, venues(id, name, category, subcategory)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(({ data }) => setReviews(data || []));
+        .then(save(setReviews));
     } else if (activeTab === 'checkins' && isOwner && checkins === null) {
-      supabase.from('checkins').select('*, venues(id, name, city, state)')
+      supabase.from('checkins').select('id, created_at, venues(id, name, city, state)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(({ data }) => setCheckins(data || []));
+        .then(save(setCheckins));
     } else if (activeTab === 'saved' && isOwner && savedVenues === null) {
-      supabase.from('saved_venues').select('created_at, venues(*)')
+      supabase.from('saved_venues').select('created_at, venues(id,name,subcategory,category,city,state,total_ratings,average_rating)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(({ data }) => setSavedVenues(data || []));
+        .then(save(setSavedVenues));
     } else if (activeTab === 'photos' && photos === null) {
-      supabase.from('venue_photos').select('*, venues(id, name)')
+      supabase.from('venue_photos').select('id, url, caption, created_at, venues(id, name)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(({ data }) => setPhotos(data || []));
+        .then(save(setPhotos));
+    } else if (activeTab === 'events' && socialDevelopmentEnabled && isOwner && savedEvents === null) {
+      supabase.from('saved_events').select('event_key, event_name, event_date, event_time, lat, lng')
+        .eq('user_id',profile.id).order('event_date').order('event_time').then(save(setSavedEvents));
     }
-  }, [activeTab, profile, isOwner, reviews, checkins, savedVenues, photos]);
+    return () => { cancelled = true; };
+  }, [activeTab, profile, isOwner, reviews, checkins, savedVenues, photos, savedEvents]);
 
   const goToTab = (tabId) => {
     setActiveTab(tabId);
@@ -137,6 +145,9 @@ export default function UserProfile() {
     );
   }
 
+  const hometown = socialDevelopmentEnabled ? profile.public_hometown : profile.city;
+  const avatar = profile.avatar_path && supabase.storage.from('profile-avatars').getPublicUrl(profile.avatar_path).data.publicUrl;
+
   return (
     <>
       <Head>
@@ -148,24 +159,26 @@ export default function UserProfile() {
         <div className="profile-page-header">
           <Link href="/" className="venue-back-btn" aria-label="Back to map">←</Link>
           <div className="profile-hero-avatar" style={{ background: avatarColor(profile.username) }}>
-            {(profile.username || '?').slice(0, 1).toUpperCase()}
+            {avatar ? <img src={avatar} alt="" width="72" height="72" style={{width:'100%',height:'100%',borderRadius:'50%',objectFit:'cover'}} /> : (profile.username || '?').slice(0, 1).toUpperCase()}
           </div>
+          {profile.display_name && <div className="profile-hero-name">{profile.display_name}</div>}
           <div className="profile-hero-name">@{profile.username}</div>
-          <div className="profile-hero-location">
-            📍 {profile.city || 'Unknown city'}
+          {(hometown || profile.is_local || !socialDevelopmentEnabled) && <div className="profile-hero-location">
+            {(hometown || !socialDevelopmentEnabled) && <>📍 {hometown || 'Unknown city'}</>}
             {profile.is_local && <span className="local-badge">📍 Local</span>}
-          </div>
+          </div>}
+          {profile.biography && <p className="profile-hero-location" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{profile.biography}</p>}
         </div>
 
         <div className="profile-stats-row">
           <div className="pstat-block"><div className="pstat-num">{stats.reviews}</div><div className="pstat-label">Reviews</div></div>
-          <div className="pstat-block"><div className="pstat-num">{stats.checkins}</div><div className="pstat-label">Check-ins</div></div>
-          <div className="pstat-block"><div className="pstat-num">{stats.saved}</div><div className="pstat-label">Places Saved</div></div>
+          {isOwner && <div className="pstat-block"><div className="pstat-num">{privateStats?.checkins ?? '–'}</div><div className="pstat-label">Check-ins</div></div>}
+          {isOwner && <div className="pstat-block"><div className="pstat-num">{privateStats?.saved ?? '–'}</div><div className="pstat-label">Places Saved</div></div>}
           <div className="pstat-block"><div className="pstat-num">{stats.photos}</div><div className="pstat-label">Photos</div></div>
         </div>
 
         <div className="profile-tabs">
-          {TABS.map(t => (
+          {TABS.filter(t => isOwner || !PRIVATE_TABS.has(t.id)).map(t => (
             <button
               key={t.id}
               className={`profile-tab${activeTab === t.id ? ' active' : ''}`}
@@ -197,6 +210,8 @@ export default function UserProfile() {
                     <div className="review-rating-line">
                       <span className="review-overall-rating">{(r.overall_rating || 0).toFixed(1)}/10</span>
                     </div>
+                    {socialDevelopmentEnabled && Object.entries(r.subcategory_ratings || {}).map(([category,rating]) =>
+                      <div key={category} className="review-tag">{category} · {Number(rating).toFixed(1)}/10</div>)}
                     {r.tags?.length > 0 && (
                       <div className="review-tags">
                         {r.tags.map(t => <span key={t} className="review-tag">{t}</span>)}
@@ -271,6 +286,20 @@ export default function UserProfile() {
                 ))}
               </div>
             )
+          )}
+          {activeTab === 'settings' && socialDevelopmentEnabled && isOwner && (
+            <ProfileSettings key={profile.id} profile={profile} token={session.access_token}
+              onUpdate={fields => setProfile(current => current?.id === profile.id ? {...current,...fields} : current)} />
+          )}
+          {activeTab === 'events' && socialDevelopmentEnabled && isOwner && (
+            savedEvents === null ? <div className="cover-spin" /> : savedEvents.length ? <div className="browse-grid">
+              {savedEvents.map(event => <Link key={event.event_key} href="/" className="browse-card" onClick={() => {
+                sessionStorage.setItem('wadup_map_state',JSON.stringify({lat:event.lat,lng:event.lng,zoom:16,chip:'events',date:event.event_date}));
+              }}>
+                <div className="browse-card-name">{event.event_name}</div>
+                <div className="browse-card-meta">{formatDate(event.event_date+'T12:00:00')} {event.event_time && `· ${formatTime(event.event_time)}`}</div>
+              </Link>)}
+            </div> : <p className="venue-empty-note">No saved events yet.</p>
           )}
         </div>
       </div>

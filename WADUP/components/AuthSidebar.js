@@ -3,9 +3,11 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import { VENUE_CATEGORIES } from '../lib/data';
 import { getAdminRole } from '../lib/admin';
+import { socialDevelopmentEnabled } from '../lib/social-development';
 
 const emptyLogin  = { email: '', password: '' };
-const emptyUser   = { username: '', email: '', password: '', confirm: '', phone: '', city: '' };
+const emptyUser   = { username: '', email: '', password: '', confirm: '', phone: '', city: '',
+  display_name: '', biography: '', public_hometown: '' };
 const emptyVenue  = { businessName: '', email: '', password: '', confirm: '', phone: '', category: VENUE_CATEGORIES[0].id, city: '' };
 
 export default function AuthSidebar({ open, onClose, session, profile }) {
@@ -85,8 +87,13 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
         data: {
           account_type: 'user',
           username: userForm.username,
-          phone: userForm.phone,
-          city: userForm.city,
+          ...(socialDevelopmentEnabled ? {
+            wadup_profile: {
+              display_name: userForm.display_name,
+              biography: userForm.biography,
+              public_hometown: userForm.public_hometown,
+            },
+          } : {phone: userForm.phone, city: userForm.city}),
         },
       },
     });
@@ -273,6 +280,17 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                         value={userForm.confirm}
                         onChange={(e) => setUserForm(f => ({ ...f, confirm: e.target.value }))}
                       />
+                      {socialDevelopmentEnabled ? <>
+                        <label htmlFor="signup-display-name">Display name (optional)</label>
+                        <input id="signup-display-name" maxLength={60} value={userForm.display_name}
+                          onChange={e => setUserForm(f => ({...f,display_name:e.target.value}))}/>
+                        <label htmlFor="signup-hometown">Public hometown (optional)</label>
+                        <input id="signup-hometown" maxLength={100} value={userForm.public_hometown}
+                          onChange={e => setUserForm(f => ({...f,public_hometown:e.target.value}))}/>
+                        <label htmlFor="signup-bio">Biography (optional)</label>
+                        <textarea id="signup-bio" maxLength={500} value={userForm.biography}
+                          onChange={e => setUserForm(f => ({...f,biography:e.target.value}))}/>
+                      </> : <>
                       <label>Phone Number</label>
                       <input
                         type="tel" required
@@ -285,6 +303,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                         value={userForm.city}
                         onChange={(e) => setUserForm(f => ({ ...f, city: e.target.value }))}
                       />
+                      </>}
                       <button type="submit" className="auth-submit" disabled={authLoading}>
                         {authLoading ? 'Creating account…' : 'Create Account'}
                       </button>

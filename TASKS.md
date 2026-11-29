@@ -22,3 +22,17 @@ The production deployment at `f068691` is the source of truth for the experience
 On November 26, HTTP checks confirmed that protected Preview has bulk discovery, the hosted official feed, and billing ingestion disabled. Production still serves `f068691`. The combined app built successfully, 27 event and budget tests passed, and no hosted migrations were applied.
 
 The original category data and desktop sidebar source match `f068691`. The inherited category-chip and desktop-sidebar hash checks report mismatches even against that production source. The expected hashes and the original source were left in place pending owner review.
+
+## Profiles, ratings and social discovery development
+
+- [x] Audit the account sidebar, signup trigger, profile pages, reviews, ranking calculations, existing storage, and hosted database policies. Existing account flows use Supabase Auth. Public profile rows currently allow authenticated reads of email and phone. Direct rating updates are allowed. Saved places and raw check-ins have owner RLS, but profile counters and their aggregate views also need privacy controls. Existing community aggregation applies the retired 100x and 10x weights and saves only one review per member and venue.
+- [x] Identify the isolation boundary. The connected account lists one WADUP Supabase project and the protected branch currently shares that production database. Use the disposable Supabase CI stack for new schema and accounts. Keep unconfigured hosted development features from writing to production. A hosted isolated database is needed for paid-provider-free hosted feature testing.
+- [ ] Phase 1. Implemented optional public signup/profile details, verified-user profile settings and avatar upload, owner-only activity, and private saved showtimes for isolated databases. Next.js build, disposable PostgreSQL grant and cross-account checks, and image sanitization passed. Run the updated disposable Auth/browser workflow for actual confirmation links, profile editing, storage, registration and ratings on desktop and mobile.
+- [ ] Phase 2. Validated private residences, 25-mile weighting, and second-home day verification.
+- [ ] Phase 3. Independent restaurant, bar, and specialty visits with server-enforced daily limits, corrections, and one community vote per member.
+- [ ] Phase 4. Per-food Pro eligibility, original photos, and qualification progress.
+- [ ] Phase 5. Viewport-scoped food leaderboards and per-rater Top 10 on existing pins.
+- [ ] Phase 6. Follow, mutual friends, followed reviews, block, and report.
+- [ ] Phase 7. Consent-limited venue presence, automatic expiry, and manual event attendance. Verify provider support before exposing purchase confirmation.
+- [x] Review Ticketmaster purchase verification. WADUP uses Discovery and affiliate links. Ticketmaster documents affiliate conversion reporting via Impact and separate restricted access for commerce and orders. The current WADUP integration receives no trustworthy per-user purchase confirmation. Keep manual Going separate from a verified purchase and never infer either status from a link click.
+- [ ] Run two-account authorization tests, desktop/mobile release regression checks, and record the protected development deployment. Production and its migrations are outside this work.
