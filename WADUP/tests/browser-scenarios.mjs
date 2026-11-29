@@ -234,6 +234,9 @@ async function localAuth(viewport, expectedCount) {
   if (process.env.WADUP_TEST_SCREENSHOTS) {
     await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`food-expertise-${viewport.width}.png`),fullPage:true});
   }
+  await page.getByRole('button',{name:'Top 10',exact:true}).click();
+  await page.getByRole('heading',{name:'Personal Top 10',exact:true}).waitFor();
+  await page.getByRole('link',{name:fixtures.venueName,exact:true}).waitFor();
   assert.deepEqual(faults,[]);
   console.log(`Isolated signup, sign-out, sign-in, profile and rating passed at ${viewport.width}px`);
   await page.close();
@@ -264,6 +267,11 @@ async function profilePrivacy(first, second) {
     body:JSON.stringify({action,query})});
   assert.equal((await contacts(null,'list')).status,403);
   assert.equal((await contacts(signIn.data.session.access_token,'search',second.email)).status,403);
+  const profileReports = (method,body) => fetch(new URL('/api/admin/profile-reports',base),{
+    method,headers:{Authorization:'Bearer '+signIn.data.session.access_token,'Content-Type':'application/json'},
+    body:body && JSON.stringify(body),
+  });
+  assert.equal((await profileReports('GET')).status,403);
 
   const service=createClient(staging.href,process.env.SUPABASE_SERVICE_ROLE_KEY,options);
   const {data: target,error: lookupError} = await service.from('profiles')
@@ -294,6 +302,13 @@ async function profilePrivacy(first, second) {
     {user_id:target.id,role:'ambassador',assigned_cities:['Chattanooga']}
   ]);
   assert.ifError(grantError);
+  const reportList=await profileReports('GET');
+  assert.equal(reportList.status,200);
+  const {reports}=await reportList.json();
+  assert.equal(reports.length,1);
+  assert.equal(reports[0].target,target.id);
+  assert.equal((await profileReports('PATCH',{target:target.id,reporter:signIn.data.user.id})).status,200);
+  assert.deepEqual((await (await profileReports('GET')).json()).reports,[]);
   const result=await contacts(signIn.data.session.access_token,'search',second.email);
   assert.equal(result.status,200);
   assert.equal(result.headers.get('cache-control'),'no-store');

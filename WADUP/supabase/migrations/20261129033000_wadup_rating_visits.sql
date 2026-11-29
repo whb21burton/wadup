@@ -47,6 +47,12 @@ create policy venue_food_specialties_read on public.venue_food_specialties for s
 create policy rating_visits_read on public.rating_visits for select using (
   user_id = (select auth.uid()) or exists(select from public.venues v where v.id = venue_id and not coalesce(v.is_hidden,false))
 );
+create function public.wadup_profile_visit_count(member uuid) returns integer
+language sql stable security invoker set search_path='' as $$
+  select count(distinct (venue_id,kind,rating_day))::integer from public.rating_visits where user_id=member and not imported;
+$$;
+revoke execute on function public.wadup_profile_visit_count(uuid) from public,anon,authenticated;
+grant execute on function public.wadup_profile_visit_count(uuid) to anon,authenticated;
 revoke insert,update,delete on public.reviews from anon,authenticated;
 revoke update (overall_rating,subcategory_ratings,user_id,venue_id) on public.reviews from anon,authenticated;
 

@@ -321,13 +321,24 @@ export default function WadUp() {
   const [userPos,        setUserPos]        = useState({lat:35.0456, lng:-85.3096});
   const [activeChip,     setActiveChip]     = useState('wadup');
   const [hasMustSeeInView, setHasMustSeeInView] = useState(false);
-  const [activeDate,     setActiveDate]     = useState(localIsoDate());
+  const [activeDate,     setActiveDate]     = useState(null);
+  const [days,setDays] = useState([]);
   // filterPins reads these refs, not the state above, so it always sees the
   // current value regardless of when its own closure was created — the
   // state setters below update the ref SYNCHRONOUSLY, in the same click
   // handler, rather than waiting a render cycle for a useEffect to catch up.
   const activeCategoryRef = useRef('wadup');
-  const activeDateRef = useRef(localIsoDate());
+  const activeDateRef = useRef(null);
+  useEffect(() => {
+    // Static HTML can be built in a different timezone or on an earlier day.
+    // The date strip belongs to the browser's local calendar.
+    const calendar = buildDays();
+    setDays(calendar);
+    if (!activeDateRef.current) {
+      activeDateRef.current = calendar[0].iso;
+      setActiveDate(calendar[0].iso);
+    }
+  }, []);
   // Desktop sidebar's category dropdown — see onCategoryClick/onSubcategoryClick
   // and renderDesktopCategoryList. Same synchronous-ref pattern as
   // activeCategoryRef: filterPins always reads the ref, never the state.
@@ -424,7 +435,6 @@ export default function WadUp() {
   const sheetTouchDeltaY = useRef(0);
   const deferredInstallPrompt = useRef(null);
 
-  const days = buildDays();
 
   // ── Add-to-home-screen banner (mobile, not already installed, not dismissed) ──
   useEffect(() => {
@@ -647,9 +657,14 @@ export default function WadUp() {
     const eligible = venuesRef.current.filter(v =>
       v.live && !v.is_hidden && isVenueEligible(v) && matchesSelectedVenue(v, dayIso)
     );
-    const inViewport = eligible.filter(v =>
+    const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
+    const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
+    const inViewport = socialDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
+      const count = v[ratingScope+'_rater_count'];
+      return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
+    }) : visibleVenues;
     const viewportIds = new Set(inViewport.map(venue => venue.id));
     const outsideViewport = eligible.filter(venue => !viewportIds.has(venue.id));
 
@@ -2866,7 +2881,7 @@ export default function WadUp() {
   const renderWadupFeed = () => (
     <div className="wadup-feed" style={{ padding: '10px 16px 22px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <strong style={{ color: '#fff', fontSize: 15 }}>{activeDate === localIsoDate() ? 'HAPPENING TODAY' : 'HAPPENING ' + activeDate}</strong>
+        <strong style={{ color: '#fff', fontSize: 15 }}>{!activeDate || activeDate === days[0]?.iso ? 'HAPPENING TODAY' : 'HAPPENING ' + activeDate}</strong>
         <span style={{ color: '#999', fontSize: 12 }}>{wadupItems.length} EVENTS</span>
       </div>
       {wadupItems.length === 0 && <div className="t-empty">No scheduled happenings in this area for this day.</div>}

@@ -1,6 +1,6 @@
 -- Disposable local Auth fixture. Never apply to a hosted project.
 create table public.profiles (
-  id uuid primary key references auth.users(id), username text not null, city text, email text, phone text,
+  id uuid primary key references auth.users(id), username text not null unique, city text, email text, phone text,
   is_local boolean not null default true, account_type text not null default 'user',
   is_suspended boolean not null default false, created_at timestamptz default now()
 );

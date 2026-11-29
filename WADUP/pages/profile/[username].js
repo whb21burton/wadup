@@ -81,14 +81,17 @@ export default function UserProfile() {
       const {data:profileData,error} = await supabase.from('profiles').select(fields).eq('username',username).single();
       if (cancelled) return;
       if (error || !profileData) { setNotFound(true); setLoading(false); return; }
-      const [{count:reviews},{count:photos},{data:verifiedLocal}] = await Promise.all([
+      const [{count:reviews},{count:photos},{data:verifiedLocal},{data:visitCount},{count:foodPhotos}] = await Promise.all([
         supabase.from('reviews').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
         supabase.from('venue_photos').select('id',{count:'exact',head:true}).eq('user_id',profileData.id),
         socialDevelopmentEnabled ? supabase.rpc('wadup_public_local',{member:profileData.id}) : {},
+        socialDevelopmentEnabled ? supabase.rpc('wadup_profile_visit_count',{member:profileData.id}) : {},
+        socialDevelopmentEnabled ? supabase.from('rating_visits').select('id',{count:'exact',head:true})
+          .eq('user_id',profileData.id).not('photo_path','is',null) : {},
       ]);
       if (cancelled) return;
       setProfile({...profileData,is_local:socialDevelopmentEnabled ? Boolean(verifiedLocal) : profileData.is_local});
-      setStats({reviews:reviews || 0, photos:photos || 0});
+      setStats({reviews:(reviews || 0)+(visitCount || 0),photos:(photos || 0)+(foodPhotos || 0)});
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -132,9 +135,16 @@ export default function UserProfile() {
         .eq('user_id', profile.id).order('created_at', { ascending: false })
         .then(save(setSavedVenues));
     } else if (activeTab === 'photos' && photos === null) {
-      supabase.from('venue_photos').select('id, url, caption, created_at, venues(id, name)')
+      const venuePhotos = supabase.from('venue_photos').select('id, url, caption, created_at, venues(id, name)')
         .eq('user_id', profile.id).order('created_at', { ascending: false })
-        .then(save(setPhotos));
+      if (socialDevelopmentEnabled) {
+        const foodPhotos = supabase.from('rating_visits').select('id,photo_path,specialty,created_at,venues(id,name)')
+          .eq('user_id',profile.id).not('photo_path','is',null).order('created_at',{ascending:false}).limit(100);
+        Promise.all([venuePhotos,foodPhotos]).then(([a,b])=>save(setPhotos)({data:[
+          ...(a.data || []),...(b.data || []).map(photo=>({...photo,caption:photo.specialty,
+            url:supabase.storage.from('food-rating-photos').getPublicUrl(photo.photo_path).data.publicUrl})),
+        ].sort((x,y)=>Date.parse(y.created_at)-Date.parse(x.created_at))}));
+      } else venuePhotos.then(save(setPhotos));
     } else if (activeTab === 'events' && socialDevelopmentEnabled && isOwner && savedEvents === null) {
       supabase.from('saved_events').select('event_key,event_name,event_date,event_time,lat,lng,attendance,share_with_friends,venue_id')
         .eq('user_id',profile.id).order('event_date').order('event_time').then(save(setSavedEvents));

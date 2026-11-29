@@ -87,6 +87,7 @@ jobs:
             sleep 1
           done
           node tests/browser-scenarios.mjs local-auth
+          node tests/browser-scenarios.mjs preview-shell
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: isolated-wadup-profile-screenshots

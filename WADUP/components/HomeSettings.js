@@ -63,7 +63,7 @@ export default function HomeSettings({token,onStatusChange}) {
 
   return <section aria-labelledby="home-settings-heading">
     <h2 id="home-settings-heading">Private home settings</h2>
-    <p>A matched address gives Local rating weight within {settings?.radius_miles ?? 25} miles. Address matching establishes a location. Your address stays private on WADUP.</p>
+    <p>A matched address gives Local rating weight within {settings?.radius_miles ?? 25} miles. Address matching alone cannot verify residency. Your address stays private on WADUP.</p>
     {settings?.homes.map(home=><div key={home.slot}>
       <strong>{home.slot===1?'Primary home':'Second home'}</strong>
       <p>{home.address}</p>

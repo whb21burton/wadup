@@ -771,6 +771,13 @@ export default function VenuePage() {
                 </>
               ) : null}
             </div>
+            {socialDevelopmentEnabled && venue.restaurant_rater_count>0 && venue.bar_rater_count>0 && (
+              <div className="venue-subcat-ratings-row">
+                <span className="venue-subcat-rating-chip">Bar overall {Number(venue.bar_weighted_rating).toFixed(1)}/10
+                  {' · '}{venue.bar_rater_count} {venue.bar_rater_count===1?'rater':'raters'}
+                </span>
+              </div>
+            )}
             {venue.subcategory_weighted_ratings && Object.keys(venue.subcategory_weighted_ratings).length > 0 && (
               <div className="venue-subcat-ratings-row">
                 {Object.entries(venue.subcategory_weighted_ratings).map(([subcat, rating]) => (

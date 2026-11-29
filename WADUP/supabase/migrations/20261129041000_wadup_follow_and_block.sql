@@ -21,6 +21,7 @@ create table wadup_private.member_reports (
   target uuid not null references public.profiles(id) on delete cascade,
   reason text not null check(char_length(reason) between 1 and 500),
   created_at timestamptz not null default statement_timestamp(),
+  reviewed_at timestamptz,
   primary key(reporter,target),
   check(reporter<>target)
 );
@@ -108,11 +109,27 @@ begin
 end;
 $$;
 
+create function public.wadup_profile_reports() returns table(target uuid,username text,reporter uuid,reason text,created_at timestamptz)
+language sql stable security definer set search_path='' as $$
+  select r.target,p.username,r.reporter,r.reason,r.created_at
+  from wadup_private.member_reports r join public.profiles p on p.id=r.target
+  where r.reviewed_at is null order by r.created_at desc limit 100;
+$$;
+
+create function public.wadup_review_profile_report(profile_id uuid,reporter_id uuid) returns void
+language sql security definer set search_path='' as $$
+  update wadup_private.member_reports set reviewed_at=statement_timestamp()
+  where target=profile_id and reporter=reporter_id and reviewed_at is null;
+$$;
+
 revoke execute on function wadup_private.members_blocked(uuid,uuid),wadup_private.mutual_friends(uuid,uuid),
   public.wadup_social_profile(uuid),public.wadup_profile_connections(uuid,text),public.wadup_my_following(),
   public.wadup_my_friends(),public.wadup_change_connection(uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.wadup_social_profile(uuid),public.wadup_profile_connections(uuid,text) to anon,authenticated;
 grant execute on function public.wadup_my_following(),public.wadup_my_friends() to authenticated;
 grant execute on function public.wadup_change_connection(uuid,uuid,text,text) to service_role;
+revoke execute on function public.wadup_profile_reports(),public.wadup_review_profile_report(uuid,uuid)
+  from public,anon,authenticated;
+grant execute on function public.wadup_profile_reports(),public.wadup_review_profile_report(uuid,uuid) to service_role;
 
 commit;
