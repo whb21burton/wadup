@@ -218,6 +218,7 @@ async function localAuth(viewport, expectedCount) {
   await page.getByRole('button',{name:'Write a Review',exact:true}).click();
   await page.getByRole('checkbox',{name:'Rate overall'}).uncheck();
   await page.getByLabel('Pizza rating',{exact:true}).fill('9');
+  await page.getByPlaceholder('What was it like?').fill('The pizza had a crisp crust.');
   const corrected=page.waitForResponse(r=>r.url().endsWith('/api/reviews/submit')&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Submit Rating',exact:true}).click();
   const correctedPayload=await (await corrected).json();
@@ -233,7 +234,7 @@ async function localAuth(viewport, expectedCount) {
     .setInputFiles({name:'food-copy.png',mimeType:'image/png',buffer:foodPhoto});
   await page.getByText('A matching food photo has already been submitted',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Food Expertise',exact:true}).click();
-  await page.getByText('1 of 100 photo-backed food ratings',{exact:true}).waitFor();
+  await page.getByText('1 of 100 qualifying food ratings',{exact:true}).waitFor();
   if (process.env.WADUP_TEST_SCREENSHOTS) {
     await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`food-expertise-${viewport.width}.png`),fullPage:true});
   }

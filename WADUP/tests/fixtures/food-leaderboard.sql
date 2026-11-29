@@ -15,10 +15,10 @@ declare v1 uuid := '90000000-0000-0000-0000-000000000001';
 declare v2 uuid := '90000000-0000-0000-0000-000000000002';
 declare v3 uuid := '90000000-0000-0000-0000-000000000003';
 begin
-  insert into public.rating_visits(user_id,venue_id,kind,specialty,rating_day,score,photo_path) values
-    (a,v1,'restaurant','pizza','2026-01-01',10,'test-a'),(a,v1,'restaurant','pizza','2026-01-02',4,'test-b'),
-    (a,v2,'restaurant','pizza','2026-01-01',8,null),
-    (b,v2,'restaurant','pizza','2026-01-01',8,'test-c'),(b,v3,'restaurant','pizza','2026-01-01',7,'test-d');
+  insert into public.rating_visits(user_id,venue_id,kind,specialty,rating_day,score,photo_path,content) values
+    (a,v1,'restaurant','pizza','2026-01-01',10,'test-a','Airy crust'),(a,v1,'restaurant','pizza','2026-01-02',4,'test-b','Overcooked crust'),
+    (a,v2,'restaurant','pizza','2026-01-01',8,null,'No photo'),
+    (b,v2,'restaurant','pizza','2026-01-01',8,'test-c','Fresh sauce'),(b,v3,'restaurant','pizza','2026-01-01',7,'test-d','Spicy sauce');
   insert into wadup_private.food_photo_claims(fingerprint,perceptual_hash,visit_id)
     select lpad(to_hex(row_number() over(order by id)),64,'0'),1::bit(64),id from public.rating_visits where photo_path is not null;
   if (select member from public.wadup_food_leaderboard('pizza') where rank_position=1) is distinct from b

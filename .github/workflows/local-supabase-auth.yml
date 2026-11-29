@@ -8,12 +8,14 @@ on:
       - 'WADUP/tests/fixtures/auth.*'
       - 'WADUP/tests/fixtures/homes.sql'
       - 'WADUP/tests/fixtures/rating-visits.sql'
+      - 'WADUP/tests/fixtures/rating-eligibility.sql'
       - 'WADUP/tests/fixtures/food-expertise.sql'
       - 'WADUP/tests/fixtures/food-leaderboard.sql'
       - 'WADUP/tests/fixtures/social-connections.sql'
       - 'WADUP/tests/fixtures/shared-presence.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
       - 'WADUP/sql/profile-contact-privacy.sql'
+      - 'WADUP/sql/dev-second-home-rating-cron.sql'
       - 'WADUP/supabase/migrations/**'
 
 permissions:
@@ -70,6 +72,9 @@ jobs:
           done
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/homes.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-visits.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-eligibility.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/dev-second-home-rating-cron.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select schedule from cron.job where jobname='wadup-second-home-rating-refresh' and active" | grep -Fx '* * * * *'
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-expertise.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-leaderboard.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/social-connections.sql

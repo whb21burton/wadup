@@ -345,7 +345,7 @@ export default function UserProfile() {
               <div className="reviews-list">{expertise.filter(food=>isOwner || food.earned || food.rating_count).map(food=>
                 <div key={food.specialty} className="review-card">
                   <strong>{food.earned ? 'Pro '+food.label+' Rater' : food.label}</strong>
-                  <p>{food.rating_count} of {food.required_ratings} photo-backed food ratings</p>
+                  <p>{food.rating_count} of {food.required_ratings} qualifying food ratings</p>
                   <p>{food.restaurant_count} of {food.required_restaurants} restaurant locations</p>
                 </div>
               )}{!isOwner && !expertise.some(food=>food.earned || food.rating_count) && <p>No qualifying food ratings yet.</p>}</div>
