@@ -98,7 +98,7 @@ begin
   if found then
     if lower(previous.address) = lower(matched_address) then return; end if;
     select address_change_interval into change_interval from wadup_private.home_policy;
-    if now() - previous.validated_at < change_interval then
+    if statement_timestamp() - previous.validated_at < change_interval then
       raise exception 'Home changes are temporarily unavailable' using errcode = '22023';
     end if;
     delete from wadup_private.member_homes h where h.user_id = member and h.slot = home_slot;
