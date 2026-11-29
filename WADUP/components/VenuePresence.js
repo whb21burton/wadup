@@ -76,7 +76,7 @@ export default function VenuePresence({session,venueId,performance}) {
         {mine.audience==='none' && ' This check-in is private.'}</p>
       <button type="button" className="auth-link" disabled={busy} onClick={()=>update('DELETE')}>End check-in now</button>
     </div>}
-    {venueId && <div className="auth-form">
+    {venueId && <div className="auth-form profile-edit-form">
       <label>Share check-in with{' '}
         <select value={audience} onChange={event=>setAudience(event.target.value)} disabled={busy}>
           <option value="none">Nobody</option>

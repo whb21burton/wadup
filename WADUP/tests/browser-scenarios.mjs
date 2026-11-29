@@ -175,6 +175,9 @@ async function localAuth(viewport, expectedCount) {
   await page.getByText('Fixture Food Fan',{exact:true}).waitFor();
   await page.getByRole('heading',{name:'Private home settings'}).waitFor();
   await page.getByRole('button',{name:'Validate and save home'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  const activeTabBounds=await page.locator('.profile-tabs .active').boundingBox();
+  assert.ok(activeTabBounds.x+activeTabBounds.width<=viewport.width+1,'Active profile tab must fit inside the viewport');
   await page.getByLabel('Display name',{exact:true}).fill('Fixture Local Diner');
   await page.getByLabel('Biography',{exact:true}).fill('Testing the private development environment.');
   await page.getByRole('button',{name:'Save profile',exact:true}).click();

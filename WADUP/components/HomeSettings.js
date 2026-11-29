@@ -74,13 +74,13 @@ export default function HomeSettings({token,onStatusChange}) {
         <button type="button" className="auth-link" disabled={busy} onClick={verifyDay}>Share my location once and verify today</button>
       </>}
     </div>)}
-    <form className="auth-form" onSubmit={event=>{event.preventDefault();modify('PUT',{slot,consent,...form},'Private home saved.');}}>
+    <form className="auth-form profile-edit-form" onSubmit={event=>{event.preventDefault();modify('PUT',{slot,consent,...form},'Private home saved.');}}>
       <label htmlFor="home-slot">Home to validate</label>
       <select id="home-slot" value={slot} onChange={event=>setSlot(Number(event.target.value))}>
         <option value={1}>Primary home</option>
         <option value={2}>Second home</option>
       </select>
-      {Object.entries(fields).map(([key,label])=><div key={key}>
+      {Object.entries(fields).map(([key,label])=><div key={key} className="profile-edit-field">
         <label htmlFor={'home-'+key}>{label}</label>
         <input id={'home-'+key} value={form[key]} required maxLength={key==='state'?2:key==='zip'?5:120}
           onChange={event=>setForm(previous=>({...previous,[key]:event.target.value}))}/>

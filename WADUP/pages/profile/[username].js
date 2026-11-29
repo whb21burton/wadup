@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -47,6 +47,7 @@ export default function UserProfile() {
   const [stats,  setStats]  = useState({ reviews: 0, checkins: 0, saved: 0, photos: 0 });
 
   const [activeTab,    setActiveTab]    = useState('reviews');
+  const tabStrip = useRef(null);
   const [reviews,      setReviews]      = useState(null);
   const [checkins,     setCheckins]     = useState(null);
   const [savedVenues,  setSavedVenues]  = useState(null);
@@ -66,6 +67,16 @@ export default function UserProfile() {
   }, [tabParam]);
 
   const isOwner = Boolean(profile && session?.user.id === profile.id);
+  useEffect(() => {
+    if (!socialDevelopmentEnabled) return;
+    const strip = tabStrip.current;
+    const tab = strip?.querySelector('.active');
+    if (!tab) return;
+    if (tab.offsetLeft < strip.scrollLeft) strip.scrollLeft = tab.offsetLeft;
+    if (tab.offsetLeft+tab.offsetWidth > strip.scrollLeft+strip.clientWidth) {
+      strip.scrollLeft = tab.offsetLeft+tab.offsetWidth-strip.clientWidth;
+    }
+  },[activeTab,profile?.id,isOwner]);
 
   useEffect(() => {
     if (typeof username !== 'string') return;
@@ -210,7 +221,7 @@ export default function UserProfile() {
           <div className="pstat-block"><div className="pstat-num">{stats.photos}</div><div className="pstat-label">Photos</div></div>
         </div>
 
-        <div className="profile-tabs">
+        <div ref={tabStrip} className={`profile-tabs${socialDevelopmentEnabled?' profile-tabs-scroll':''}`}>
           {TABS.filter(t => isOwner || !PRIVATE_TABS.has(t.id)).map(t => (
             <button
               key={t.id}

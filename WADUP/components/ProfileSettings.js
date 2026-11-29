@@ -37,7 +37,7 @@ export default function ProfileSettings({profile, token, onUpdate}) {
   }
 
   return (
-    <form className="auth-form" onSubmit={event => {event.preventDefault(); submit('/api/profile/settings','PATCH',form,'Profile saved.');}}>
+    <form className="auth-form profile-edit-form" onSubmit={event => {event.preventDefault(); submit('/api/profile/settings','PATCH',form,'Profile saved.');}}>
       <label htmlFor="profile-display-name">Display name</label>
       <input id="profile-display-name" name="display_name" maxLength={60} value={form.display_name} onChange={setField} />
       <label htmlFor="profile-hometown">Public hometown</label>

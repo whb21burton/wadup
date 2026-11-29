@@ -31,7 +31,7 @@ export default function FoodRatingPhoto({rating,token,onUploaded}) {
   }
   return <div>
     {url && <div className="review-photos"><img src={url} alt={rating.specialty+' from this visit'} loading="lazy"/></div>}
-    {token && <div className="auth-form">
+    {token && <div className="auth-form profile-edit-form">
       <label htmlFor={'food-photo-'+rating.id}>{url?'Replace':'Add'} original {rating.specialty} photo</label>
       <input id={'food-photo-'+rating.id} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={busy}/>
     </div>}

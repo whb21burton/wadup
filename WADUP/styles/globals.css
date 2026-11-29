@@ -2795,6 +2795,37 @@ html, body {
 }
 .profile-tab.active { color: var(--navy); border-bottom-color: var(--orange); }
 
+.profile-tabs-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.profile-tabs-scroll .profile-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.profile-edit-field label {
+  display: block;
+}
+.profile-edit-form label {
+  color: #426077;
+}
+.profile-edit-form input:not([type="checkbox"]),
+.profile-edit-form select,
+.profile-edit-form textarea {
+  width: 100%;
+  color: #132b3c;
+  background: #fff;
+  border: 1px solid #9fb2bf;
+}
+.profile-edit-form textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.profile-edit-form .auth-info {
+  color: #174859;
+}
+
 .profile-tab-content { padding: 18px 16px 0; }
 
 .checkin-list { display: flex; flex-direction: column; gap: 10px; }
