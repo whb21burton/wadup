@@ -1,6 +1,7 @@
 // Run with a separately installed playwright-core. Default mode blocks Google
 // and all writes. Live Maps and disposable local Auth tests opt in separately.
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -414,6 +415,35 @@ async function localSocial(first,second) {
     await checkin.getByRole('button',{name:'End check-in now',exact:true}).click();
     await checkin.getByRole('button',{name:'End check-in now',exact:true}).waitFor({state:'hidden'});
     await a.page.getByRole('region',{name:'Verified check-ins'}).getByText(/last verified at/i).waitFor({state:'hidden',timeout:25000});
+
+    const viewers=[a,b];
+    const checkins=viewers.map(({page})=>page.getByRole('region',{name:'Verified check-ins'}));
+    await Promise.all(checkins.map(async region=>{
+      await region.getByRole('combobox').selectOption('all');
+      await region.getByRole('button',{name:'Verify my device location once',exact:true}).click();
+    }));
+    const friendPresence=checkins.map((region,index)=>region.locator(`a[href="/profile/${[second,first][index].username}"]`));
+    await Promise.all(friendPresence.map(friend=>friend.waitFor({timeout:25000})));
+    const database=new URL(process.env.WADUP_TEST_DATABASE_URL);
+    assert.ok(localhost(database) && database.protocol==='postgresql:');
+    assert.ok([first,second].every(({username})=>/^fixture_[a-f0-9]{8}$/.test(username)));
+    const expiry=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-v','first='+first.username,
+      '-v','second='+second.username,'-v','venue='+fixtures.venueId],{
+      input:`with shortened as (
+        update wadup_private.member_presence p set expires_at=clock_timestamp()+interval '2 seconds'
+        from public.profiles u
+        where u.id=p.member and u.username in (:'first',:'second') and p.venue_id=:'venue'::uuid
+          and p.expires_at>statement_timestamp()
+        returning p.member
+      )
+      select (select count(*) from shortened),extract(epoch from freshness)::integer
+      from wadup_private.presence_policy where singleton;`,
+      encoding:'utf8',timeout:8000,env:{...process.env,PGDATABASE:database.href},
+    });
+    assert.equal(expiry.status,0,'Could not shorten the two disposable presence fixtures');
+    assert.equal(expiry.stdout.trim(),'2|3600','Both test rows changed while the regular lifetime stayed one hour');
+    await Promise.all(friendPresence.map(friend=>friend.waitFor({state:'hidden',timeout:27000})));
+    console.log('Short-lived friend presence automatically disappeared on desktop and mobile.');
 
     const member=createClient(staging.href,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{
       auth:{persistSession:false,autoRefreshToken:false},
