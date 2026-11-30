@@ -79,6 +79,44 @@ async function shell(viewport, timezoneId) {
   await page.close();
 }
 
+async function venueMarkerHitAreas(viewport) {
+  const mobile=viewport.width<600;
+  const page=await browser.newPage({viewport,hasTouch:mobile});
+  try {
+    await page.route('**/*',route=>route.abort());
+    await page.setContent(`<div class="wu-pin-wrapper" style="left:100px;top:100px">
+      <div class="wu-hover-visual" style="display:flex;flex-direction:column;align-items:center">
+        <div class="wu-pin"><div class="wu-pill"><span class="wu-name">Test venue</span></div><div class="wu-tail"></div></div>
+        <div class="wu-ranked-attached-emoji">🍕</div>
+      </div>
+      <span class="wu-friend-presence" style="position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;pointer-events:none;gap:4px">
+        <span style="width:22px;height:22px;border-radius:50%;background:white">A</span>
+        <span style="width:22px;height:22px;border-radius:50%;background:white">B</span>
+      </span>
+    </div>`);
+    const styles=await readFile(new URL('../styles/globals.css',import.meta.url),'utf8');
+    await page.addStyleTag({content:styles.replace(/^@import[^\n]*\n/m,'')});
+    const pin=page.locator('.wu-pin-wrapper');
+    await pin.evaluate(node=>node.addEventListener('click',event=>{node.dataset.hit=event.target.className || event.target.textContent;}));
+    for (const [selector,expected] of [['.wu-name','wu-name'],['.wu-tail','wu-tail'],['.wu-ranked-attached-emoji','wu-ranked-attached-emoji'],['.wu-friend-presence > span:first-child','A']]) {
+      const target=pin.locator(selector);
+      if (mobile) await target.tap();
+      else await target.click();
+      assert.equal(await pin.getAttribute('data-hit'),expected);
+    }
+    assert.deepEqual(await pin.evaluate(node=>{
+      const arrow=node.querySelector('.wu-tail').getBoundingClientRect();
+      const firstFace=node.querySelector('.wu-friend-presence > span').getBoundingClientRect();
+      return [
+        document.elementFromPoint(arrow.left+1,arrow.bottom-1)?.closest('.wu-pin-wrapper')===node,
+        document.elementFromPoint(firstFace.right+2,firstFace.top+firstFace.height/2)?.closest('.wu-pin-wrapper')===node,
+      ];
+    }),[false,false],'Transparent arrow corners and the gap between avatars must leave other pins reachable');
+  } finally {
+    await page.close();
+  }
+}
+
 async function mapScenario(viewport, city) {
   const {page,faults}=await openPage(viewport,{lat:city.lat,lng:city.lng,zoom:city.zoom||17,date:city.date,chip:'events'});
   const diagnostics=[];
@@ -434,7 +472,10 @@ try {
     await profilePrivacy(...accounts);
   }
   else for (const viewport of sizes) {
-    if(mode==='preview-shell') for (const zone of ['America/New_York','Pacific/Kiritimati']) await shell(viewport,zone);
+    if(mode==='preview-shell') {
+      await venueMarkerHitAreas(viewport);
+      for (const zone of ['America/New_York','Pacific/Kiritimati']) await shell(viewport,zone);
+    }
     else for(const city of fixtures.cities) await mapScenario(viewport,city);
   }
   console.log(`${mode} browser checks passed`);
