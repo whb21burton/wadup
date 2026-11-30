@@ -1,5 +1,5 @@
 // Only explicit structured performances are imported; never invent showtimes.
-export function parseVenueSchedule(html, venue) {
+export function parseVenueSchedule(html, venue, promoterHost) {
  const rows=[];
  function visit(node) {
   if(Array.isArray(node)){node.forEach(visit);return;}
@@ -8,15 +8,20 @@ export function parseVenueSchedule(html, venue) {
   if(types.some(t=>typeof t==='string'&&/Event$/.test(t)) && typeof node.name==='string' && typeof node.startDate==='string') {
    const m=node.startDate.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
    const locationName=(typeof node.location==='string'?node.location:node.location?.name)?.trim().toLowerCase();
-   const matchingLocation=!venue.sharedSchedule || venue.aliases.some(alias=>alias.toLowerCase()===locationName);
-   if(m && matchingLocation && !String(node.eventStatus||'').endsWith('EventCancelled')) {
+   const matchingLocation=!(venue.sharedSchedule||promoterHost) || venue.aliases.some(alias=>alias.toLowerCase()===locationName);
+   const eventStatus=String(node.eventStatus||'');
+   const eligible=promoterHost ? /Event(?:Scheduled|Rescheduled)$/.test(eventStatus) && /T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d-0[45]:00$/.test(node.startDate)
+    && !/\b\d+[-\s]+day\s+(?:pass|ticket)\b/i.test(node.name)
+    : !eventStatus.endsWith('EventCancelled');
+   if(m && matchingLocation && eligible) {
     let officialUrl=venue.website;
     try {
      const u=new URL(node.url||venue.website,venue.website);
      const eventTicket=u.hostname===venue.ticketHost && /\/event\/[A-Z0-9]+\/?$/i.test(u.pathname);
-     if(u.protocol==='https:'&&!u.username&&!u.password&&(u.hostname===new URL(venue.website).hostname||eventTicket))officialUrl=u.href;
+     const promoterEvent=promoterHost&&u.hostname===promoterHost&&/^\/event\/[a-z0-9_-]+(?:\/|$)/i.test(u.pathname);
+     if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname===new URL(venue.website).hostname||eventTicket||promoterEvent))officialUrl=u.href;
     }catch{}
-    rows.push({venueId:venue.id,name:node.name,dateStr:m[1],timeStr:m[2]+':00',officialUrl,source:'official-venue'});
+    if(!promoterHost||officialUrl!==venue.website)rows.push({venueId:venue.id,name:node.name,dateStr:m[1],timeStr:m[2]+':00',officialUrl,source:'official-venue'});
    }
   }
   Object.values(node).forEach(visit);

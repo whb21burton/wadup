@@ -220,3 +220,23 @@ test('a nonempty official calendar can retire stale rows, but a rate-limited cal
  assert.equal(blocked.complete===true,false);
  assert.equal(blocked.reason,'HTTP 429');
 });
+
+test('Tabernacle uses the promoter calendar on HTTP 429 without treating it as a complete snapshot', async()=>{
+ const event={'@type':'MusicEvent',name:'Fixture Tour',startDate:'2099-12-04T19:30:00-05:00',
+  eventStatus:'https://schema.org/EventScheduled',location:{name:'Tabernacle Presented by iTHINK Financial'},
+  url:'https://www.livenation.com/event/vvG1zZ_fixture/fixture-tour'};
+ const events=[event,{...event,name:'Wrong venue',location:{name:'Other venue'}},
+  {...event,name:'Canceled show',eventStatus:'https://schema.org/EventCancelled'},
+  {...event,name:'Fixture Tour - 2 Day Ticket',startDate:'2099-12-04T00:00:00-05:00'},
+  {...event,name:'Invalid ticket',url:'https://example.com/event/not-official'}];
+ const requests=[];
+ const result=await fetchOfficialSchedule('atlanta-tabernacle',async url=>{
+  requests.push(url);
+  return requests.length===1 ? new Response(null,{status:429})
+   : new Response(`<script type="application/ld+json">${JSON.stringify(events)}</script>`);
+ });
+ assert.equal(new URL(requests[1]).hostname,'www.livenation.com');
+ assert.equal(result.status,'partial');
+ assert.equal(result.complete,false);
+ assert.deepEqual(result.rows.map(row=>[row.name,row.timeStr,row.officialUrl]),[[event.name,'19:30:00',event.url]]);
+});
