@@ -40,7 +40,9 @@ The original category data and desktop sidebar source match `f068691`. The inher
 
 ## WADUP-DEV setup
 
-- [ ] Provision WADUP-DEV under a Supabase Free organization. The currently connected Buster organization is on Pro and is unsuitable for the $0 requirement.
-- [ ] Import the required app structure and public venue and event data only. Verify the project is Free before connecting the development branch and keep production credentials and private rows out of the import.
+- [x] Owner created WADUP-DEV under the WADUP Development Free organization. The authenticated Edge session showed the named project. The Supabase connector currently returns only Buster projects and still needs access to the new organization.
+- [x] Imported the schema and public data into the Free WADUP-DEV project. Hosted SQL returned 234 venues, 487 official showtimes including 252 Alliance showtimes, zero accounts and one active second-home recalculation job.
+- [x] Set the WADUP-DEV Auth site URL and configured the public Supabase URL, publishable key, server secret and official venue read flag for the recovery branch in Vercel Preview. The existing Maps browser key remains branch scoped.
 - [ ] Apply the development migrations, schedule the SQL-only second-home refresh and verify new signup, official showtimes, zoom-dependent rankings, personal medal pins and shared avatars on the protected preview. Keep bulk discovery off.
 - [x] Require a numerical specialty score, an accepted original photo and a nonblank written comment for Pro progress. Isolated SQL verified blank comments and invalidated photos earn no credit and qualifying comments survive corrections.
+- [x] Verified explicit grants with automatic Data API grants off and RLS on every public table. Hosted anonymous requests could read public venue, rating and specialty data. Contact fields, saved events, check-ins, official showtime tables and the friend-presence RPC returned permission errors as expected.
