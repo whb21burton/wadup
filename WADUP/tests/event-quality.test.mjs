@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {affiliateTicketUrl,officialTicketLink,ticketDestination,ticketFallback,ticketStatus,suppressTicketDuplicates} from '../lib/ticket-quality.js';
-import {allianceProduction,parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliSchedule,parseVenueSchedule,matchPerformance} from '../lib/venue-schedule.js';
+import {allianceProduction,dedupeOfficialShowtimes,parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliSchedule,parseVenueSchedule,matchPerformance} from '../lib/venue-schedule.js';
 import {mergeOfficialEventRows,reconcileVenuePerformances} from '../lib/reconcile-venue-performances.js';
 import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
@@ -81,6 +81,14 @@ test('Songbirds Eventim link variants stay direct ticket destinations',()=>{
   const url=`https://${host}/event/songbirds-show/12345`;
   assert.deepEqual(officialTicketLink(url,'https://venue.songbirds.org/','acct'),{url,label:'Get Tickets'});
  }
+});
+test('a sold-out Songbirds listing and its direct link yield one marker per actual showtime',()=>{
+ const direct={venueId:'chattanooga-songbirds',name:'Karly Hartzman w/ Verity Den',dateStr:'2026-12-02',timeStr:'20:00:00',
+  officialUrl:'https://eventim.us/karlyhartzman26'};
+ const duplicate={...direct,name:direct.name+' *SOLD OUT*',officialUrl:'https://venue.songbirds.org/event/karlyhartzman26/'};
+ const matinee={...direct,timeStr:'14:00:00',officialUrl:'https://eventim.us/karlyhartzman-matinee'};
+ assert.equal(matchPerformance(direct,duplicate),true);
+ assert.deepEqual(dedupeOfficialShowtimes([duplicate,direct,matinee]),[direct,matinee]);
 });
 test('cron authentication requires a configured matching secret',()=>{
  assert.equal(canRunLegacyCron({},{}),false);

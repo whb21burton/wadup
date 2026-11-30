@@ -1,5 +1,5 @@
 import { EVENT_VENUES } from './event-venues.js';
-import { allianceProduction, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
+import { allianceProduction, dedupeOfficialShowtimes, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
 import { fetchSongbirdsEvents, usesSongbirdsFeed } from './songbirdsEvents.mjs';
 
 const EASTERN_FEED = 'https://aegwebprod.blob.core.windows.net/json/events/127/events.json';
@@ -79,7 +79,8 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
  if(url.protocol!=='https:' || url.hostname!==new URL(venue.website).hostname) throw new Error('Invalid schedule URL');
  try {
   if(usesSongbirdsFeed(url.href) || venue.id==='atlanta-eastern') {
-   const rows=venue.id==='atlanta-eastern' ? await fetchEasternEvents(venue.id,fetcher) : await fetchSongbirdsEvents(venue.id,fetcher);
+   const feed=venue.id==='atlanta-eastern' ? await fetchEasternEvents(venue.id,fetcher) : await fetchSongbirdsEvents(venue.id,fetcher);
+   const rows=dedupeOfficialShowtimes(feed);
    return {venueId,status:rows.length?'parsed':'unknown',reason:rows.length?null:'no structured performances found',rows,complete:rows.length>0,checkedAt:new Date().toISOString()};
   }
   const loadSchedule=href=>fetcher(href,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html'}});

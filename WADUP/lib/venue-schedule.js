@@ -1,3 +1,5 @@
+import {officialTicketLink} from './ticket-quality.js';
+
 // Only explicit structured performances are imported; never invent showtimes.
 export function parseVenueSchedule(html, venue, promoterHost) {
  const rows=[];
@@ -32,10 +34,25 @@ export function parseVenueSchedule(html, venue, promoterHost) {
  const key=e=>[e.venueId,e.name.toLowerCase().trim(),e.dateStr,e.timeStr].join('|');
  return [...new Map(rows.map(e=>[key(e),e])).values()];
 }
+function performanceTitle(name) {
+ return String(name||'').replace(/\s+(?:\*+\s*sold out\s*\*+|\(\s*sold out\s*\)|\[\s*sold out\s*\]|[-–—]\s*sold out)\s*$/i,'')
+  .normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+
+export function dedupeOfficialShowtimes(rows) {
+ const showtimes=new Map();
+ for(const row of rows) {
+  const key=JSON.stringify([row.venueId,performanceTitle(row.name),row.dateStr,row.timeStr]);
+  const existing=showtimes.get(key);
+  const isDirect=record=>officialTicketLink(record.officialUrl,record.venueWebsite,'')?.label==='Get Tickets';
+  if(!existing || (isDirect(row)&&!isDirect(existing)))showtimes.set(key,row);
+ }
+ return [...showtimes.values()];
+}
+
 export function matchPerformance(official, source) {
- const norm=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  return Boolean(official.venueId && official.timeStr && source.timeStr &&
-  official.venueId===source.venueId && norm(official.name)===norm(source.name) &&
+  official.venueId===source.venueId && performanceTitle(official.name)===performanceTitle(source.name) &&
   official.dateStr===source.dateStr && official.timeStr.slice(0,5)===source.timeStr.slice(0,5));
 }
 
