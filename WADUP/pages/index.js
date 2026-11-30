@@ -1046,6 +1046,9 @@ export default function WadUp() {
   function handlePinInteraction(id) {
     const entry = pinRegistry.current.get(id);
     if (!entry) return;
+    if (socialDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
+      setFoodLeaderboardOpen(false);
+    }
     const map = mapObj.current;
     if (map) {
       map.__wadupCloseEventHover?.();
@@ -3212,7 +3215,13 @@ export default function WadUp() {
           <div ref={mapRef} id="map" />
           {socialDevelopmentEnabled && <div style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
-              onClick={()=>setFoodLeaderboardOpen(open=>!open)}>Food raters</button>
+              onClick={()=>{
+                if (!foodLeaderboardOpen && mapObj.current && window.matchMedia('(max-width: 768px)').matches) {
+                  infoWindow.current?.close();
+                  clearPinSelection(mapObj.current);
+                }
+                setFoodLeaderboardOpen(!foodLeaderboardOpen);
+              }}>Food raters</button>
             {expertMapActive && <button type="button" className="auth-submit" onClick={()=>{
               expertRanksRef.current=null;
               setExpertMapActive(false);
