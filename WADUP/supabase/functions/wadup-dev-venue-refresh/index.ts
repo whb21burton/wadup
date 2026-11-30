@@ -14,9 +14,9 @@ Deno.serve(async request => {
   if (!token || !uuid.test(token)) return new Response(null, { status: 401 });
 
   const apiKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
-  const key = apiKeys.default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (typeof key !== 'string' || !key) {
-    return Response.json({ error: 'Database runtime credentials are missing' }, { status: 503 });
+  const key = apiKeys.default;
+  if (typeof key !== 'string' || !key.startsWith('sb_secret_')) {
+    return Response.json({ error: 'Modern database runtime credential is missing' }, { status: 503 });
   }
   const rpc = (name: string, args: object) => fetch(`${projectUrl}/rest/v1/rpc/${name}`, {
     method: 'POST',

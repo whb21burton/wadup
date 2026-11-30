@@ -34,19 +34,12 @@ create or replace function wadup_private.enqueue_dev_venue_refresh()
 returns bigint language plpgsql security invoker set search_path = '' as $$
 declare
   request_token uuid;
-  gateway_jwt text;
 begin
-  select decrypted_secret into gateway_jwt from vault.decrypted_secrets
-    where name = 'wadup_dev_venue_gateway_anon_jwt';
-  if gateway_jwt is null then
-    raise exception 'WADUP-DEV anonymous gateway JWT is not configured';
-  end if;
   delete from wadup_private.dev_venue_refresh_requests where expires_at <= clock_timestamp();
   insert into wadup_private.dev_venue_refresh_requests default values returning token into request_token;
   return net.http_post(
     url := 'https://abershsbvasnmexgaeje.supabase.co/functions/v1/wadup-dev-venue-refresh',
-    headers := jsonb_build_object('Content-Type','application/json',
-      'Authorization','Bearer ' || gateway_jwt,'x-wadup-refresh-token',request_token),
+    headers := jsonb_build_object('Content-Type','application/json','x-wadup-refresh-token',request_token),
     timeout_milliseconds := 120000
   );
 end;

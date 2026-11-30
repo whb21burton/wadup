@@ -376,6 +376,40 @@ async function localSocial(first,second) {
     await checkin.getByRole('button',{name:'End check-in now',exact:true}).click();
     await checkin.getByRole('button',{name:'End check-in now',exact:true}).waitFor({state:'hidden'});
     await a.page.getByRole('region',{name:'Verified check-ins'}).getByText(/last verified at/i).waitFor({state:'hidden',timeout:25000});
+
+    const member=createClient(staging.href,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{
+      auth:{persistSession:false,autoRefreshToken:false},
+    });
+    assert.ifError((await member.auth.signInWithPassword({email:second.email,password:second.password})).error);
+    const performance='attendance-'+randomUUID();
+    assert.ifError((await member.from('saved_events').insert({
+      event_key:performance,event_name:'Fixture Matinee',event_date:'2030-12-01',event_time:'14:00',
+      lat:35.0456,lng:-85.3096,venue_id:fixtures.venueId,
+    })).error);
+    await b.page.goto(profile(second.username)+'?tab=events');
+    const event=b.page.locator('.browse-card').filter({hasText:'Fixture Matinee'});
+    const attendance=event.getByRole('combobox',{name:'Attendance'});
+    const share=event.getByRole('checkbox',{name:'Share with mutual friends'});
+    const saved=()=>b.page.waitForResponse(response=>
+      new URL(response.url()).origin===staging.origin && new URL(response.url()).pathname==='/rest/v1/saved_events'
+      && response.request().method()==='PATCH');
+    const going=saved();
+    await attendance.selectOption('going');
+    assert.ok((await going).ok());
+    await attendance.locator('option:checked').filter({hasText:'Going'}).waitFor({state:'attached'});
+    assert.equal(await share.isChecked(),false);
+    const shared=saved();
+    await share.click();
+    assert.ok((await shared).ok());
+    await event.locator('input[type=checkbox]:checked').waitFor({state:'attached'});
+    const {data: savedAttendance,error: attendanceError}=await member.from('saved_events')
+      .select('attendance,share_with_friends').eq('event_key',performance).single();
+    assert.ifError(attendanceError);
+    assert.deepEqual(savedAttendance,{attendance:'going',share_with_friends:true});
+    const revoked=saved();
+    await share.click();
+    assert.ok((await revoked).ok());
+    await event.locator('input[type=checkbox]:not(:checked)').waitFor({state:'attached'});
     await a.page.goto(profile(second.username));
     await a.page.getByRole('button',{name:'Report profile',exact:true}).click();
     await a.page.getByLabel('Reason for reporting').fill('Fictional profile report test');
