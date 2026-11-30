@@ -10,7 +10,8 @@ import sharp from 'sharp';
 
 const base = new URL(process.env.WADUP_BROWSER_URL);
 const localhost = url => ['127.0.0.1','localhost'].includes(url.hostname);
-if (!localhost(base) && !/^[a-z0-9-]+-whb21burtons-projects\.vercel\.app$/.test(base.hostname)) throw Error('Use a WADUP preview or loopback URL');
+const preview = base.origin === 'https://dev.wadup.app' || (base.protocol === 'https:' && /^[a-z0-9-]+-whb21burtons-projects\.vercel\.app$/.test(base.hostname));
+if (!localhost(base) && !preview) throw Error('Use a WADUP preview or loopback URL');
 const mode=process.argv[2] || 'preview-shell';
 if (!['preview-shell','live-map','local-auth'].includes(mode)) throw Error('Unknown browser test mode');
 const staging=process.env.WADUP_TEST_SUPABASE_URL ? new URL(process.env.WADUP_TEST_SUPABASE_URL) : null;
