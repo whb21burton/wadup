@@ -427,7 +427,7 @@ async function localSocial(first,second) {
     const database=new URL(process.env.WADUP_TEST_DATABASE_URL);
     assert.ok(localhost(database) && database.protocol==='postgresql:');
     assert.ok([first,second].every(({username})=>/^fixture_[a-f0-9]{8}$/.test(username)));
-    const expiry=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-v','first='+first.username,
+    const expiry=spawnSync('psql',['-XqAt','--dbname='+database.href,'-v','ON_ERROR_STOP=1','-v','first='+first.username,
       '-v','second='+second.username,'-v','venue='+fixtures.venueId],{
       input:`with shortened as (
         update wadup_private.member_presence p set expires_at=clock_timestamp()+interval '2 seconds'
@@ -438,9 +438,10 @@ async function localSocial(first,second) {
       )
       select (select count(*) from shortened),extract(epoch from freshness)::integer
       from wadup_private.presence_policy where singleton;`,
-      encoding:'utf8',timeout:8000,env:{...process.env,PGDATABASE:database.href},
+      encoding:'utf8',timeout:8000,
     });
-    assert.equal(expiry.status,0,'Could not shorten the two disposable presence fixtures');
+    assert.equal(expiry.status,0,'Could not shorten the two disposable presence fixtures: '+
+      (expiry.error?.code || expiry.stderr).replaceAll(database.href,'[loopback database]').trim());
     assert.equal(expiry.stdout.trim(),'2|3600','Both test rows changed while the regular lifetime stayed one hour');
     await Promise.all(friendPresence.map(friend=>friend.waitFor({state:'hidden',timeout:27000})));
     console.log('Short-lived friend presence automatically disappeared on desktop and mobile.');
