@@ -510,7 +510,7 @@ async function localBusinessClaims(reviewer,applicant) {
     await claimPage.getByRole('link',{name:'Claim a Business',exact:true}).click();
     await claimPage.getByRole('link',{name:new RegExp(fixtures.venueName)}).click();
     await claimPage.getByLabel('Your name').fill('Fictional Business Applicant');
-    await claimPage.getByLabel('Business email').fill(applicant.email);
+    await claimPage.getByRole('textbox',{name:'Business email',exact:true}).fill(applicant.email);
     const evidence='Fixture evidence for independent manual review.';
     await claimPage.getByLabel('Supporting evidence').fill(evidence);
     await claimPage.getByRole('button',{name:'Submit claim'}).click();

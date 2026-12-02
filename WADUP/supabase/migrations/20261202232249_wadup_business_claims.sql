@@ -165,6 +165,7 @@ begin
       when 'suspend' then 'suspended' else 'revoked' end;
     if operation='approve' then
       if not exists(select from public.profiles p where p.id=person and not coalesce(p.is_suspended,false))
+        or exists(select from public.venues v where v.id=venue and v.owner_id is not null)
         or exists(select from wadup_private.business_claims c where c.venue_id=venue and c.status in ('verified','suspended')) then
         raise exception 'This applicant or claim is no longer eligible.' using errcode='22023';
       end if;
@@ -221,7 +222,7 @@ begin
 
   if operation='invite' then
     employee_role := details->>'role';
-    select p.id into person from public.profiles p where lower(p.username)=lower(details->>'username')
+    select p.id into person from public.profiles p where p.username=details->>'username'
       and not coalesce(p.is_suspended,false) and p.id<>actor;
     if person is null or employee_role is null or employee_role not in ('manager','employee') then
       raise exception 'Enter an eligible account and team role.' using errcode='22023';
