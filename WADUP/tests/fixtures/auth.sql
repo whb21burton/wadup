@@ -26,6 +26,7 @@ create table public.venues (
   admin_rating numeric, google_rating numeric, google_review_count integer,
   cover_photo_url text, view_count integer, save_count integer, current_flame integer
 );
+alter table public.venues add column owner_id uuid references public.profiles(id);
 create table public.reviews (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id),
@@ -63,6 +64,7 @@ alter table public.venue_views enable row level security;
 alter table public.saved_venues enable row level security;
 alter table public.checkins enable row level security;
 create policy fixture_profile_read on public.profiles for select using (true);
+create policy fixture_own_admin_read on public.admin_roles for select using ((select auth.uid())=user_id);
 create policy fixture_venue_read on public.venues for select using (not is_hidden);
 create policy fixture_review_read on public.reviews for select using (true);
 create policy fixture_view_insert on public.venue_views for insert with check (user_id is null or user_id = auth.uid());

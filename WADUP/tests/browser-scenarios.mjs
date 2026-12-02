@@ -365,8 +365,7 @@ async function profilePrivacy(first, second) {
   console.log('Profile contact privacy passed for guest, ordinary user and authorized super admin');
 }
 
-async function localSocial(first,second) {
-  async function signedIn(account,viewport) {
+async function signedIn(account,viewport) {
     const {page,faults}=await openPage(viewport,{lat:35.0456,lng:-85.3096,zoom:13});
     await page.getByRole('button',{name:'Account',exact:true}).click();
     const form=page.locator('.auth-form');
@@ -377,7 +376,9 @@ async function localSocial(first,second) {
     await page.context().grantPermissions(['geolocation'],{origin:base.origin});
     await page.context().setGeolocation({latitude:35.0456,longitude:-85.3096,accuracy:8});
     return {page,faults};
-  }
+}
+
+async function localSocial(first,second) {
   const [a,b]=await Promise.all([
     signedIn(first,{width:1440,height:900}),
     signedIn(second,{width:390,height:844}),
@@ -494,6 +495,59 @@ async function localSocial(first,second) {
   } finally {await Promise.all([a.page.close(),b.page.close()]);}
 }
 
+async function localBusinessClaims(reviewer,applicant) {
+  const [admin,owner]=await Promise.all([
+    signedIn(reviewer,{width:1440,height:900}),
+    signedIn(applicant,{width:390,height:844}),
+  ]);
+  const claimPage=owner.page;
+  const queue=admin.page;
+  try {
+    const unauthenticated=await fetch(new URL('/api/business/access',base),{
+      method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"mine"}',
+    });
+    assert.equal(unauthenticated.status,401);
+    await claimPage.getByRole('link',{name:'Claim a Business',exact:true}).click();
+    await claimPage.getByRole('link',{name:new RegExp(fixtures.venueName)}).click();
+    await claimPage.getByLabel('Your name').fill('Fictional Business Applicant');
+    await claimPage.getByLabel('Business email').fill(applicant.email);
+    const evidence='Fixture evidence for independent manual review.';
+    await claimPage.getByLabel('Supporting evidence').fill(evidence);
+    await claimPage.getByRole('button',{name:'Submit claim'}).click();
+    await claimPage.getByRole('status').filter({hasText:'Pending verification'}).waitFor();
+    assert.equal(await claimPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+
+    await queue.goto(new URL('/admin/business-claims',base).href);
+    await queue.getByText(evidence,{exact:true}).waitFor();
+    await queue.getByLabel('Decision and reason').fill('Verified scope and ownership in isolated fixture.');
+    await queue.getByRole('button',{name:'Approve claim'}).click();
+    await queue.getByText('No claims with this status.',{exact:true}).waitFor();
+    await claimPage.getByRole('link',{name:'My Businesses',exact:true}).click();
+    await claimPage.getByRole('button',{name:'Manage location team'}).click();
+    await claimPage.getByLabel('WADUP username').fill(reviewer.username);
+    await claimPage.getByLabel('Location role').selectOption('manager');
+    await claimPage.getByRole('button',{name:'Invite to this location'}).click();
+    await claimPage.getByText(new RegExp(reviewer.username+' · manager · invited')).waitFor();
+    await queue.goto(new URL('/business',base).href);
+    await queue.getByRole('button',{name:'Accept location invitation'}).click();
+    await queue.getByText('Verified location',{exact:true}).waitFor();
+    assert.equal(await queue.getByRole('button',{name:'Manage location team'}).count(),0);
+    await claimPage.getByRole('button',{name:'Remove access for '+reviewer.username}).click();
+    await claimPage.getByRole('button',{name:'Remove access for '+reviewer.username}).waitFor({state:'hidden'});
+
+    await queue.goto(new URL('/admin/business-claims',base).href);
+    await queue.getByLabel('Claim status').selectOption('verified');
+    await queue.getByLabel('Decision and reason').fill('Revoked test access.');
+    await queue.getByRole('button',{name:'Revoke claim'}).click();
+    await queue.getByText('No claims with this status.',{exact:true}).waitFor();
+    await claimPage.reload();
+    await claimPage.getByText(fixtures.venueName+' · Revoked',{exact:true}).waitFor();
+    assert.equal(await claimPage.getByRole('button',{name:'Manage location team'}).count(),0);
+    assert.deepEqual([...admin.faults,...owner.faults],[]);
+    console.log('Business claim, super-admin approval and revocation, and location team grant and removal passed on desktop and mobile.');
+  } finally {await Promise.all([queue.close(),claimPage.close()]);}
+}
+
 try {
   const sizes=[{width:1440,height:900},{width:390,height:844}];
   if(mode==='local-auth') {
@@ -501,6 +555,7 @@ try {
     for (const [index,viewport] of sizes.entries()) accounts.push(await localAuth(viewport,index+1));
     await localSocial(...accounts);
     await profilePrivacy(...accounts);
+    await localBusinessClaims(...accounts);
   }
   else for (const viewport of sizes) {
     if(mode==='preview-shell') {

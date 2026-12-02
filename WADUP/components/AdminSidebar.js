@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { isSuperAdmin } from '../lib/admin';
+import { businessDevelopmentEnabled } from '../lib/business-development';
 
 export default function AdminSidebar({ adminRole }) {
   const router = useRouter();
@@ -45,6 +46,10 @@ export default function AdminSidebar({ adminRole }) {
         <Link href="/admin/reports" className={`admin-nav-link${isActive('/admin/reports') ? ' active' : ''}`}>
           🚩 Reports
         </Link>
+        {superAdmin && businessDevelopmentEnabled &&
+          <Link href="/admin/business-claims" className={`admin-nav-link${isActive('/admin/business-claims') ? ' active' : ''}`}>
+            Business Claims
+          </Link>}
       </nav>
 
       <div className="admin-sidebar-footer">

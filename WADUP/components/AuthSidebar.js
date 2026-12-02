@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { VENUE_CATEGORIES } from '../lib/data';
 import { getAdminRole } from '../lib/admin';
 import { socialDevelopmentEnabled } from '../lib/social-development';
+import { businessDevelopmentEnabled } from '../lib/business-development';
 
 const emptyLogin  = { email: '', password: '' };
 const emptyUser   = { username: '', email: '', password: '', confirm: '', phone: '', city: '',
@@ -184,6 +185,10 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                   <Link href="/settings" className="profile-quick-link" onClick={onClose}>
                     ⚙️ Settings
                   </Link>
+                  {businessDevelopmentEnabled && <>
+                    <Link href="/business" className="profile-quick-link" onClick={onClose}>My Businesses</Link>
+                    <Link href="/venue?claim=1" className="profile-quick-link" onClick={onClose}>Claim a Business</Link>
+                  </>}
                   {adminRole && (
                     <Link href="/admin" className="profile-quick-link admin-quick-link-subtle" onClick={onClose}>
                       ⚙️ Admin
@@ -239,7 +244,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                 </form>
               ) : (
                 <>
-                  <div className="account-type-toggle">
+                  {!businessDevelopmentEnabled && <div className="account-type-toggle">
                     <button
                       className={`account-type-btn${signupAccountType === 'user' ? ' active' : ''}`}
                       onClick={() => setSignupAccountType('user')}
@@ -252,7 +257,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                     >
                       Business
                     </button>
-                  </div>
+                  </div>}
 
                   {signupAccountType === 'user' ? (
                     <form className="auth-form" onSubmit={onSignupUser}>

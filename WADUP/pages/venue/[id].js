@@ -8,6 +8,7 @@ import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {socialDevelopmentEnabled} from '../../lib/social-development';
+import {businessDevelopmentEnabled} from '../../lib/business-development';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 import VenuePresence from '../../components/VenuePresence';
 
@@ -1122,9 +1123,9 @@ export default function VenuePage() {
             <section className="venue-section claim-section">
               <p>
                 Is this your business?{' '}
-                <button className="claim-link" onClick={() => setRightSidebarOpen(true)}>
-                  Claim this business →
-                </button>
+                {businessDevelopmentEnabled && session
+                  ? <Link href={`/business?claim=${venue.id}`} className="claim-link">Claim this business →</Link>
+                  : <button className="claim-link" onClick={() => setRightSidebarOpen(true)}>Claim this business →</button>}
               </p>
             </section>
           )}

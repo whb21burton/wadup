@@ -2,7 +2,7 @@ name: Isolated Supabase Auth browser checks
 
 on:
   push:
-    branches: [recovery/original-experience]
+    branches: [recovery/original-experience, feature/p6-business-ownership]
     paths:
       - '.github/workflows/local-supabase-auth.yml'
       - 'WADUP/tests/fixtures/auth.*'
@@ -13,6 +13,7 @@ on:
       - 'WADUP/tests/fixtures/food-leaderboard.sql'
       - 'WADUP/tests/fixtures/social-connections.sql'
       - 'WADUP/tests/fixtures/shared-presence.sql'
+      - 'WADUP/tests/fixtures/business-claims.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
       - 'WADUP/sql/profile-contact-privacy.sql'
       - 'WADUP/sql/dev-second-home-rating-cron.sql'
@@ -79,6 +80,7 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-leaderboard.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/social-connections.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/shared-presence.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/business-claims.sql
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           export WADUP_TEST_SUPABASE_URL="$API_URL" WADUP_TEST_DATABASE_URL="$DB_URL" WADUP_LOCAL_AUTH_ISOLATED=true
           export WADUP_PLAYWRIGHT_ENTRY="$PWD/.wadup-browser/node_modules/playwright-core/index.mjs"
