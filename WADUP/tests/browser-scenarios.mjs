@@ -544,7 +544,7 @@ async function localBusinessClaims(reviewer,applicant) {
     await dashboard.getByLabel('Business location').selectOption(secondLocation);
     await dashboard.getByRole('heading',{name:'Fixture Second Location',exact:true}).waitFor();
     await dashboard.getByRole('heading',{name:'Today’s activities and promotions',exact:true})
-      .locator('..').getByText('Fixture weekly schedule',{exact:true}).waitFor();
+      .locator('..').getByRole('listitem').filter({hasText:/18:00 · Fixture weekly schedule/}).waitFor();
     await dashboard.getByLabel('Business location').selectOption(fixtures.venueId);
     await dashboard.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
     await claimPage.getByRole('button',{name:'Manage location team'}).click();
