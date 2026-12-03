@@ -1,6 +1,6 @@
 import timeZoneAt from '@photostructure/tz-lookup';
 
-function localDate(venue, now) {
+export function businessVenueDate(venue, now = new Date()) {
   if (!Number.isFinite(venue.lat) || !Number.isFinite(venue.lng) ||
       Math.abs(venue.lat) > 90 || Math.abs(venue.lng) > 180) return null;
   const timeZone = timeZoneAt(venue.lat, venue.lng);
@@ -50,7 +50,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
   if (error) throw error;
   if (!venue) return null;
 
-  const today = localDate(venue,now);
+  const today = businessVenueDate(venue,now);
   const until = today && addDays(today,30);
   const since = new Date(now.getTime() - 30 * 86400000).toISOString();
   const count = (table, column) => admin.from(table)

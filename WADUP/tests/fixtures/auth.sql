@@ -19,7 +19,7 @@ create trigger fixture_profile_after_signup after insert on auth.users
 
 create table public.venues (
   id uuid primary key, name text not null, category text, categories text[],
-  subcategory text, subcategories text[], address text, city text, state text,
+  subcategory text, subcategories text[], address text, city text, state text, description text, google_place_id text,
   lat double precision, lng double precision, is_hidden boolean default false,
   average_rating numeric, total_ratings integer, weighted_rating numeric,
   weighted_rating_count integer, subcategory_weighted_ratings jsonb,

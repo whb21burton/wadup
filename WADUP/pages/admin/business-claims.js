@@ -84,6 +84,7 @@ export default function BusinessClaims() {
           {claims?.length===0 && <p>No claims with this status.</p>}
           {claims?.map(claim=><article className="venue-section" key={claim.id}>
             <h2><Link href={`/venue/${claim.venue_id}`}>{claim.venue_name}</Link></h2>
+            <p><Link href={`/business/listing?venue=${claim.venue_id}`}>Review listing changes and reports</Link></p>
             <dl>
               <dt>Applicant</dt><dd>{claim.applicant_name} · {claimRelationships[claim.relationship]}</dd>
               <dt>Business contact</dt><dd>{claim.contact_email}{claim.contact_phone && ` · ${claim.contact_phone}`}</dd>

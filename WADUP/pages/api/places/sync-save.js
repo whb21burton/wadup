@@ -5,6 +5,7 @@
 // there's no need for a second venues_pending review pass on top of that.
 import { requireAdmin } from '../admin/_authAdmin';
 import { supabaseAdmin } from '../supabase-admin';
+import { protectedBusinessLocations } from '../../../lib/business-import';
 
 // Preview-only annotation fields — venues has no columns for these, so they
 // must be stripped before writing.
@@ -27,7 +28,16 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'venues must be an array' });
   }
 
-  const rows = venues.filter(v => v?.google_place_id).map(stripPreviewFields);
+  const candidates = venues.filter(v => v?.google_place_id).map(stripPreviewFields);
+  let protectedPlaces;
+  try {
+    protectedPlaces=new Set((await protectedBusinessLocations(supabaseAdmin,{
+      places:[...candidates,...(Array.isArray(rejected)?rejected:[])].map(row=>row?.google_place_id).filter(Boolean),
+    })).map(row=>row.google_place_id));
+  } catch {
+    return res.status(503).json({error:'Verified listings could not be checked.'});
+  }
+  const rows=candidates.filter(row=>!protectedPlaces.has(row.google_place_id));
   let saved = 0;
   if (rows.length) {
     const { error } = await supabaseAdmin.from('venues').upsert(rows, { onConflict: 'google_place_id' });
@@ -41,7 +51,7 @@ export default async function handler(req, res) {
   let rejectedCount = 0;
   if (Array.isArray(rejected) && rejected.length) {
     const rejectRows = rejected
-      .filter(v => v?.google_place_id)
+      .filter(v => v?.google_place_id && !protectedPlaces.has(v.google_place_id))
       .map(v => ({ name: v.name, google_place_id: v.google_place_id, reason: 'admin rejected in sync preview' }));
     if (rejectRows.length) {
       const { error } = await supabaseAdmin.from('deleted_venues').upsert(rejectRows, { onConflict: 'google_place_id' });

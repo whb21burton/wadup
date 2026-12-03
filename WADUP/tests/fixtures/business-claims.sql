@@ -20,6 +20,10 @@ declare
   evidence constant jsonb := '{"name":"Fixture Owner","relationship":"owner","email":"claims-owner@example.test","method":"email","confirmed_email":true,"evidence":"Independently verifiable fixture authorization."}';
   note constant jsonb := '{"note":"Reviewed independent fixture authorization."}';
   claim_id uuid;
+  listing_request uuid;
+  listing_history uuid;
+  customer_review uuid;
+  listing_identity jsonb;
 begin
   begin
     insert into auth.users(id,email,raw_user_meta_data) values
@@ -57,6 +61,70 @@ begin
     or public.wadup_business_command(customer,'mine')->'claims'->0->>'status'<>'rejected' then
     raise exception 'Approval or competing claim state is incorrect';
   end if;
+  if has_function_privilege('authenticated','public.wadup_business_listing(uuid,text,uuid,jsonb)','EXECUTE')
+    or not has_function_privilege('service_role','public.wadup_business_listing(uuid,text,uuid,jsonb)','EXECUTE')
+    or has_table_privilege('authenticated','wadup_private.business_listings','SELECT') then
+    raise exception 'Listing grants are incorrect';
+  end if;
+  begin
+    perform public.wadup_business_listing(owner_id,'publish',other,'{"revision":0,"content":{"description":"Unauthorized"}}');
+    raise exception 'Cross-location listing edit was accepted';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.wadup_business_listing(owner_id,'publish',venue,'{"revision":0,"content":{"description":"Verified details","amenities":["dog_friendly"]}}');
+  update public.venues set description='Imported description' where id=venue;
+  if public.wadup_business_listing(null,'public',venue)->'content'->>'description' is distinct from 'Verified details' then
+    raise exception 'An imported description took precedence over a verified listing';
+  end if;
+  begin
+    perform public.wadup_business_listing(owner_id,'publish',venue,'{"revision":0,"content":{"description":"Stale edit"}}');
+    raise exception 'A stale draft overwrote the saved listing';
+  exception when serialization_failure then null;
+  end;
+  listing_identity:=public.wadup_business_listing(owner_id,'manage',venue)->'identity';
+  perform public.wadup_business_listing(owner_id,'request_identity',venue,jsonb_build_object(
+    'changes',listing_identity||'{"name":"Fixture Kitchen Verified"}'::jsonb));
+  listing_request:=(public.wadup_business_listing(reviewer,'manage',venue)->'requests'->0->>'id')::uuid;
+  if (select name from public.venues where id=venue)<>'Fixture Local Kitchen' then
+    raise exception 'An unapproved identity change altered the venue';
+  end if;
+  begin
+    perform public.wadup_business_listing(owner_id,'approve_identity',venue,jsonb_build_object('request_id',listing_request,'reason','Unauthorized'));
+    raise exception 'Owner approved a protected identity change';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.wadup_business_listing(reviewer,'approve_identity',venue,jsonb_build_object('request_id',listing_request,'reason','Reviewed test update'));
+  if (select name from public.venues where id=venue)<>'Fixture Kitchen Verified' then
+    raise exception 'Approved identity change was not written';
+  end if;
+  select id into listing_history from wadup_private.business_listing_history
+    where venue_id=venue and action='approve_identity';
+  perform public.wadup_business_listing(reviewer,'restore_identity',venue,jsonb_build_object('change_id',listing_history));
+  if (select name from public.venues where id=venue)<>'Fixture Local Kitchen' then
+    raise exception 'Administrator could not reverse an approved identity change';
+  end if;
+  if public.wadup_business_listing(null,'protected_import_locations',null,
+    jsonb_build_object('ids',jsonb_build_array(venue,other)))->0->>'id' is distinct from venue::text then
+    raise exception 'The import guard did not isolate the verified location';
+  end if;
+  select r.id into customer_review from public.rating_visits r where r.venue_id=venue and r.user_id=customer;
+  perform public.wadup_business_listing(owner_id,'respond',venue,jsonb_build_object(
+    'target_kind','visit','target_id',customer_review,'content','Thank you for the feedback'));
+  perform public.wadup_business_listing(owner_id,'report',venue,jsonb_build_object(
+    'target_kind','visit','target_id',customer_review,'reason','Fictional report for moderator review'));
+  if public.wadup_business_listing(null,'public',venue)->'responses'->0->>'content' is distinct from 'Thank you for the feedback'
+    or (select score from public.rating_visits where id=customer_review)<>4
+    or exists(select 1 from jsonb_array_elements(public.wadup_business_listing(null,'public',venue)->'responses') as item(value)
+      where item.value ? 'updated_by') then
+    raise exception 'Public response presentation changed a score or exposed editor account information';
+  end if;
+  perform public.wadup_business_listing(owner_id,'publish',venue,'{"revision":1,"content":{"description":"Revised verified details"}}');
+  select id into listing_history from wadup_private.business_listing_history
+    where venue_id=venue and current->>'description'='Revised verified details';
+  perform public.wadup_business_listing(reviewer,'restore',venue,jsonb_build_object('revision',2,'change_id',listing_history));
+  if public.wadup_business_listing(null,'public',venue)->'content'->>'description' is distinct from 'Verified details' then
+    raise exception 'Administrator could not restore a previous listing revision';
+  end if;
   begin
     perform public.wadup_business_command(owner_id,'team',other);
     raise exception 'Permission leaked to another franchise location';
@@ -86,6 +154,11 @@ begin
   if jsonb_array_length(public.wadup_business_command(manager,'mine')->'locations')<>0 then
     raise exception 'Removed team member kept location access';
   end if;
+  begin
+    perform public.wadup_business_listing(manager,'publish',venue,'{"revision":3,"content":{}}');
+    raise exception 'Removed team member kept listing edit access';
+  exception when insufficient_privilege then null;
+  end;
   perform public.wadup_business_command(reviewer,'suspend',claim_id,note);
   if jsonb_array_length(public.wadup_business_command(owner_id,'mine')->'locations')<>0 then
     raise exception 'Suspended business kept location access';

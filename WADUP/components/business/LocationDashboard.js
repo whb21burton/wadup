@@ -48,11 +48,13 @@ export default function LocationDashboard({locations,session}) {
         <p>Verified · {dashboard.location.role}</p>
         <ul>
           <li><Link href={`/venue/${venue}`}>Preview public listing</Link></li>
-          <li><Link href={`/venue/${venue}#venue-reviews`}>Read customer reviews</Link></li>
+          {dashboard.location.role!=='employee'
+            ? <li><Link href={`/business/listing?venue=${venue}`}>Manage listing and reviews</Link></li>
+            : <li><Link href={`/venue/${venue}#venue-reviews`}>Read customer reviews</Link></li>}
           {dashboard.location.role==='owner' && <li><a href={`#location-${venue}`}>Employee access</a></li>}
           <li><a href="#business-calendar">Business calendar</a></li>
         </ul>
-        <p>Menu management, listing edits and billing are currently unavailable.</p>
+        <p>Menu item management and billing are currently unavailable.</p>
       </section>
       <section className="browse-card">
         <h3>Activity in the last 30 days</h3>

@@ -4,8 +4,9 @@ export function formatRatingVisits(visits,legacy) {
   const grouped = new Map();
   for (const visit of visits || []) {
     const key = [visit.user_id,visit.venue_id,visit.kind,visit.rating_day].join(':');
-    if (!grouped.has(key)) grouped.set(key,{...visit,visitRating:true,overall_rating:null,subcategory_ratings:{},foodVisits:[]});
+    if (!grouped.has(key)) grouped.set(key,{...visit,visitRating:true,overall_rating:null,subcategory_ratings:{},foodVisits:[],visitIds:[]});
     const entry = grouped.get(key);
+    entry.visitIds.push(visit.id);
     if (visit.specialty) {
       entry.subcategory_ratings[visit.specialty] = visit.score;
       entry.foodVisits.push({id:visit.id,specialty:visit.specialty,photo_path:visit.photo_path});

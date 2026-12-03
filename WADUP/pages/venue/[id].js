@@ -9,6 +9,7 @@ import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {socialDevelopmentEnabled} from '../../lib/social-development';
 import {businessDevelopmentEnabled} from '../../lib/business-development';
+import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 import VenuePresence from '../../components/VenuePresence';
 
@@ -247,6 +248,18 @@ export default function VenuePage() {
 
 
   const [profileTab,setProfileTab]=useState('reviews');
+  const [businessListing,setBusinessListing]=useState(null);
+  useEffect(()=>{
+    if (!businessDevelopmentEnabled || typeof id!=='string') return;
+    const request=new AbortController();
+    fetch('/api/business/listing?venue='+encodeURIComponent(id),{signal:request.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{if(!request.signal.aborted)setBusinessListing({id,...data?.result});})
+      .catch(()=>{});
+    return ()=>request.abort();
+  },[id]);
+  const businessDetails=businessListing?.id===id ? businessListing?.content : null;
+  const businessResponses=businessListing?.id===id ? businessListing?.responses : null;
   const [calendarMonth,setCalendarMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1);});
   const [calendarDay,setCalendarDay]=useState(()=>new Date().getDate());
   const calendarCells=useMemo(()=>{
@@ -666,7 +679,13 @@ export default function VenuePage() {
     );
   }
 
-  const social = venue.social_links || {};
+  const social = businessDetails?.instagram!==undefined ? businessDetails : venue.social_links || {};
+  const businessCover=businessMediaUrl(businessDetails?.cover);
+  const businessLogo=businessMediaUrl(businessDetails?.logo);
+  const businessMenu=businessMediaUrl(businessDetails?.menu) || businessDetails?.menu_url;
+  const website=businessDetails?.website ?? venue.website;
+  const phone=businessDetails?.phone ?? venue.phone;
+  const description=businessDetails?.description ?? venue.description;
 
   return (
     <>
@@ -717,9 +736,9 @@ export default function VenuePage() {
       <div className="venue-page">
         <div className="venue-header">
           <div className={`venue-cover ${coverEditorOpen?'wu-cover-direct-edit':''} ${coverEditorOpen&&coverPreviewMode==='mobile'?'wu-editing-map-photo':''}`} onPointerDown={startCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={endCoverDrag} onPointerCancel={endCoverDrag}>
-            {(venue.cover_photo_url||venue.cover_photo_mobile_url||coverSource) ? <>
-              <img className="wu-cover-hero-image wu-cover-desktop" src={coverEditorOpen&&coverPreviewMode==='desktop'&&coverSource?coverSource:(venue.cover_photo_url||venue.cover_photo_mobile_url)} alt="" style={coverImageStyle('desktop')}/>
-              <img className="wu-cover-hero-image wu-cover-mobile" src={coverEditorOpen&&coverPreviewMode==='mobile'&&coverSource?coverSource:(venue.cover_photo_mobile_url||venue.cover_photo_url)} alt="" style={coverImageStyle('mobile')}/>
+            {(businessCover||venue.cover_photo_url||venue.cover_photo_mobile_url||coverSource) ? <>
+              <img className="wu-cover-hero-image wu-cover-desktop" src={coverEditorOpen&&coverPreviewMode==='desktop'&&coverSource?coverSource:(businessCover||venue.cover_photo_url||venue.cover_photo_mobile_url)} alt="" style={coverImageStyle('desktop')}/>
+              <img className="wu-cover-hero-image wu-cover-mobile" src={coverEditorOpen&&coverPreviewMode==='mobile'&&coverSource?coverSource:(businessCover||venue.cover_photo_mobile_url||venue.cover_photo_url)} alt="" style={coverImageStyle('mobile')}/>
               <div className="wu-cover-photo-shade"/>
             </> : <div className="venue-cover-gradient" />}
             {canManage&&editingProfile&&<button type="button" className="wu-cover-edit-trigger" onClick={openCoverEditor} title="Upload or reposition cover photo" aria-label="Edit cover photo">📷 Edit cover photo</button>}
@@ -895,9 +914,21 @@ export default function VenuePage() {
               </div>
               {editError&&<p role="alert">{editError}</p>}
             </div>}
-            {venue.description && <p className="venue-description">{venue.description}</p>}
+            {businessLogo && <img src={businessLogo} width="64" height="64" alt={venue.name+' logo'}/>}
+            {description && <p className="venue-description">{description}</p>}
+            {businessDetails?.closure && <p>
+              Temporary closure from {businessDetails.closure.start} through {businessDetails.closure.end}.
+              {businessDetails.closure.note && ` ${businessDetails.closure.note}`}
+            </p>}
+            {businessDetails?.holidays?.length>0 && <ul aria-label="Holiday hours">
+              {businessDetails.holidays.map(holiday=><li key={holiday.date}>{holiday.date} · {holiday.hours}</li>)}
+            </ul>}
 
-            {schedule.length > 0 && (
+            {businessDetails?.hours?.some(Boolean) ? (
+              <div className="venue-hours">{DAY_NAMES.map((name,index)=><div className="venue-hours-row" key={name}>
+                <span>{name}</span><span>{businessDetails.hours[index] || 'Hours unavailable'}</span>
+              </div>)}</div>
+            ) : schedule.length > 0 && (
               <div className="venue-hours">
                 {DAY_NAMES.map((name, i) => {
                   const row = schedule.find(s => s.day_of_week === i);
@@ -912,9 +943,9 @@ export default function VenuePage() {
             )}
 
             <div className="venue-contact-row">
-              {venue.phone && <a href={`tel:${venue.phone}`}>📞 {venue.phone}</a>}
-              {venue.website ? (
-                <a href={ensureUrl(venue.website)} target="_blank" rel="noreferrer">🌐 Visit website</a>
+              {phone && <a href={`tel:${phone}`}>📞 {phone}</a>}
+              {website ? (
+                <a href={ensureUrl(website)} target="_blank" rel="noreferrer">🌐 Visit website</a>
               ) : (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([venue.name, venue.address, venue.city, venue.state].filter(Boolean).join(', '))}`}
@@ -934,6 +965,17 @@ export default function VenuePage() {
                 {social.twitter && <a href={ensureUrl(social.twitter)} target="_blank" rel="noreferrer">Twitter</a>}
               </div>
             )}
+            {(businessMenu || businessDetails?.reservation_url || businessDetails?.order_url) && <div className="venue-social-row">
+              {businessMenu && <a href={businessMenu} target="_blank" rel="noreferrer">Menu</a>}
+              {businessDetails.reservation_url && <a href={businessDetails.reservation_url} target="_blank" rel="noreferrer">Reservations</a>}
+              {businessDetails.order_url && <a href={businessDetails.order_url} target="_blank" rel="noreferrer">Order online</a>}
+            </div>}
+            {businessDetails?.amenities?.length>0 && <ul className="review-tags" aria-label="Business amenities">
+              {businessDetails.amenities.map(amenity=><li className="review-tag" key={amenity}>{businessAmenities[amenity]}</li>)}
+            </ul>}
+            {businessDetails?.gallery?.length>0 && <div className="review-photos" aria-label="Official business gallery">
+              {businessDetails.gallery.map(path=><img key={path} src={businessMediaUrl(path)} loading="lazy" alt={venue.name+' official photo'}/>)}
+            </div>}
           </section>
 
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
@@ -1065,6 +1107,12 @@ export default function VenuePage() {
                       </div>
                     )}
                     {r.content && <p className="review-content">{r.content}</p>}
+                    {businessResponses?.filter(response=>r.visitRating
+                      ? response.review_kind==='visit' && r.visitIds?.includes(response.review_id)
+                      : response.review_kind==='legacy' && response.review_id===r.id).map(response=><div key={response.review_id}>
+                      <strong>Verified business response</strong>
+                      <p className="review-content">{response.content}</p>
+                    </div>)}
                     {r.photo_urls?.length > 0 && (
                       <div className="review-photos">
                         {r.photo_urls.map((u, i) => <img key={i} src={u} alt="" />)}
