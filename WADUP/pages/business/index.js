@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import LocationDashboard from '../../components/business/LocationDashboard';
 import {supabase} from '../../lib/supabase';
 import {businessDevelopmentEnabled,businessRequest,claimMethods,claimRelationships,claimStatuses} from '../../lib/business-development';
 
@@ -91,10 +92,11 @@ function BusinessLocations({session}) {
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading your locations…</p>}
     {data && <>
+      <LocationDashboard locations={data.locations.filter(location=>location.status==='active')} session={session}/>
       <h2>Locations</h2>
       {data.locations.length===0 && <p>You don’t manage any locations yet.</p>}
       <div className="browse-grid">{data.locations.map(location=>
-        <section className="browse-card" key={location.venue_id}>
+        <section id={`location-${location.venue_id}`} className="browse-card" key={location.venue_id}>
           <h3><Link href={`/venue/${location.venue_id}`}>{location.name}</Link></h3>
           <p>{[location.city,location.state].filter(Boolean).join(', ')} · {location.role}</p>
           {location.status==='invited'

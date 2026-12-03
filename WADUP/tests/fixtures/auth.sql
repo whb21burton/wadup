@@ -38,10 +38,18 @@ create table public.admin_roles (
   user_id uuid primary key references public.profiles(id), role text,
   assigned_cities text[], assigned_states text[], created_at timestamptz default now()
 );
-create table public.venue_events (venue_id uuid, start_time timestamp, end_time timestamp);
+create table public.venue_events (
+  id uuid primary key default gen_random_uuid(), venue_id uuid, title text, event_type text,
+  start_time timestamp, end_time timestamp
+);
+create table public.venue_schedule_items (
+  id uuid primary key default gen_random_uuid(), venue_id uuid, title text, kind text, recurrence text,
+  weekdays integer[], event_date date, start_time time, starts_on date, ends_on date,
+  occurrence_overrides jsonb, is_active boolean default true
+);
 create table public.venue_schedule (venue_id uuid, day_of_week integer);
 create table public.venue_flames (id uuid default gen_random_uuid(), venue_id uuid, vote_date date, user_id uuid);
-create table public.venue_views (venue_id uuid, user_id uuid);
+create table public.venue_views (venue_id uuid, user_id uuid, viewed_at timestamptz default now());
 create table public.saved_venues (
   venue_id uuid references public.venues(id), user_id uuid references public.profiles(id), created_at timestamptz default now()
 );

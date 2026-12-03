@@ -523,6 +523,30 @@ async function localBusinessClaims(reviewer,applicant) {
     await queue.getByRole('button',{name:'Approve claim'}).click();
     await queue.getByText('No claims with this status.',{exact:true}).waitFor();
     await claimPage.getByRole('link',{name:'My Businesses',exact:true}).click();
+    const dashboard=claimPage.getByRole('region',{name:'Location dashboard'});
+    await dashboard.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
+    assert.equal(await dashboard.getByLabel('Business location').inputValue(),fixtures.venueId);
+    await dashboard.getByText('Profile views',{exact:true}).waitFor();
+    await dashboard.getByRole('heading',{name:'Business calendar',exact:true}).waitFor();
+    assert.equal(await claimPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    const secondLocation=randomUUID();
+    const setup=spawnSync('psql',['-Xq','--dbname='+process.env.WADUP_TEST_DATABASE_URL,'-v','ON_ERROR_STOP=1',
+      '-v','second='+secondLocation,'-v','owner='+applicant.username],{encoding:'utf8',input:`
+        insert into public.venues(id,name,city,state,lat,lng)
+          values (:'second','Fixture Second Location','Atlanta','GA',33.749,-84.388);
+        insert into wadup_private.business_members(venue_id,member,role,status,last_changed_by,affiliated_since)
+          select :'second',id,'manager','active',id,now() from public.profiles where username=:'owner';
+        insert into public.venue_schedule_items(venue_id,title,kind,recurrence,weekdays,start_time)
+          values (:'second','Fixture weekly schedule','trivia','weekly','{0,1,2,3,4,5,6}','18:00');
+      `});
+    assert.equal(setup.status,0,setup.stderr);
+    await claimPage.reload();
+    await dashboard.getByLabel('Business location').selectOption(secondLocation);
+    await dashboard.getByRole('heading',{name:'Fixture Second Location',exact:true}).waitFor();
+    await dashboard.getByRole('heading',{name:'Today’s activities and promotions',exact:true})
+      .locator('..').getByText('Fixture weekly schedule',{exact:true}).waitFor();
+    await dashboard.getByLabel('Business location').selectOption(fixtures.venueId);
+    await dashboard.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
     await claimPage.getByRole('button',{name:'Manage location team'}).click();
     await claimPage.getByLabel('WADUP username').fill(reviewer.username);
     await claimPage.getByLabel('Location role').selectOption('manager');
@@ -531,6 +555,7 @@ async function localBusinessClaims(reviewer,applicant) {
     await queue.goto(new URL('/business',base).href);
     await queue.getByRole('button',{name:'Accept location invitation'}).click();
     await queue.getByText('Verified location',{exact:true}).waitFor();
+    await queue.getByRole('region',{name:'Location dashboard'}).getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
     assert.equal(await queue.getByRole('button',{name:'Manage location team'}).count(),0);
     await claimPage.getByRole('button',{name:'Remove access for '+reviewer.username}).click();
     await claimPage.getByRole('button',{name:'Remove access for '+reviewer.username}).waitFor({state:'hidden'});
@@ -542,6 +567,8 @@ async function localBusinessClaims(reviewer,applicant) {
     await queue.getByText('No claims with this status.',{exact:true}).waitFor();
     await claimPage.reload();
     await claimPage.getByText(fixtures.venueName+' · Revoked',{exact:true}).waitFor();
+    await dashboard.getByRole('heading',{name:'Fixture Second Location',exact:true}).waitFor();
+    assert.equal(await dashboard.getByLabel('Business location').locator(`option[value="${fixtures.venueId}"]`).count(),0);
     assert.equal(await claimPage.getByRole('button',{name:'Manage location team'}).count(),0);
     assert.deepEqual([...admin.faults,...owner.faults],[]);
     console.log('Business claim, super-admin approval and revocation, and location team grant and removal passed on desktop and mobile.');

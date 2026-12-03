@@ -1012,7 +1012,7 @@ export default function VenuePage() {
 
           </>}
           {profileTab==='reviews'&&<>
-          <section className="venue-section">
+          <section className="venue-section" id="venue-reviews">
             <div className="reviews-header">
               <h2>Reviews</h2>
               <select

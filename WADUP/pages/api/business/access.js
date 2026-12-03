@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {businessDevelopmentEnabled,claimRelationships,claimMethods,claimStatuses} from '../../../lib/business-development';
 import {requireVerifiedSocialUser} from '../../../lib/verified-social-user';
+import {loadBusinessDashboard} from '../../../lib/business-dashboard';
 
 export const config={api:{bodyParser:{sizeLimit:'16kb'}}};
 
@@ -11,7 +12,7 @@ const input = z.discriminatedUnion('action', [
   z.object({action:z.literal('mine')}).strict(),
   z.object({action:z.literal('queue'),status:z.enum(Object.keys(claimStatuses)),before:z.iso.datetime({offset:true}).optional(),
     before_id:z.uuid().optional()}).strict(),
-  venueAction('team'),venueAction('accept'),
+  venueAction('team'),venueAction('accept'),venueAction('dashboard'),
   z.object({action:z.literal('invite'),target,username:z.string().trim().min(1).max(80),role:z.enum(['manager','employee'])}).strict(),
   z.object({action:z.literal('remove'),target,member:z.uuid()}).strict(),
   ...['approve','reject','revoke','suspend'].map(decision),
@@ -32,6 +33,16 @@ export default async function handler(req,res) {
   const parsed=input.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({error:'Check the business details and try again.'});
   const {action,target:venue,...details}=parsed.data;
+  if (action==='dashboard') {
+    try {
+      const result=await loadBusinessDashboard(auth.supabaseAdmin,auth.user.id,venue);
+      return result
+        ? res.status(200).json({result})
+        : res.status(403).json({error:'You do not have active access to this location.'});
+    } catch {
+      return res.status(500).json({error:'The business dashboard is temporarily unavailable.'});
+    }
+  }
   if (action==='claim') {
     if ((details.phone && details.phone.length<5) || (details.method==='phone' && !details.phone)) {
       return res.status(400).json({error:'Enter a valid business phone number.'});
