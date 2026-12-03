@@ -10,6 +10,7 @@ import WriteReviewModal from '../../components/WriteReviewModal';
 import {socialDevelopmentEnabled} from '../../lib/social-development';
 import {businessDevelopmentEnabled} from '../../lib/business-development';
 import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
+import PublicMenu from '../../components/business/PublicMenu';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 import VenuePresence from '../../components/VenuePresence';
 
@@ -260,6 +261,18 @@ export default function VenuePage() {
   },[id]);
   const businessDetails=businessListing?.id===id ? businessListing?.content : null;
   const businessResponses=businessListing?.id===id ? businessListing?.responses : null;
+  const [businessMenuData,setBusinessMenuData]=useState(null);
+  const [menuRefresh,refreshMenu]=useState(0);
+  const restaurantMenuAvailable=businessDevelopmentEnabled && venue?.id===id && venueCategories(venue ?? {}).includes('restaurant');
+  useEffect(()=>{
+    if (!restaurantMenuAvailable || typeof id!=='string') return;
+    const controller=new AbortController();
+    fetch('/api/business/menu?venue='+encodeURIComponent(id),{signal:controller.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{if(!controller.signal.aborted)setBusinessMenuData({id,result:data?.result});})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[restaurantMenuAvailable,id,menuRefresh]);
   const [calendarMonth,setCalendarMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1);});
   const [calendarDay,setCalendarDay]=useState(()=>new Date().getDate());
   const calendarCells=useMemo(()=>{
@@ -978,6 +991,7 @@ export default function VenuePage() {
             </div>}
           </section>
 
+          {restaurantMenuAvailable && businessMenuData?.id===id && <PublicMenu menu={businessMenuData.result}/>}
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
             <button type="button" aria-selected={profileTab==='reviews'} onClick={()=>setProfileTab('reviews')}>⭐ Reviews &amp; Rankings</button>
             <button type="button" aria-selected={profileTab==='schedule'} onClick={()=>setProfileTab('schedule')}>📅 Schedule</button>
@@ -1186,7 +1200,7 @@ export default function VenuePage() {
         venue={venue}
         session={session}
         onRequireLogin={() => { setShowReviewModal(false); requireLogin(); }}
-        onSubmitted={() => { setShowReviewModal(false); loadVenue(); }}
+        onSubmitted={() => { setShowReviewModal(false); refreshMenu(count=>count+1); loadVenue(); }}
       />
 
       <AuthSidebar

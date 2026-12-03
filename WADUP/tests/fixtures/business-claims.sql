@@ -24,6 +24,10 @@ declare
   listing_history uuid;
   customer_review uuid;
   listing_identity jsonb;
+  dish uuid;
+  suggestion_id uuid;
+  overall_before numeric;
+  rated_day date := (statement_timestamp() at time zone 'America/New_York')::date;
 begin
   begin
     insert into auth.users(id,email,raw_user_meta_data) values
@@ -125,6 +129,49 @@ begin
   if public.wadup_business_listing(null,'public',venue)->'content'->>'description' is distinct from 'Verified details' then
     raise exception 'Administrator could not restore a previous listing revision';
   end if;
+  if has_function_privilege('authenticated','public.wadup_menu_command(uuid,text,uuid,jsonb)','EXECUTE')
+    or has_function_privilege('anon','public.wadup_rate_menu_dish(uuid,uuid,text,uuid,text,numeric,text,jsonb)','EXECUTE') then
+    raise exception 'Public roles can invoke service-only menu writes';
+  end if;
+  dish:=(public.wadup_menu_command(owner_id,'add',venue,
+    '{"category":"burgers","name":"Fixture Cheeseburger","description":"Test burger","price_cents":800}')->>'id')::uuid;
+  begin
+    perform public.wadup_menu_command(owner_id,'add',venue,'{"category":"burgers","name":"fixture  cheeseburger","description":""}');
+    raise exception 'A duplicate permanent dish was created';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.wadup_rate_menu_dish(owner_id,venue,'burgers',dish,null,10,'Conflicted');
+    raise exception 'An affiliated owner could rate a menu item';
+  exception when invalid_parameter_value then null;
+  end;
+  select restaurant_weighted_rating into overall_before from public.venues where id=venue;
+  perform public.wadup_rate_menu_dish(customer,venue,'burgers',dish,null,8,'Fixture listed rating');
+  perform public.wadup_rate_menu_dish(customer,venue,'burgers',null,'Fixture Secret Burger',4,'Fixture unlisted rating',
+    jsonb_build_object('path',customer::text||'/10000000-0000-4000-8000-000000000000.webp',
+      'fingerprint',repeat('d',64),'similarity',repeat('1',64)));
+  if (select score from public.rating_visits where venue_id=venue and user_id=customer and specialty='burgers' and rating_day=rated_day)<>6
+    or (select restaurant_weighted_rating from public.venues where id=venue) is distinct from overall_before
+    or (select count(*) from wadup_private.qualifying_food_visits(1) where venue_id=venue and user_id=customer and specialty='burgers')<>1
+    or (public.wadup_menu_command(null,'public',venue)->'dishes'->0->>'score')::numeric<>8
+    or public.wadup_menu_command(null,'public',venue)->'dishes'->0->>'ranking' is not null then
+    raise exception 'Dish, category and overall scores or Pro qualification did not remain independent';
+  end if;
+  suggestion_id:=(public.wadup_menu_command(owner_id,'manage',venue)->'suggestions'->0->>'id')::uuid;
+  perform public.wadup_menu_command(owner_id,'match',venue,jsonb_build_object('dish_id',dish,'suggestion_id',suggestion_id));
+  perform public.wadup_menu_command(owner_id,'edit',venue,jsonb_build_object(
+    'dish_id',dish,'name','Renamed Fixture Burger','description','Same dish','price_cents',950));
+  if (public.wadup_menu_command(null,'public',venue)->'dishes'->0->>'raters')::integer<>1
+    or (public.wadup_menu_command(null,'public',venue)->'dishes'->0->>'score')::numeric<>6
+    or jsonb_array_length(public.wadup_menu_command(null,'public',venue)->'dishes'->0->'reviews')<>2 then
+    raise exception 'Matching or editing a dish duplicated or removed review history';
+  end if;
+  perform public.wadup_menu_command(owner_id,'archive',venue,jsonb_build_object('dish_id',dish));
+  if jsonb_array_length(public.wadup_menu_command(null,'public',venue)->'dishes')<>0
+    or (select count(*) from wadup_private.menu_dish_reviews where dish_id=dish)<>2 then
+    raise exception 'Archiving deleted ratings or left the dish available';
+  end if;
+  perform public.wadup_menu_command(owner_id,'restore',venue,jsonb_build_object('dish_id',dish));
   begin
     perform public.wadup_business_command(owner_id,'team',other);
     raise exception 'Permission leaked to another franchise location';
@@ -136,7 +183,7 @@ begin
   if (select restaurant_weighted_rating from public.venues where id=venue)<>4 then
     raise exception 'Affiliated votes affected venue ranking';
   end if;
-  if (select count(*) from public.rating_visits where venue_id=venue and user_id in (owner_id,manager,customer))<>3 then
+  if (select count(*) from public.rating_visits where venue_id=venue and user_id in (owner_id,manager,customer) and specialty='')<>3 then
     raise exception 'Claim or invitation removed rating history';
   end if;
   begin

@@ -45,7 +45,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
   const location = await activeLocation();
   if (!location) return null;
   const {data:venue,error} = await admin.from('venues')
-    .select('id,lat,lng,cover_photo_url,weighted_rating,weighted_rating_count,subcategory_weighted_ratings')
+    .select('id,lat,lng,category,categories,cover_photo_url,weighted_rating,weighted_rating_count,subcategory_weighted_ratings')
     .eq('id',venueId).maybeSingle();
   if (error) throw error;
   if (!venue) return null;
@@ -92,6 +92,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
     cover.startsWith(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`);
   return {
     location, image: trustedCover ? cover : null, today, agenda,
+    restaurant: (venue.categories?.length ? venue.categories : [venue.category]).includes('restaurant'),
     calendarLimited: activities.length > 200 || showtimes.length > 200,
     counts: {views:views.count,checkins:checkins.count,reviews:reviews.count + reviewVisits.count},
     ratings: {score:venue.weighted_rating, count:venue.weighted_rating_count, categories:venue.subcategory_weighted_ratings},

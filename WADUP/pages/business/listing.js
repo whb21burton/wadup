@@ -121,6 +121,8 @@ function BusinessListing({venue,session}) {
     {listing && <>
       <h2>{listing.name}</h2>
       <p><Link href={`/venue/${venue}`}>Preview public listing</Link></p>
+      {listing.admin_access && listing.identity.categories?.includes('restaurant') &&
+        <p><Link href={`/business/menu?venue=${venue}`}>Review dish ranking policy</Link></p>}
       {canEdit && <>
         <ListingEditor key={`${listing.revision}-${listing.requests[0]?.status ?? ''}`} listing={listing} submit={submit} busy={busy}/>
         <section>

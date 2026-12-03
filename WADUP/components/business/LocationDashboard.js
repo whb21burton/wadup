@@ -51,10 +51,12 @@ export default function LocationDashboard({locations,session}) {
           {dashboard.location.role!=='employee'
             ? <li><Link href={`/business/listing?venue=${venue}`}>Manage listing and reviews</Link></li>
             : <li><Link href={`/venue/${venue}#venue-reviews`}>Read customer reviews</Link></li>}
+          {dashboard.restaurant && dashboard.location.role!=='employee' &&
+            <li><Link href={`/business/menu?venue=${venue}`}>Manage permanent menu</Link></li>}
           {dashboard.location.role==='owner' && <li><a href={`#location-${venue}`}>Employee access</a></li>}
           <li><a href="#business-calendar">Business calendar</a></li>
         </ul>
-        <p>Menu item management and billing are currently unavailable.</p>
+        <p>Billing is currently unavailable.</p>
       </section>
       <section className="browse-card">
         <h3>Activity in the last 30 days</h3>

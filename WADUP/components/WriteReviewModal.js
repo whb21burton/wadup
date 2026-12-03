@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { venueCategories } from '../lib/data';
 import { socialDevelopmentEnabled } from '../lib/social-development';
+import { businessDevelopmentEnabled } from '../lib/business-development';
+import DishRating from './business/DishRating';
 
 // Rating choices come exclusively from this venue's assigned subcategories.
 function subcatOptionsFor(venue) {
@@ -17,6 +19,7 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
   const [saving,        setSaving]        = useState(false);
   const [ratingKind,    setRatingKind]    = useState('');
   const [includeOverall,setIncludeOverall] = useState(true);
+  const [dishMode,setDishMode] = useState(false);
 
   if (!open) return null;
 
@@ -32,7 +35,7 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
 
   const reset = () => {
     setOverallRating(8); setSubcatRatings({}); setContent(''); setError('');
-    setRatingKind(''); setIncludeOverall(true);
+    setRatingKind(''); setIncludeOverall(true); setDishMode(false);
   };
   const close = () => { reset(); onClose(); };
 
@@ -93,6 +96,9 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
               <button className="auth-submit" onClick={onRequireLogin}>Log In / Sign Up</button>
             </div>
           </div>
+        ) : dishMode ? (
+          <DishRating venue={venue} session={session} onBack={()=>setDishMode(false)}
+            onSubmitted={updated=>{reset();onSubmitted(updated);}}/>
         ) : (
           <form className="review-modal-body" onSubmit={submit}>
             {socialDevelopmentEnabled && kindOptions.length>1 && <>
@@ -146,6 +152,8 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
 
             {error && <div className="auth-error">{error}</div>}
 
+            {businessDevelopmentEnabled && activeKind==='restaurant' &&
+              <button type="button" className="auth-link" onClick={()=>setDishMode(true)}>Rate a specific dish</button>}
             <button type="submit" className="auth-submit" disabled={saving}>
               {saving ? 'Posting…' : 'Submit Rating'}
             </button>
