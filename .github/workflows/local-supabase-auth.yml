@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -69,10 +70,38 @@ jobs:
           eval "$(printf '%s\n' "$fixture_env" | sed -n -E '/^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY)=/p')"
           [[ "$API_URL" == http://127.0.0.1:* && "$DB_URL" == *@127.0.0.1:* && -n "$ANON_KEY" && -n "$SERVICE_ROLE_KEY" ]]
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/auth.sql
+          if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
+            psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users(id,email,raw_user_meta_data)
+          values ('00000000-0000-4000-8000-000000000019','legacy-fixture@example.test','{"username":"legacy_fixture"}');
+          insert into public.reviews(user_id,venue_id,overall_rating,content)
+          values ('00000000-0000-4000-8000-000000000019','003e0534-cfa3-4b7e-9aaa-70c56e5e5bb7',8,'Pre-migration review');
+          insert into public.venue_events(venue_id,title,event_type,start_time)
+          values ('003e0534-cfa3-4b7e-9aaa-70c56e5e5bb7','Pre-migration performance','live_music','2030-06-01 19:00');
+          SQL
+          fi
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/profile-contact-privacy.sql
           for migration in supabase/migrations/*.sql; do
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
+          if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
+            psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if (select count(*) from public.profiles where username='legacy_fixture') <> 1
+              or (select count(*) from public.venues where id='003e0534-cfa3-4b7e-9aaa-70c56e5e5bb7' and address='7035 Fixture Drive') <> 1
+              or (select count(*) from public.reviews where content='Pre-migration review' and overall_rating=8) <> 1
+              or (select count(*) from public.venue_events where title='Pre-migration performance') <> 1
+              or (select count(*) from public.rating_visits where user_id='00000000-0000-4000-8000-000000000019' and imported) <> 1
+            then raise exception 'Existing customer data did not survive the migration rehearsal'; end if;
+          end $$;
+          delete from public.venue_events where title='Pre-migration performance';
+          delete from public.rating_visits where user_id='00000000-0000-4000-8000-000000000019';
+          delete from public.reviews where user_id='00000000-0000-4000-8000-000000000019';
+          delete from public.profiles where id='00000000-0000-4000-8000-000000000019';
+          delete from auth.users where id='00000000-0000-4000-8000-000000000019';
+          SQL
+          fi
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/homes.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-visits.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-eligibility.sql
@@ -90,6 +119,19 @@ jobs:
           export WADUP_TEST_MAILPIT_URL=http://127.0.0.1:54724
           export WADUP_TEST_SCREENSHOTS="$RUNNER_TEMP/wadup-profile-screenshots"
           if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
+            baseline="$(mktemp -d)"
+            git archive abe5f7ed1d1cda4aaf1267b5eaa44fb4216c24b5 WADUP | tar -x -C "$baseline"
+            npm --prefix "$baseline/WADUP" ci
+            npm --prefix "$baseline/WADUP" run build
+            (cd "$baseline/WADUP"; exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4427) &
+            baseline_pid=$!
+            for i in {1..30}; do
+              if curl --fail --silent "$WADUP_BROWSER_URL" >/dev/null; then break; fi
+              sleep 1
+            done
+            WADUP_COMPATIBILITY_LABEL=baseline node tests/browser-scenarios.mjs compatibility
+            kill "$baseline_pid"
+            wait "$baseline_pid" || true
             NEXT_PUBLIC_WADUP_CLAIMS_ONLY=1 npm run build
             node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4427 &
             rollback_pid=$!

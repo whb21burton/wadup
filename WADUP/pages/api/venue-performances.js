@@ -1,5 +1,4 @@
 import {EVENT_VENUES} from '../../lib/event-venues';
-import {dedupeOfficialShowtimes} from '../../lib/venue-schedule';
 export default async function handler(req,res){
  if(req.method!=='GET')return res.status(405).end();
  if(process.env.VENUE_SYNC_ENABLED!=='1')return res.status(200).json({performances:[],enabled:false});
@@ -24,5 +23,5 @@ export default async function handler(req,res){
  return [{venueId:v.id,venueName:v.name,venueType:v.type,venueWebsite:v.website,location:v.location||null,city:v.city,state:v.state,name:r.name,dateStr:r.local_date,timeStr:r.local_time,officialUrl:r.official_url,lastVerifiedAt:r.last_seen_at}];
  });
  res.setHeader('Cache-Control','public, s-maxage=300, stale-while-revalidate=600');
- return res.status(200).json({performances:dedupeOfficialShowtimes(performances),enabled:true});
+ return res.status(200).json({performances,enabled:true});
 }

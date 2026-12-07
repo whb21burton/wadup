@@ -1,5 +1,5 @@
 import { EVENT_VENUES } from './event-venues.js';
-import { allianceProduction, dedupeOfficialShowtimes, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
+import { allianceProduction, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
 import { fetchSongbirdsEvents, usesSongbirdsFeed } from './songbirdsEvents.mjs';
 
 const EASTERN_FEED = 'https://aegwebprod.blob.core.windows.net/json/events/127/events.json';
@@ -79,20 +79,10 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
  if(url.protocol!=='https:' || url.hostname!==new URL(venue.website).hostname) throw new Error('Invalid schedule URL');
  try {
   if(usesSongbirdsFeed(url.href) || venue.id==='atlanta-eastern') {
-   const feed=venue.id==='atlanta-eastern' ? await fetchEasternEvents(venue.id,fetcher) : await fetchSongbirdsEvents(venue.id,fetcher);
-   const rows=dedupeOfficialShowtimes(feed);
+   const rows=venue.id==='atlanta-eastern' ? await fetchEasternEvents(venue.id,fetcher) : await fetchSongbirdsEvents(venue.id,fetcher);
    return {venueId,status:rows.length?'parsed':'unknown',reason:rows.length?null:'no structured performances found',rows,complete:rows.length>0,checkedAt:new Date().toISOString()};
   }
-  const loadSchedule=href=>fetcher(href,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html'}});
-  let response=await loadSchedule(url.href);
-  let promoterHost;
-  if(venue.fallbackScheduleUrl && (response.status===429||response.status>=500)) {
-   const promoter=new URL(venue.fallbackScheduleUrl);
-   if(promoter.protocol!=='https:'||promoter.hostname!=='www.livenation.com')throw Error('Invalid promoter calendar');
-   await response.body?.cancel();
-   response=await loadSchedule(promoter.href);
-   promoterHost=promoter.hostname;
-  }
+  const response=await fetcher(url.href,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html'}});
   if(!response.ok) return {venueId,status:'unknown',reason:'HTTP '+response.status,rows:[]};
   const reader=response.body.getReader();
   const decoder=new TextDecoder();let html='',bytes=0;
@@ -103,12 +93,12 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
   } finally {await reader.cancel().catch(()=>{});}
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date());
   let performances;
-  let partial=Boolean(promoterHost);
+  let partial=false;
   if(venue.id==='chattanooga-the-signal') performances=parseSignalSchedule(html,venue);
   else if(venue.id==='atlanta-fox') ({rows:performances,partial}=await fetchFoxShowings(html,venue,fetcher));
   else if(venue.id==='atlanta-alliance-theatre') ({rows:performances,partial}=await fetchAllianceShowings(html,venue,fetcher,today));
   else if(venue.sharedSchedule) performances=parseTivoliSchedule(html,venue);
-  else performances=parseVenueSchedule(html,venue,promoterHost);
+  else performances=parseVenueSchedule(html,venue);
   const rows=performances.filter(row=>row.dateStr>=today);
   return {venueId,status:rows.length?(partial?'partial':'parsed'):'unknown',reason:partial?'official schedule returned a partial result':rows.length?null:'no structured performances found',rows,complete:rows.length>0&&!partial,checkedAt:new Date().toISOString()};
  }catch{return {venueId,status:'unknown',reason:'fetch failed',rows:[]};}

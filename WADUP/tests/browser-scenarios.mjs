@@ -135,7 +135,8 @@ async function compatibility(viewport) {
     assert.deepEqual(faults,[]);
     if (process.env.WADUP_TEST_SCREENSHOTS) {
       await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
-      await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`rollback-venue-${viewport.width}.png`),animations:'disabled'});
+      const label=process.env.WADUP_COMPATIBILITY_LABEL==='baseline' ? 'baseline' : 'rollback';
+      await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`${label}-venue-${viewport.width}.png`),animations:'disabled'});
     }
     assert.equal((await page.goto(new URL('/business',base).href)).status(),404);
   } finally {

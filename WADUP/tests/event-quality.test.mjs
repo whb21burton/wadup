@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {affiliateTicketUrl,officialTicketLink,ticketDestination,ticketFallback,ticketStatus,suppressTicketDuplicates} from '../lib/ticket-quality.js';
-import {allianceProduction,dedupeOfficialShowtimes,parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliSchedule,parseVenueSchedule,matchPerformance} from '../lib/venue-schedule.js';
+import {allianceProduction,parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliSchedule,parseVenueSchedule,matchPerformance} from '../lib/venue-schedule.js';
 import {mergeOfficialEventRows,reconcileVenuePerformances} from '../lib/reconcile-venue-performances.js';
 import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
 import {renderEventPopup} from '../lib/event-popup.js';
 import {fetchOfficialSchedule} from '../lib/venue-schedule-fetch.js';
-import {eventPresenceVenueId,matchEventVenue} from '../lib/event-venues.js';
+import {matchEventVenue} from '../lib/event-venues.js';
 import {fetchSongbirdsEvents} from '../lib/songbirdsEvents.mjs';
 test('reported Lupita duplicate is suppressed only when replacement exists',()=>{
  const bad={tm_id:'Z7r9jZ1A7Pv4y'},good={tm_id:'rZ7HnEZ1Afr3OS'};
@@ -33,13 +33,6 @@ test('official calendar retains distinct performances and excludes canceled ones
 test('venue aliases resolve to same identity',()=>{
  const base={city:'Chattanooga',state:'TN'};
  assert.equal(matchEventVenue({...base,venue_name:'The Signal'}).id,matchEventVenue({...base,venue_name:'The Signal - Concert Hall'}).id);
-});
-test('event attendance links only to an unambiguous nearby venue profile',()=>{
- const event={venueId:'chattanooga-songbirds',venueName:'Songbirds',city:'Chattanooga',state:'TN',lat:35.0369,lng:-85.30965};
- const place={id:'place-one',name:'Songbirds Guitar Museum',city:'Chattanooga',state:'TN',lat:35.0369,lng:-85.30965};
- assert.equal(eventPresenceVenueId(event,[place,{...place,id:'far',lat:35.25}]),'place-one');
- assert.equal(eventPresenceVenueId(event,[place,{...place,id:'ambiguous'}]),null);
- assert.equal(eventPresenceVenueId(event,[{...place,city:'Other City'}]),null);
 });
 test('shared calendars only attribute performances to the listed theater',()=>{
  const venue={id:'walker',website:'https://tivolichattanooga.com/',sharedSchedule:true,aliases:['Walker Theatre','The Walker Theatre']};
@@ -81,14 +74,6 @@ test('Songbirds Eventim link variants stay direct ticket destinations',()=>{
   const url=`https://${host}/event/songbirds-show/12345`;
   assert.deepEqual(officialTicketLink(url,'https://venue.songbirds.org/','acct'),{url,label:'Get Tickets'});
  }
-});
-test('a sold-out Songbirds listing and its direct link yield one marker per actual showtime',()=>{
- const direct={venueId:'chattanooga-songbirds',name:'Karly Hartzman w/ Verity Den',dateStr:'2026-12-02',timeStr:'20:00:00',
-  officialUrl:'https://eventim.us/karlyhartzman26'};
- const duplicate={...direct,name:direct.name+' *SOLD OUT*',officialUrl:'https://venue.songbirds.org/event/karlyhartzman26/'};
- const matinee={...direct,timeStr:'14:00:00',officialUrl:'https://eventim.us/karlyhartzman-matinee'};
- assert.equal(matchPerformance(direct,duplicate),true);
- assert.deepEqual(dedupeOfficialShowtimes([duplicate,direct,matinee]),[direct,matinee]);
 });
 test('cron authentication requires a configured matching secret',()=>{
  assert.equal(canRunLegacyCron({},{}),false);
@@ -227,24 +212,4 @@ test('a nonempty official calendar can retire stale rows, but a rate-limited cal
  const blocked=await fetchOfficialSchedule('atlanta-tabernacle',async()=>new Response(null,{status:429}));
  assert.equal(blocked.complete===true,false);
  assert.equal(blocked.reason,'HTTP 429');
-});
-
-test('Tabernacle uses the promoter calendar on HTTP 429 without treating it as a complete snapshot', async()=>{
- const event={'@type':'MusicEvent',name:'Fixture Tour',startDate:'2099-12-04T19:30:00-05:00',
-  eventStatus:'https://schema.org/EventScheduled',location:{name:'Tabernacle Presented by iTHINK Financial'},
-  url:'https://www.livenation.com/event/vvG1zZ_fixture/fixture-tour'};
- const events=[event,{...event,name:'Wrong venue',location:{name:'Other venue'}},
-  {...event,name:'Canceled show',eventStatus:'https://schema.org/EventCancelled'},
-  {...event,name:'Fixture Tour - 2 Day Ticket',startDate:'2099-12-04T00:00:00-05:00'},
-  {...event,name:'Invalid ticket',url:'https://example.com/event/not-official'}];
- const requests=[];
- const result=await fetchOfficialSchedule('atlanta-tabernacle',async url=>{
-  requests.push(url);
-  return requests.length===1 ? new Response(null,{status:429})
-   : new Response(`<script type="application/ld+json">${JSON.stringify(events)}</script>`);
- });
- assert.equal(new URL(requests[1]).hostname,'www.livenation.com');
- assert.equal(result.status,'partial');
- assert.equal(result.complete,false);
- assert.deepEqual(result.rows.map(row=>[row.name,row.timeStr,row.officialUrl]),[[event.name,'19:30:00',event.url]]);
 });
