@@ -1,7 +1,7 @@
 // Work outward within each configured city, reserving each search before sending it.
 import { loadCronDatabase } from '../../../lib/cron-auth';
 import { searchNearby, isChain, isBlockedPrimaryType } from '../../../lib/placesSync';
-import { DISCOVERY_SEARCHES_PER_SLOT, DISCOVERY_SLOT_MINUTES, discoveryRegions, tileDistance } from '../../../lib/google-discovery-plan';
+import { DISCOVERY_SEARCHES_PER_SLOT, DISCOVERY_SLOT_MINUTES, discoveryDailyLimit, discoveryRegions, tileDistance } from '../../../lib/google-discovery-plan';
 
 export const config = { maxDuration: 60 };
 const TYPES = [
@@ -63,8 +63,8 @@ async function readRegionQueue(supabaseAdmin, center, now) {
   return { waiting: count > 0 };
 }
 
-async function runCategory(supabaseAdmin, tile, key) {
-  const { data: job, error: reserveError } = await supabaseAdmin.rpc('reserve_places_discovery', { p_tile_id: tile.id });
+async function runCategory(supabaseAdmin, tile, key, dailyLimit) {
+  const { data: job, error: reserveError } = await supabaseAdmin.rpc('reserve_places_discovery', { p_tile_id: tile.id, p_daily_limit: dailyLimit });
   if (reserveError || !job) return { status: 'usage_reservation_failed', code: 503 };
   if (job.status !== 'reserved') return { status: job.status };
   const task = TYPES[job.category_cursor];
@@ -95,6 +95,9 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   if (process.env.GOOGLE_PLACES_FREE_BUDGET_VERIFIED !== 'true')
     return res.json({ status: 'google_budget_not_verified' });
+  const dailyLimit = discoveryDailyLimit(process.env.GOOGLE_DISCOVERY_DAILY_LIMIT);
+  if (dailyLimit === null) return res.status(503).json({ status: 'daily_limit_invalid' });
+  if (dailyLimit === 0) return res.json({ status: 'daily_limit_reached' });
   const key = process.env.GOOGLE_DISCOVERY_KEY;
   const regions = discoveryRegions(process.env.GOOGLE_DISCOVERY_REGIONS, process.env.GOOGLE_DISCOVERY_REGION);
   if (!key || !regions.length) return res.status(503).json({ status: 'discovery_scope_unconfigured' });
@@ -115,7 +118,7 @@ export default async function handler(req, res) {
     let code = 200;
     for (let slot = 0; slot < DISCOVERY_SEARCHES_PER_SLOT && queue.candidates.length; slot++) {
       if (Date.now() >= slotEnd) break;
-      const { code: attemptCode, ...result } = await runCategory(supabaseAdmin, queue.candidates[0], key);
+      const { code: attemptCode, ...result } = await runCategory(supabaseAdmin, queue.candidates[0], key, dailyLimit);
       status = result.status;
       code = attemptCode || 200;
       if (result.tile != null) results.push(result);

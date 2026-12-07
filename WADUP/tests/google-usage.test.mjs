@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {GOOGLE_SKUS, pacificMonth, summarizeGoogleUsage} from '../lib/google-sku-budget.js';
 import {authenticateUsageReport, signUsageReport, validateUsageReport} from '../lib/google-usage-report.js';
-import {discoveryRegions, tileDistance} from '../lib/google-discovery-plan.js';
+import {discoveryDailyLimit, discoveryRegions, tileDistance} from '../lib/google-discovery-plan.js';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -94,4 +94,33 @@ test('BigQuery auto-detects the billed account export and emits no report while 
   assert.equal(pending.status,0);
   assert.equal(pending.stdout,'');
   assert.match(pending.stderr,/export_table_pending/);
+});
+
+test('daily discovery defaults to 50 and rejects invalid limits', () => {
+  assert.equal(discoveryDailyLimit(), 50);
+  for (const [input, expected] of [['0',0],['50',50],['192',192],['193',null],['',null],['-1',null],['1.5',null]]) {
+    assert.equal(discoveryDailyLimit(input), expected);
+  }
+});
+
+test('read-only billing monitor uses bounded table browsing', () => {
+  const scriptUrl = new URL('../scripts/head-google-billing-export.mjs', import.meta.url).href;
+  const mock = `
+    import cp from 'node:child_process';
+    import {syncBuiltinESMExports} from 'node:module';
+    cp.spawnSync=(bin,args)=>{
+      if (bin!=='bq' || !args.includes('--location=US')) throw Error('Unexpected executable');
+      if (args.includes('show')) return {status:0,stdout:JSON.stringify({
+        type:'TABLE', location:'US', numRows:'10', numBytes:'5120', lastModifiedTime:String(Date.now()-2000)
+      })};
+      if (args.includes('head') && args.includes('--max_rows=1')) return {status:0,stdout:JSON.stringify([{export_time:'fixture-stamp',cost:123.45}])};
+      throw Error('Unexpected BigQuery operation');
+    };
+    syncBuiltinESMExports();
+    await import(${JSON.stringify(scriptUrl)});
+  `;
+  const env={...process.env,GOOGLE_USAGE_EXPORT_PROJECT:'project-24f94cff-cf36-4269-940',GOOGLE_USAGE_BILLING_ACCOUNT:'FIXTUR-ABCDEF-012345'};
+  const result=spawnSync(process.execPath,['--input-type=module','-e',mock],{encoding:'utf8',env});
+  assert.equal(result.status,0,result.stderr);
+  assert.doesNotMatch(result.stdout,/fixture-stamp|123\.45/);
 });

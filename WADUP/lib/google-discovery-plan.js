@@ -22,3 +22,10 @@ export function tileDistance(tile, center) {
   const lng = (Number(tile.lng) - center.lng) * 111.2 * Math.cos(center.lat * Math.PI / 180);
   return lat * lat + lng * lng;
 }
+
+export function discoveryDailyLimit(value = '50') {
+  const maxDailySearches = 24 * 60 / DISCOVERY_SLOT_MINUTES * DISCOVERY_SEARCHES_PER_SLOT;
+  if (!/^\d+$/.test(value)) return null;
+  const limit = Number(value);
+  return limit <= maxDailySearches ? limit : null;
+}

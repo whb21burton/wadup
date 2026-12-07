@@ -163,3 +163,9 @@ The original category data and desktop sidebar source match `f068691`. The inher
 - [ ] **P6.7 Analytics and ranking visibility.** Provide aggregate engagement and legitimate geographic rankings, with anti-abuse controls and no private customer data.
 - [ ] **P6.8 Membership and test billing.** Add configurable Free and Pro limits, pricing, founding access and downgrade behavior. Leave all real billing disabled and preserve organic rankings.
 - [ ] **P6.9 Final verification.** Exercise authorization, eligibility, data preservation, desktop/mobile usability, map and event regressions, performance, API limits and fixture cleanup before owner review.
+
+## Discovery infrastructure rehearsal
+
+- Recovered the tile and run table structures from production catalog metadata. Applied the versioned SQL through the WADUP-DEV SQL editor only. The hosted migration ledger was not updated.
+- WADUP-DEV starts with empty discovery tables and discovery disabled. The daily cap defaults to 50 Pacific-day searches. The per-slot ceiling and monthly reserve are unchanged.
+- Rollback in WADUP-DEV only. Keep discovery disabled and stop callers. Confirm the migration tables contain no data that must be kept and have no new dependents. In one transaction, drop the two-argument reserve_places_discovery function, finish_places_discovery, read_google_usage_summary, and reserve_google_api_use. Then drop the candidate IDs, API reservations, usage reports, coverage runs, and coverage tiles tables in that order. Use RESTRICT and leave the private development reporting function in place so it returns source_unavailable. If the tables contain data, retain it and get separate approval for a data-preserving rollback.
