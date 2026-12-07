@@ -1,0 +1,4 @@
+# Hosted development only. The function claims a database-generated, single-use
+# token before fetching schedules. No long-lived credential crosses pg_net.
+[functions.wadup-dev-venue-refresh]
+verify_jwt = false

@@ -5,6 +5,8 @@ import { supabase } from '../../lib/supabase';
 import { getAdminRole, isSuperAdmin } from '../../lib/admin';
 import { EMOJI_OPTIONS, venueCategories } from '../../lib/data';
 import AdminSidebar from '../../components/AdminSidebar';
+import {socialDevelopmentEnabled} from '../../lib/social-development';
+import ManageFoodSpecialties from '../../components/ManageFoodSpecialties';
 
 const CATEGORY_TEXT = {
   nightlife: 'Nightlife', restaurant: 'Restaurant', events: 'Events',
@@ -45,7 +47,7 @@ async function authedFetch(url, session, body) {
 // (they share name/categories/subcategory/custom_emoji; a pending row simply
 // has no is_hidden/is_verified/is_private/hide_new_badge yet, so those default
 // off). The caller decides what saving actually means via `onSave`.
-function EditVenueModal({ venue, onClose, onSaved, onSave, title = 'Edit Venue' }) {
+function EditVenueModal({ venue, onClose, onSaved, onSave, session, title = 'Edit Venue' }) {
   const [name, setName] = useState(venue.name || '');
   const [categories, setCategories] = useState(venueCategories(venue));
   const [subcategory, setSubcategory] = useState(venue.subcategory || '');
@@ -151,6 +153,8 @@ function EditVenueModal({ venue, onClose, onSaved, onSave, title = 'Edit Venue' 
             onChange={(e) => setSubcategory(e.target.value)}
           />
 
+          {socialDevelopmentEnabled && isLiveEdit && session && venueCategories(venue).includes('restaurant') &&
+            <ManageFoodSpecialties venueId={venue.id} token={session.access_token}/>}
           <label>Custom Subcategories</label>
           <div className="custom-subcat-row">
             <input
@@ -822,6 +826,7 @@ export default function AdminVenues() {
       {editingVenue && (
         <EditVenueModal
           venue={editingVenue}
+          session={session}
           onClose={() => setEditingVenue(null)}
           onSave={(fields) => authedFetch('/api/admin/update-venue', session, { venueId: editingVenue.id, updates: fields })}
           onSaved={() => { setEditingVenue(null); loadVenues(); }}

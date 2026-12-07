@@ -7,6 +7,12 @@ import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime } from '..
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
+import {socialDevelopmentEnabled} from '../../lib/social-development';
+import {businessDevelopmentEnabled} from '../../lib/business-development';
+import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
+import PublicMenu from '../../components/business/PublicMenu';
+import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
+import VenuePresence from '../../components/VenuePresence';
 
 const MAP_EMOJI_OPTIONS = {
   restaurant: ['🍔','winged-burger','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕'],
@@ -243,6 +249,30 @@ export default function VenuePage() {
 
 
   const [profileTab,setProfileTab]=useState('reviews');
+  const [businessListing,setBusinessListing]=useState(null);
+  useEffect(()=>{
+    if (!businessDevelopmentEnabled || typeof id!=='string') return;
+    const request=new AbortController();
+    fetch('/api/business/listing?venue='+encodeURIComponent(id),{signal:request.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{if(!request.signal.aborted)setBusinessListing({id,...data?.result});})
+      .catch(()=>{});
+    return ()=>request.abort();
+  },[id]);
+  const businessDetails=businessListing?.id===id ? businessListing?.content : null;
+  const businessResponses=businessListing?.id===id ? businessListing?.responses : null;
+  const [businessMenuData,setBusinessMenuData]=useState(null);
+  const [menuRefresh,refreshMenu]=useState(0);
+  const restaurantMenuAvailable=businessDevelopmentEnabled && venue?.id===id && venueCategories(venue ?? {}).includes('restaurant');
+  useEffect(()=>{
+    if (!restaurantMenuAvailable || typeof id!=='string') return;
+    const controller=new AbortController();
+    fetch('/api/business/menu?venue='+encodeURIComponent(id),{signal:controller.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{if(!controller.signal.aborted)setBusinessMenuData({id,result:data?.result});})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[restaurantMenuAvailable,id,menuRefresh]);
   const [calendarMonth,setCalendarMonth]=useState(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1);});
   const [calendarDay,setCalendarDay]=useState(()=>new Date().getDate());
   const calendarCells=useMemo(()=>{
@@ -277,6 +307,7 @@ export default function VenuePage() {
   const [rankings,  setRankings]  = useState({ trending: null, bestRated: null, localFavorite: false });
 
   const [session,  setSession]  = useState(null);
+  const [followedReviewers,setFollowedReviewers] = useState(new Set());
   const [profile,  setProfile]  = useState(null);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
@@ -299,6 +330,15 @@ export default function VenuePage() {
   // duplicate view — every time auth state changes.
   const sessionRef = useRef(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
+  useEffect(() => {
+    setFollowedReviewers(new Set());
+    if (!socialDevelopmentEnabled || !session?.user) return;
+    let active=true;
+    supabase.rpc('wadup_my_following').then(({data})=>{
+      if (active) setFollowedReviewers(new Set(data || []));
+    });
+    return ()=>{active=false;};
+  },[session?.user.id]);
 
   // ── Auth session — same pattern used on the map page ──
   useEffect(() => {
@@ -374,11 +414,15 @@ export default function VenuePage() {
       setLoading(false);
       return;
     }
+    if (socialDevelopmentEnabled) {
+      const {data:specialties} = await supabase.from('venue_food_specialties').select('food_specialties(id,label)').eq('venue_id',id);
+      venueData.foodSpecialties = (specialties || []).map(row=>row.food_specialties).filter(Boolean);
+    }
     setVenue(venueData);
     setCurrentFlame(venueData.current_flame || 0);
 
     const todayIso = new Date().toISOString().slice(0, 10);
-    const [{ data: reviewData }, { data: eventData }, { data: scheduleData }, { data: flameData }] = await Promise.all([
+    const [{ data: reviewData }, { data: eventData }, { data: scheduleData }, { data: flameData }, {data:visitData}] = await Promise.all([
       // profiles!reviews_user_id_fkey disambiguates the embed — reviews also
       // reaches profiles indirectly via review_likes (many-to-many), so the
       // bare `profiles(...)` embed is ambiguous and PostgREST rejects it
@@ -393,8 +437,10 @@ export default function VenuePage() {
         .order('start_time', { ascending: true }),
       supabase.from('venue_schedule').select('*').eq('venue_id', id).order('day_of_week', { ascending: true }),
       supabase.from('venue_flames').select('id').eq('venue_id', id).eq('vote_date', todayIso),
+      socialDevelopmentEnabled ? supabase.from('rating_visits').select(ratingVisitFields+',profiles(username)')
+        .eq('venue_id',id).eq('imported',false).order('created_at',{ascending:false}).limit(200) : {},
     ]);
-    setReviews(reviewData || []);
+    setReviews(socialDevelopmentEnabled ? formatRatingVisits(visitData,reviewData) : reviewData || []);
     setEvents(eventData || []);
     setSchedule(scheduleData || []);
     setFlameVoteCount((flameData || []).length);
@@ -621,6 +667,8 @@ export default function VenuePage() {
   };
 
   const sortedReviews = [...reviews].sort((a, b) => {
+    const priority = Number(followedReviewers.has(b.user_id))-Number(followedReviewers.has(a.user_id));
+    if (priority) return priority;
     if (sortMode === 'helpful') return (b.likes || 0) - (a.likes || 0);
     if (sortMode === 'highest') return (b.overall_rating || 0) - (a.overall_rating || 0);
     if (sortMode === 'lowest')  return (a.overall_rating || 0) - (b.overall_rating || 0);
@@ -644,7 +692,13 @@ export default function VenuePage() {
     );
   }
 
-  const social = venue.social_links || {};
+  const social = businessDetails?.instagram!==undefined ? businessDetails : venue.social_links || {};
+  const businessCover=businessMediaUrl(businessDetails?.cover);
+  const businessLogo=businessMediaUrl(businessDetails?.logo);
+  const businessMenu=businessMediaUrl(businessDetails?.menu) || businessDetails?.menu_url;
+  const website=businessDetails?.website ?? venue.website;
+  const phone=businessDetails?.phone ?? venue.phone;
+  const description=businessDetails?.description ?? venue.description;
 
   return (
     <>
@@ -695,9 +749,9 @@ export default function VenuePage() {
       <div className="venue-page">
         <div className="venue-header">
           <div className={`venue-cover ${coverEditorOpen?'wu-cover-direct-edit':''} ${coverEditorOpen&&coverPreviewMode==='mobile'?'wu-editing-map-photo':''}`} onPointerDown={startCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={endCoverDrag} onPointerCancel={endCoverDrag}>
-            {(venue.cover_photo_url||venue.cover_photo_mobile_url||coverSource) ? <>
-              <img className="wu-cover-hero-image wu-cover-desktop" src={coverEditorOpen&&coverPreviewMode==='desktop'&&coverSource?coverSource:(venue.cover_photo_url||venue.cover_photo_mobile_url)} alt="" style={coverImageStyle('desktop')}/>
-              <img className="wu-cover-hero-image wu-cover-mobile" src={coverEditorOpen&&coverPreviewMode==='mobile'&&coverSource?coverSource:(venue.cover_photo_mobile_url||venue.cover_photo_url)} alt="" style={coverImageStyle('mobile')}/>
+            {(businessCover||venue.cover_photo_url||venue.cover_photo_mobile_url||coverSource) ? <>
+              <img className="wu-cover-hero-image wu-cover-desktop" src={coverEditorOpen&&coverPreviewMode==='desktop'&&coverSource?coverSource:(businessCover||venue.cover_photo_url||venue.cover_photo_mobile_url)} alt="" style={coverImageStyle('desktop')}/>
+              <img className="wu-cover-hero-image wu-cover-mobile" src={coverEditorOpen&&coverPreviewMode==='mobile'&&coverSource?coverSource:(businessCover||venue.cover_photo_mobile_url||venue.cover_photo_url)} alt="" style={coverImageStyle('mobile')}/>
               <div className="wu-cover-photo-shade"/>
             </> : <div className="venue-cover-gradient" />}
             {canManage&&editingProfile&&<button type="button" className="wu-cover-edit-trigger" onClick={openCoverEditor} title="Upload or reposition cover photo" aria-label="Edit cover photo">📷 Edit cover photo</button>}
@@ -750,6 +804,13 @@ export default function VenuePage() {
                 </>
               ) : null}
             </div>
+            {socialDevelopmentEnabled && venue.restaurant_rater_count>0 && venue.bar_rater_count>0 && (
+              <div className="venue-subcat-ratings-row">
+                <span className="venue-subcat-rating-chip">Bar overall {Number(venue.bar_weighted_rating).toFixed(1)}/10
+                  {' · '}{venue.bar_rater_count} {venue.bar_rater_count===1?'rater':'raters'}
+                </span>
+              </div>
+            )}
             {venue.subcategory_weighted_ratings && Object.keys(venue.subcategory_weighted_ratings).length > 0 && (
               <div className="venue-subcat-ratings-row">
                 {Object.entries(venue.subcategory_weighted_ratings).map(([subcat, rating]) => (
@@ -795,6 +856,10 @@ export default function VenuePage() {
         </div>
 
         <div className="venue-body">
+          {socialDevelopmentEnabled && session &&
+            venueCategories(venue).some(category=>['restaurant','bars','nightlife','events','sports'].includes(category)) &&
+            <VenuePresence key={session.user.id+venue.id} venueId={venue.id} session={session}
+              performance={typeof router.query.performance==='string' ? router.query.performance : undefined}/>}
 
           {venue.google_photo_refs?.length > 0 && (
             <div className="google-photos-gallery">
@@ -862,9 +927,21 @@ export default function VenuePage() {
               </div>
               {editError&&<p role="alert">{editError}</p>}
             </div>}
-            {venue.description && <p className="venue-description">{venue.description}</p>}
+            {businessLogo && <img src={businessLogo} width="64" height="64" alt={venue.name+' logo'}/>}
+            {description && <p className="venue-description">{description}</p>}
+            {businessDetails?.closure && <p>
+              Temporary closure from {businessDetails.closure.start} through {businessDetails.closure.end}.
+              {businessDetails.closure.note && ` ${businessDetails.closure.note}`}
+            </p>}
+            {businessDetails?.holidays?.length>0 && <ul aria-label="Holiday hours">
+              {businessDetails.holidays.map(holiday=><li key={holiday.date}>{holiday.date} · {holiday.hours}</li>)}
+            </ul>}
 
-            {schedule.length > 0 && (
+            {businessDetails?.hours?.some(Boolean) ? (
+              <div className="venue-hours">{DAY_NAMES.map((name,index)=><div className="venue-hours-row" key={name}>
+                <span>{name}</span><span>{businessDetails.hours[index] || 'Hours unavailable'}</span>
+              </div>)}</div>
+            ) : schedule.length > 0 && (
               <div className="venue-hours">
                 {DAY_NAMES.map((name, i) => {
                   const row = schedule.find(s => s.day_of_week === i);
@@ -879,9 +956,9 @@ export default function VenuePage() {
             )}
 
             <div className="venue-contact-row">
-              {venue.phone && <a href={`tel:${venue.phone}`}>📞 {venue.phone}</a>}
-              {venue.website ? (
-                <a href={ensureUrl(venue.website)} target="_blank" rel="noreferrer">🌐 Visit website</a>
+              {phone && <a href={`tel:${phone}`}>📞 {phone}</a>}
+              {website ? (
+                <a href={ensureUrl(website)} target="_blank" rel="noreferrer">🌐 Visit website</a>
               ) : (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([venue.name, venue.address, venue.city, venue.state].filter(Boolean).join(', '))}`}
@@ -901,8 +978,20 @@ export default function VenuePage() {
                 {social.twitter && <a href={ensureUrl(social.twitter)} target="_blank" rel="noreferrer">Twitter</a>}
               </div>
             )}
+            {(businessMenu || businessDetails?.reservation_url || businessDetails?.order_url) && <div className="venue-social-row">
+              {businessMenu && <a href={businessMenu} target="_blank" rel="noreferrer">Menu</a>}
+              {businessDetails.reservation_url && <a href={businessDetails.reservation_url} target="_blank" rel="noreferrer">Reservations</a>}
+              {businessDetails.order_url && <a href={businessDetails.order_url} target="_blank" rel="noreferrer">Order online</a>}
+            </div>}
+            {businessDetails?.amenities?.length>0 && <ul className="review-tags" aria-label="Business amenities">
+              {businessDetails.amenities.map(amenity=><li className="review-tag" key={amenity}>{businessAmenities[amenity]}</li>)}
+            </ul>}
+            {businessDetails?.gallery?.length>0 && <div className="review-photos" aria-label="Official business gallery">
+              {businessDetails.gallery.map(path=><img key={path} src={businessMediaUrl(path)} loading="lazy" alt={venue.name+' official photo'}/>)}
+            </div>}
           </section>
 
+          {restaurantMenuAvailable && businessMenuData?.id===id && <PublicMenu menu={businessMenuData.result}/>}
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
             <button type="button" aria-selected={profileTab==='reviews'} onClick={()=>setProfileTab('reviews')}>⭐ Reviews &amp; Rankings</button>
             <button type="button" aria-selected={profileTab==='schedule'} onClick={()=>setProfileTab('schedule')}>📅 Schedule</button>
@@ -979,7 +1068,7 @@ export default function VenuePage() {
 
           </>}
           {profileTab==='reviews'&&<>
-          <section className="venue-section">
+          <section className="venue-section" id="venue-reviews">
             <div className="reviews-header">
               <h2>Reviews</h2>
               <select
@@ -1003,6 +1092,7 @@ export default function VenuePage() {
                   <div key={r.id} className="review-card">
                     <div className="review-card-header">
                       <span className="review-username">{r.profiles?.username || 'Anonymous'}</span>
+                      {followedReviewers.has(r.user_id) && <span className="review-tag">Following</span>}
                       {r.profiles?.is_local && r.profiles?.city === venue.city && (
                         <span className="local-badge">📍 Local</span>
                       )}
@@ -1012,7 +1102,9 @@ export default function VenuePage() {
                       <span className="review-date">{formatReviewDate(r.created_at)}</span>
                     </div>
                     <div className="review-rating-line">
-                      <span className="review-overall-rating">{(r.overall_rating || 0).toFixed(1)}/10</span>
+                      {r.overall_rating != null && <span className="review-overall-rating">
+                        {r.visitRating && (r.kind==='bar'?'Bar ':'Restaurant ')}{Number(r.overall_rating).toFixed(1)}/10
+                      </span>}
                       {r.subcategory_ratings && Object.keys(r.subcategory_ratings).length > 0 && (
                         <span className="review-subcat-ratings">
                           {Object.entries(r.subcategory_ratings).map(([subcat, rating]) => (
@@ -1029,12 +1121,23 @@ export default function VenuePage() {
                       </div>
                     )}
                     {r.content && <p className="review-content">{r.content}</p>}
+                    {businessResponses?.filter(response=>r.visitRating
+                      ? response.review_kind==='visit' && r.visitIds?.includes(response.review_id)
+                      : response.review_kind==='legacy' && response.review_id===r.id).map(response=><div key={response.review_id}>
+                      <strong>Verified business response</strong>
+                      <p className="review-content">{response.content}</p>
+                    </div>)}
                     {r.photo_urls?.length > 0 && (
                       <div className="review-photos">
                         {r.photo_urls.map((u, i) => <img key={i} src={u} alt="" />)}
                       </div>
                     )}
-                    <div className="review-actions">
+                    {r.foodVisits?.some(food=>food.photo_path) && <div className="review-photos">
+                      {r.foodVisits.filter(food=>food.photo_path).map(food=><img key={food.id} loading="lazy"
+                        src={supabase.storage.from('food-rating-photos').getPublicUrl(food.photo_path).data.publicUrl}
+                        alt={food.specialty+' from this visit'}/>)}
+                    </div>}
+                    {!r.visitRating && <div className="review-actions">
                       <button
                         className={`review-action-btn${myLikes.has(r.id) ? ' active' : ''}`}
                         onClick={() => toggleLike(r.id)}
@@ -1048,7 +1151,7 @@ export default function VenuePage() {
                       >
                         {reportedIds.has(r.id) ? 'Reported' : 'Report'}
                       </button>
-                    </div>
+                    </div>}
                     {r.business_response && (
                       <div className="business-response">
                         <div className="business-response-label">Response from {venue.name}</div>
@@ -1082,9 +1185,9 @@ export default function VenuePage() {
             <section className="venue-section claim-section">
               <p>
                 Is this your business?{' '}
-                <button className="claim-link" onClick={() => setRightSidebarOpen(true)}>
-                  Claim this business →
-                </button>
+                {businessDevelopmentEnabled && session
+                  ? <Link href={`/business?claim=${venue.id}`} className="claim-link">Claim this business →</Link>
+                  : <button className="claim-link" onClick={() => setRightSidebarOpen(true)}>Claim this business →</button>}
               </p>
             </section>
           )}
@@ -1097,7 +1200,7 @@ export default function VenuePage() {
         venue={venue}
         session={session}
         onRequireLogin={() => { setShowReviewModal(false); requireLogin(); }}
-        onSubmitted={() => { setShowReviewModal(false); loadVenue(); }}
+        onSubmitted={() => { setShowReviewModal(false); refreshMenu(count=>count+1); loadVenue(); }}
       />
 
       <AuthSidebar

@@ -4,6 +4,8 @@ import Head from 'next/head';
 import { supabase } from '../../lib/supabase';
 import { getAdminRole } from '../../lib/admin';
 import AdminSidebar from '../../components/AdminSidebar';
+import {socialDevelopmentEnabled} from '../../lib/social-development';
+import ProfileReportQueue from '../../components/ProfileReportQueue';
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -130,7 +132,10 @@ export default function AdminReports() {
           <div className="admin-view-tabs">
             <button className={`admin-view-tab${tab === 'reports' ? ' active' : ''}`} onClick={() => setTab('reports')}>🚩 Reports</button>
             <button className={`admin-view-tab${tab === 'scraped' ? ' active' : ''}`} onClick={() => setTab('scraped')}>🤖 Scraped Events</button>
+            {socialDevelopmentEnabled && adminRole?.role==='super_admin' && <button
+              className={`admin-view-tab${tab==='profiles'?' active':''}`} onClick={()=>setTab('profiles')}>Profile Reports</button>}
           </div>
+          {tab==='profiles' && session && <ProfileReportQueue token={session.access_token}/>}
 
           {tab === 'reports' && <>
           {error && <div className="admin-modal-error">⚠️ {error}</div>}

@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import {useRouter} from 'next/router';
 import { supabase } from '../../lib/supabase';
+import {businessDevelopmentEnabled} from '../../lib/business-development';
 import { CATEGORY_LABELS, venueRatingLabel, venueSubcategories } from '../../lib/data';
 
 export default function BrowseVenues() {
+  const router=useRouter();
+  const claimMode=businessDevelopmentEnabled && router.query.claim==='1';
   const [venues,  setVenues]  = useState([]);
   const [loading, setLoading] = useState(true);
   const [query,   setQuery]   = useState('');
@@ -52,7 +56,7 @@ export default function BrowseVenues() {
       <div className="browse-page">
         <div className="browse-header">
           <Link href="/" className="venue-back-btn" aria-label="Back to map">←</Link>
-          <h1>Browse Venues</h1>
+          <h1>{claimMode?'Find a Business to Claim':'Browse Venues'}</h1>
         </div>
 
         <input
@@ -75,7 +79,7 @@ export default function BrowseVenues() {
               <h2 className="browse-group-title">{CATEGORY_LABELS[cat] || cat}</h2>
               <div className="browse-grid">
                 {grouped[cat].map(v => (
-                  <Link key={v.id} href={`/venue/${v.id}`} className="browse-card">
+                  <Link key={v.id} href={claimMode?`/business?claim=${v.id}`:`/venue/${v.id}`} className="browse-card">
                     <div className="browse-card-name">{v.name}</div>
                     <div className="browse-card-sub">{venueSubcategories(v).join(' · ')}</div>
                     <div className="browse-card-meta">

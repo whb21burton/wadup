@@ -2,12 +2,22 @@ name: Isolated Supabase Auth browser checks
 
 on:
   push:
-    branches: [recovery/original-experience]
+    branches: [recovery/original-experience, feature/p6-business-ownership]
     paths:
       - '.github/workflows/local-supabase-auth.yml'
       - 'WADUP/tests/fixtures/auth.*'
+      - 'WADUP/tests/fixtures/homes.sql'
+      - 'WADUP/tests/fixtures/rating-visits.sql'
+      - 'WADUP/tests/fixtures/rating-eligibility.sql'
+      - 'WADUP/tests/fixtures/food-expertise.sql'
+      - 'WADUP/tests/fixtures/food-leaderboard.sql'
+      - 'WADUP/tests/fixtures/social-connections.sql'
+      - 'WADUP/tests/fixtures/shared-presence.sql'
+      - 'WADUP/tests/fixtures/business-claims.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
       - 'WADUP/sql/profile-contact-privacy.sql'
+      - 'WADUP/sql/dev-second-home-rating-cron.sql'
+      - 'WADUP/supabase/migrations/**'
 
 permissions:
   contents: read
@@ -39,17 +49,44 @@ jobs:
           node .wadup-browser/node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Run browser tests against a disposable stack
         run: |
-          supabase init
-          supabase start >/dev/null
-          fixture_env="$(supabase status -o env)"
+          fixture_workdir="$(mktemp -d)"
+          mkdir "$fixture_workdir/supabase"
+          cat > "$fixture_workdir/supabase/config.toml" <<'EOF'
+          project_id = "wadup-auth-test"
+          [auth]
+          site_url = "http://127.0.0.1:4427"
+          [auth.email]
+          enable_confirmations = true
+          max_frequency = "1s"
+          [local_smtp]
+          enabled = true
+          port = 54724
+          EOF
+          supabase --workdir "$fixture_workdir" start >/dev/null
+          fixture_env="$(supabase --workdir "$fixture_workdir" status -o env)"
           eval "$(printf '%s\n' "$fixture_env" | sed -n -E '/^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY)=/p')"
           [[ "$API_URL" == http://127.0.0.1:* && "$DB_URL" == *@127.0.0.1:* && -n "$ANON_KEY" && -n "$SERVICE_ROLE_KEY" ]]
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/auth.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/profile-contact-privacy.sql
+          for migration in supabase/migrations/*.sql; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/homes.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-visits.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/rating-eligibility.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/dev-second-home-rating-cron.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select schedule from cron.job where jobname='wadup-second-home-rating-refresh' and active" | grep -Fx '* * * * *'
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-expertise.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/food-leaderboard.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/social-connections.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/shared-presence.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/business-claims.sql
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
-          export WADUP_TEST_SUPABASE_URL="$API_URL" WADUP_LOCAL_AUTH_ISOLATED=true
+          export WADUP_TEST_SUPABASE_URL="$API_URL" WADUP_TEST_DATABASE_URL="$DB_URL" WADUP_LOCAL_AUTH_ISOLATED=true
           export WADUP_PLAYWRIGHT_ENTRY="$PWD/.wadup-browser/node_modules/playwright-core/index.mjs"
           export WADUP_BROWSER_FIXTURES="$PWD/tests/fixtures/auth.json" WADUP_BROWSER_URL=http://127.0.0.1:4427
+          export WADUP_TEST_MAILPIT_URL=http://127.0.0.1:54724
+          export WADUP_TEST_SCREENSHOTS="$RUNNER_TEMP/wadup-profile-screenshots"
           npm run build
           npm run start -- --hostname 127.0.0.1 --port 4427 &
           for i in {1..30}; do
@@ -57,3 +94,9 @@ jobs:
             sleep 1
           done
           node tests/browser-scenarios.mjs local-auth
+          node tests/browser-scenarios.mjs preview-shell
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: isolated-wadup-profile-screenshots
+          path: ${{ runner.temp }}/wadup-profile-screenshots/
+          if-no-files-found: error

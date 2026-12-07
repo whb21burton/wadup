@@ -13,7 +13,12 @@ import { getAdminRole } from '../lib/admin';
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
-import { escapeHtml, renderEventPopup } from '../lib/event-popup';
+import { escapeHtml, eventPerformancesOnDay, renderEventPopup } from '../lib/event-popup';
+import { socialDevelopmentEnabled } from '../lib/social-development';
+import { foodMapArea } from '../lib/food-map-area';
+import FoodLeaderboard from '../components/FoodLeaderboard';
+import {drawFriendPresence,useFriendPresence} from '../lib/friend-presence';
+import {eventPresenceVenueId} from '../lib/event-venues';
 import { EVENT_VENUES, matchEventVenue } from '../lib/event-venues';
 import { mergeOfficialEventRows } from '../lib/reconcile-venue-performances';
 import { preferredTicketRecord, suppressTicketDuplicates } from '../lib/ticket-quality';
@@ -317,13 +322,24 @@ export default function WadUp() {
   const [userPos,        setUserPos]        = useState({lat:35.0456, lng:-85.3096});
   const [activeChip,     setActiveChip]     = useState('wadup');
   const [hasMustSeeInView, setHasMustSeeInView] = useState(false);
-  const [activeDate,     setActiveDate]     = useState(localIsoDate());
+  const [activeDate,     setActiveDate]     = useState(null);
+  const [days,setDays] = useState([]);
   // filterPins reads these refs, not the state above, so it always sees the
   // current value regardless of when its own closure was created — the
   // state setters below update the ref SYNCHRONOUSLY, in the same click
   // handler, rather than waiting a render cycle for a useEffect to catch up.
   const activeCategoryRef = useRef('wadup');
-  const activeDateRef = useRef(localIsoDate());
+  const activeDateRef = useRef(null);
+  useEffect(() => {
+    // Static HTML can be built in a different timezone or on an earlier day.
+    // The date strip belongs to the browser's local calendar.
+    const calendar = buildDays();
+    setDays(calendar);
+    if (!activeDateRef.current) {
+      activeDateRef.current = calendar[0].iso;
+      setActiveDate(calendar[0].iso);
+    }
+  }, []);
   // Desktop sidebar's category dropdown — see onCategoryClick/onSubcategoryClick
   // and renderDesktopCategoryList. Same synchronous-ref pattern as
   // activeCategoryRef: filterPins always reads the ref, never the state.
@@ -343,6 +359,12 @@ export default function WadUp() {
       (ev.showings || [ev]).some(show => isTMEventVisibleForDay(show, date));
   };
   const [feedRevision, setFeedRevision] = useState(0);
+  const [foodLeaderboardOpen,setFoodLeaderboardOpen] = useState(false);
+  const [expertMapActive,setExpertMapActive] = useState(false);
+  const expertRanksRef = useRef(null);
+  const expertArea = useMemo(() => foodLeaderboardOpen
+    ? foodMapArea(mapObj.current,venuesRef.current)
+    : {state:null,city:null},[foodLeaderboardOpen,feedRevision]);
   const [feedNow, setFeedNow] = useState(() => Date.now());
   const [openDropdown, setOpenDropdown] = useState(null);
   const subcategoryByChipRef = useRef({});
@@ -367,6 +389,21 @@ export default function WadUp() {
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [session,         setSession]         = useState(null);
+  const friendPresence = useFriendPresence(socialDevelopmentEnabled ? session?.user.id : null);
+  const friendPresenceByVenue = useRef(new Map());
+  useEffect(()=>{
+    if (!socialDevelopmentEnabled) return;
+    const groups=new Map();
+    for (const friend of friendPresence || []) {
+      if (!groups.has(friend.venue_id)) groups.set(friend.venue_id,[]);
+      groups.get(friend.venue_id).push(friend);
+    }
+    friendPresenceByVenue.current=groups;
+    for (const entry of pinRegistry.current.values()) {
+      const venueId = entry.event ? eventPresenceVenueId(entry.event,venuesRef.current) : entry.id;
+      drawFriendPresence(entry.el,groups.get(venueId));
+    }
+  },[friendPresence]);
   const [profile,         setProfile]         = useState(null);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
 
@@ -400,7 +437,6 @@ export default function WadUp() {
   const sheetTouchDeltaY = useRef(0);
   const deferredInstallPrompt = useRef(null);
 
-  const days = buildDays();
 
   // ── Add-to-home-screen banner (mobile, not already installed, not dismissed) ──
   useEffect(() => {
@@ -623,9 +659,14 @@ export default function WadUp() {
     const eligible = venuesRef.current.filter(v =>
       v.live && !v.is_hidden && isVenueEligible(v) && matchesSelectedVenue(v, dayIso)
     );
-    const inViewport = eligible.filter(v =>
+    const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
+    const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
+    const inViewport = socialDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
+      const count = v[ratingScope+'_rater_count'];
+      return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
+    }) : visibleVenues;
     const viewportIds = new Set(inViewport.map(venue => venue.id));
     const outsideViewport = eligible.filter(venue => !viewportIds.has(venue.id));
 
@@ -644,6 +685,9 @@ export default function WadUp() {
       const upcoming = withEvent.filter(v => !v._isLive)
         .sort((a, b) => selected[0] === 'wadup' ? String(a._todayEvent?.start_time || '').localeCompare(String(b._todayEvent?.start_time || '')) : (a.event_rank ?? 999) - (b.event_rank ?? 999));
       ranked = [...live, ...upcoming].map((v, i) => ({ ...v, _areaRank: i + 1 }));
+    } else if (socialDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
+      const ranks = expertRanksRef.current;
+      ranked = inViewport.map(v=>({...v,_areaRank:ranks.get(v.id) ?? null}));
     } else {
       ranked = inViewport
         .slice()
@@ -1002,6 +1046,9 @@ export default function WadUp() {
   function handlePinInteraction(id) {
     const entry = pinRegistry.current.get(id);
     if (!entry) return;
+    if (socialDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
+      setFoodLeaderboardOpen(false);
+    }
     const map = mapObj.current;
     if (map) {
       map.__wadupCloseEventHover?.();
@@ -1357,6 +1404,7 @@ export default function WadUp() {
 
     const entry = { id: v.id, type: 'venue', tier, rank: areaRank, marker, overlay, fixedEmoji: overlay.__fixedEmoji || null, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(v.id, entry);
+    if (socialDevelopmentEnabled && friendPresenceByVenue.current.has(v.id)) drawFriendPresence(el,friendPresenceByVenue.current.get(v.id));
     if (map.__wadupSelectedVenueId === v.id) {
       map.__wadupSelectedPin = el;
       el.classList.add('wu-pin-selected', 'wu-pin-front');
@@ -1636,6 +1684,7 @@ export default function WadUp() {
     overlays.current[v.id] = overlay;
     const entry = { id: v.id, type: 'venue', tier: showName ? 'top10' : 'discovery', rank: areaRank, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(v.id, entry);
+    if (socialDevelopmentEnabled && friendPresenceByVenue.current.has(v.id)) drawFriendPresence(el,friendPresenceByVenue.current.get(v.id));
     if (map.__wadupSelectedVenueId === v.id) {
       map.__wadupSelectedPin = el;
       el.classList.add('wu-pin-selected', 'wu-pin-front');
@@ -1725,7 +1774,55 @@ export default function WadUp() {
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
     const openPopup = () => {
-      infoWindow.current.setContent(buildTMPopup());
+      const account = sessionRef.current?.user;
+      const html = buildTMPopup();
+      if (socialDevelopmentEnabled && account?.email_confirmed_at) {
+        const content = document.createElement('div');
+        content.innerHTML = html;
+        const day = activeDateRef.current || todayIsoStr();
+        const showingRows = content.querySelectorAll('.tm-showtimes > div');
+        eventPerformancesOnDay(ev, day).forEach((show, index) => {
+          if (!show.id || !show.name || !showingRows[index]) return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'popup-link';
+          button.textContent = 'Save showtime privately';
+          button.addEventListener('click', async () => {
+            if (sessionRef.current?.user?.id !== account.id) return;
+            button.disabled = true;
+            const {error} = await supabase.from('saved_events').insert({
+              user_id: account.id, event_key: String(show.id), event_name: show.name.slice(0,200),
+              event_date: day, event_time: show.timeStr || null, lat: ev.lat, lng: ev.lng,
+              venue_id: eventPresenceVenueId(ev,venuesRef.current),
+            });
+            button.textContent = !error || error.code === '23505' ? 'Saved privately' : 'Could not save. Try again';
+            button.disabled = !error || error.code === '23505';
+          });
+          showingRows[index].appendChild(button);
+          const attendance = document.createElement('button');
+          const result = document.createElement('div');
+          result.setAttribute('role','status');
+          attendance.type = 'button';
+          attendance.className = 'popup-link';
+          attendance.textContent = 'See shared attendance';
+          attendance.addEventListener('click',async()=>{
+            if (sessionRef.current?.user?.id!==account.id) return;
+            attendance.disabled=true;
+            const {data,error}=await supabase.rpc('wadup_friend_event_attendance',{performance:String(show.id)});
+            if (sessionRef.current?.user?.id===account.id) {
+              result.textContent=error ? 'Could not load attendance.' : (data || []).map(friend=>
+                (friend.display_name || friend.username)+(friend.attendance==='going'?' is going':' is interested')
+                +(friend.recently_verified_at ? ' · venue verified at '+new Date(friend.recently_verified_at).toLocaleTimeString() : '')
+              ).join(' · ') || 'No mutual friends have shared attendance.';
+            }
+            attendance.disabled=false;
+          });
+          showingRows[index].append(attendance,result);
+        });
+        infoWindow.current.setContent(content);
+      } else {
+        infoWindow.current.setContent(html);
+      }
       infoWindow.current.open(map, marker);
     };
 
@@ -1779,6 +1876,10 @@ export default function WadUp() {
 
     const entry = { id: ev.id, type: 'tm', event: ev, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(ev.id, entry);
+    if (socialDevelopmentEnabled && friendPresenceByVenue.current.size) {
+      const venueId = eventPresenceVenueId(ev,venuesRef.current);
+      if (friendPresenceByVenue.current.has(venueId)) drawFriendPresence(el,friendPresenceByVenue.current.get(venueId));
+    }
   }, [zoomClass]);
   useEffect(() => { dropTMPinRef.current = dropTMPin; }, [dropTMPin]);
 
@@ -2521,6 +2622,11 @@ export default function WadUp() {
   // First click selects a main category; subsequent clicks on that
   // category expand/collapse its subcategories. Only one menu stays open.
   const selectCategory = (catId) => {
+    if (socialDevelopmentEnabled && expertRanksRef.current) {
+      expertRanksRef.current = null;
+      setExpertMapActive(false);
+      filterPins();
+    }
     if (activeCategoryRef.current === catId) {
       setOpenDropdown(prev => prev === catId ? null : catId);
       return;
@@ -2543,6 +2649,23 @@ export default function WadUp() {
       activeCategoryRef.current = catId;
       setActiveChip(catId);
     }
+    filterPins();
+  };
+
+  const showExpertRanks = places => {
+    expertRanksRef.current = new Map(places.map((place,index)=>[place.venue_id,index+1]));
+    setExpertMapActive(true);
+    setFoodLeaderboardOpen(false);
+    if (activeCategoryRef.current !== 'restaurant') {
+      activeCategoryRef.current = 'restaurant';
+      setActiveChip('restaurant');
+    }
+    activeSubcategoryRef.current = {...activeSubcategoryRef.current,restaurant:[]};
+    setSubcategoryByChip(activeSubcategoryRef.current);
+    setActiveSubcategory([]);
+    setOpenDropdown(null);
+    const first = places.find(place=>place.lat!=null && place.lng!=null);
+    if (first) mapObj.current?.panTo({lat:Number(first.lat),lng:Number(first.lng)});
     filterPins();
   };
 
@@ -2766,7 +2889,7 @@ export default function WadUp() {
   const renderWadupFeed = () => (
     <div className="wadup-feed" style={{ padding: '10px 16px 22px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <strong style={{ color: '#fff', fontSize: 15 }}>{activeDate === localIsoDate() ? 'HAPPENING TODAY' : 'HAPPENING ' + activeDate}</strong>
+        <strong style={{ color: '#fff', fontSize: 15 }}>{!activeDate || activeDate === days[0]?.iso ? 'HAPPENING TODAY' : 'HAPPENING ' + activeDate}</strong>
         <span style={{ color: '#999', fontSize: 12 }}>{wadupItems.length} EVENTS</span>
       </div>
       {wadupItems.length === 0 && <div className="t-empty">No scheduled happenings in this area for this day.</div>}
@@ -3090,6 +3213,25 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
+          {socialDevelopmentEnabled && <div style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
+            <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
+              onClick={()=>{
+                if (!foodLeaderboardOpen && mapObj.current && window.matchMedia('(max-width: 768px)').matches) {
+                  infoWindow.current?.close();
+                  clearPinSelection(mapObj.current);
+                }
+                setFoodLeaderboardOpen(!foodLeaderboardOpen);
+              }}>Food raters</button>
+            {expertMapActive && <button type="button" className="auth-submit" onClick={()=>{
+              expertRanksRef.current=null;
+              setExpertMapActive(false);
+              filterPins();
+            }}>Community rankings</button>}
+            {foodLeaderboardOpen && <section aria-label="Food raters" className="review-card"
+              style={{overflowY:'auto',maxHeight:'min(65vh,520px)'}}>
+              <FoodLeaderboard city={expertArea.city} state={expertArea.state} onShowMap={showExpertRanks}/>
+            </section>}
+          </div>}
           {(pinEdit || pinError && new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').has('placePin')) && (
             <div style={{position:'absolute',top:12,left:12,right:12,zIndex:100,padding:14,borderRadius:12,background:'#061420',color:'#fff',display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12,boxShadow:'0 4px 20px #0008'}}>
               <div><strong>📍 Place pin · {pinEdit?.name || 'WADUP'}</strong><div style={{fontSize:12,marginTop:5}}>Click anywhere on this map or drag the red pin. Save when it's in the right place.</div>{pinPosition && <div style={{fontSize:11,marginTop:4}}>{pinPosition.lat.toFixed(6)}, {pinPosition.lng.toFixed(6)}</div>}{pinError && <div role="alert" style={{color:'#ff9aa8',marginTop:5}}>{pinError}</div>}</div>

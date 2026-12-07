@@ -2795,6 +2795,37 @@ html, body {
 }
 .profile-tab.active { color: var(--navy); border-bottom-color: var(--orange); }
 
+.profile-tabs-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.profile-tabs-scroll .profile-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.profile-edit-field label {
+  display: block;
+}
+.profile-edit-form label {
+  color: #426077;
+}
+.profile-edit-form input:not([type="checkbox"]),
+.profile-edit-form select,
+.profile-edit-form textarea {
+  width: 100%;
+  color: #132b3c;
+  background: #fff;
+  border: 1px solid #9fb2bf;
+}
+.profile-edit-form textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.profile-edit-form .auth-info {
+  color: #174859;
+}
+
 .profile-tab-content { padding: 18px 16px 0; }
 
 .checkin-list { display: flex; flex-direction: column; gap: 10px; }
@@ -3657,9 +3688,7 @@ html, body {
 .admin-quick-link-subtle { opacity: 0.75; }
 .admin-quick-link-subtle:hover { opacity: 1; }
 
-/* Map pins: only visible name pills and emoji glyphs receive pointer hits.
-   The wrapper, label/emoji gap and decorative arrow must not intercept
-   another venue underneath. Applies to every venue category. */
+/* Leave transparent space around pins available to neighboring markers. */
 .wu-pin-wrapper,
 .wu-pin-wrapper .wu-hover-visual,
 .wu-pin-wrapper .wu-pin,
@@ -3672,6 +3701,17 @@ html, body {
 .wu-pin-wrapper .wu-discovery-label,
 .wu-pin-wrapper .wu-discovery-dot {
   pointer-events: auto;
+}
+
+/* A venue's arrow and friend faces act on the same wrapper as its label.
+   Clip the arrow's hit area to the triangle it actually paints. */
+.wu-pin-wrapper .wu-tail:not(.wu-tail-tm) {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: auto;
+}
+.wu-pin-wrapper .wu-friend-presence > :is(img, span) {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 /* Include unranked nightlife icons, restaurant discovery dots and special

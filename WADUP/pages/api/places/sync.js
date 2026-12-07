@@ -14,6 +14,7 @@
 // can't drift between the two.
 import { supabaseAdmin } from '../supabase-admin';
 import { reserveGoogleApiUse } from '../../../lib/google-api-admission';
+import { protectedBusinessLocations } from '../../../lib/business-import';
 import {
   SEARCH_GROUPS, runSearch, enrichWithPlaceDetails,
 } from '../../../lib/placesSync';
@@ -86,7 +87,16 @@ export default async function handler(req, res) {
     if (existingError) {
       return res.status(500).json({ error: 'Failed to read existing nightlife venues', detail: existingError.message });
     }
+    let protectedIds;
+    try {
+      protectedIds=new Set((await protectedBusinessLocations(supabaseAdmin,{
+        ids:(existingNightlifeRows || []).map(row=>row.id),
+      })).map(row=>row.id));
+    } catch {
+      return res.status(503).json({error:'Verified listings could not be checked.'});
+    }
     for (const row of existingNightlifeRows || []) {
+      if (protectedIds.has(row.id)) continue;
       const { error: rowDeleteError } = await supabaseAdmin.from('venues').delete().eq('id', row.id);
       if (rowDeleteError) rebuildDeleteFailures++;
     }
