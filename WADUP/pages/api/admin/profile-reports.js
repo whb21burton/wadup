@@ -1,3 +1,4 @@
+import {socialDevelopmentEnabled} from '../../../lib/social-development';
 import {z} from 'zod';
 import {requireVerifiedSocialUser} from '../../../lib/verified-social-user';
 import {getAdminRole,isSuperAdmin} from '../../../lib/admin';
@@ -9,6 +10,7 @@ export default async function handler(req,res) {
     res.setHeader('Allow','GET, PATCH');
     return res.status(405).end();
   }
+  if (!socialDevelopmentEnabled) return res.status(404).end();
   const auth=await requireVerifiedSocialUser(req,res);
   if (!auth) return;
   const {user,supabaseAdmin}=auth;

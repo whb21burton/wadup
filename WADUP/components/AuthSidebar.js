@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import { VENUE_CATEGORIES } from '../lib/data';
 import { getAdminRole } from '../lib/admin';
-import { socialDevelopmentEnabled } from '../lib/social-development';
+import { profileDevelopmentEnabled } from '../lib/social-development';
 import { businessDevelopmentEnabled, claimsOnlySignup } from '../lib/business-development';
 
 const emptyLogin  = { email: '', password: '' };
@@ -88,7 +88,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
         data: {
           account_type: 'user',
           username: userForm.username,
-          ...(socialDevelopmentEnabled ? {
+          ...(profileDevelopmentEnabled ? {
             wadup_profile: {
               display_name: userForm.display_name,
               biography: userForm.biography,
@@ -285,7 +285,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                         value={userForm.confirm}
                         onChange={(e) => setUserForm(f => ({ ...f, confirm: e.target.value }))}
                       />
-                      {socialDevelopmentEnabled ? <>
+                      {profileDevelopmentEnabled ? <>
                         <label htmlFor="signup-display-name">Display name (optional)</label>
                         <input id="signup-display-name" maxLength={60} value={userForm.display_name}
                           onChange={e => setUserForm(f => ({...f,display_name:e.target.value}))}/>

@@ -4,6 +4,14 @@ The original production experience at `f068691` is the historical design baselin
 
 ## Integration readiness and release approval
 
+### Production approval gates
+
+- [x] The [final reconciliation CI run](https://github.com/whb21burton/wadup/actions/runs/47840367519) passed.
+- [x] Ticketmaster-only rendering verified separately from the official Walker Theatre fixture. The live Atlanta Hawks–Celtics NBA Cup popup for December 8 at 7 p.m. displayed “via Ticketmaster” and a Ticketmaster affiliate link, with no official venue attribution. The browser admitted one Maps start against the recently verified free headroom, blocked provider discovery and writes, and left checkout unopened. Screenshot: `integration-evidence/ticketmaster-only-production-1440.png`.
+- [x] Inspected the production Supabase scheduled-backup page without initiating a restore. It lists a December 7, 2026 recovery point at 9:24:46 a.m. Eastern. The database backup excludes storage object bytes.
+- [ ] Restore the production backup into an authorized isolated target, verify the restored data and roles, and verify storage separately. The managed restore creates a new project. No approved isolated target with verified no additional cost was available. The current environment has neither a PostgreSQL dump/restore toolchain nor an approved direct database credential for a local restore. Keep the gate open until the restore is actually verified. Do not restore in place or into WADUP-DEV.
+- [ ] Verify the revised profile-only, social and business activation controls on the exact release candidate before staging production builds. Set `NEXT_PUBLIC_WADUP_PROFILE=1` first, add `NEXT_PUBLIC_WADUP_SOCIAL=1` second, and then enable `claims`, `listings` and `menu` via the existing business stage control. Earlier rollback rehearsal passed on representative data. Production-scoped compatibility and rollback deployments remain unstaged while the backup and restore gate is open.
+
 ### Remaining release checks completed on December 7
 
 - **Maps allowance.** Google Cloud showed 965 Maps JavaScript API requests in the rolling 30 days through December 7 and a December 1–7 Maps bill of $0.00. The interval covers month-to-date and the project was the billing account's sole linked project in the existing budget verification. The [Dynamic Maps allowance](https://developers.google.com/maps/billing-and-pricing/pricing#maps---loads) is 10,000 monthly loads. The test admitted eight starts in two four-start passes, with substantial headroom after the existing 10% reserve. It blocked discovery, Places, geocoding, sync and writes. Request counts are an allowance safeguard and the billing view can lag.

@@ -13,5 +13,8 @@ export function isIsolatedSocialDatabase(value) {
 }
 
 const database = process.env.NEXT_PUBLIC_SUPABASE_URL;
-export const socialDevelopmentEnabled = process.env.NEXT_PUBLIC_WADUP_SOCIAL === '1' &&
-  (isIsolatedSocialDatabase(database) || database === `https://${PRODUCTION_SUPABASE}`);
+const isolated = isIsolatedSocialDatabase(database);
+export const profileDevelopmentEnabled = (isolated || database === `https://${PRODUCTION_SUPABASE}`) &&
+  (process.env.NEXT_PUBLIC_WADUP_PROFILE === '1' || (isolated &&
+    process.env.NEXT_PUBLIC_WADUP_PROFILE === undefined && process.env.NEXT_PUBLIC_WADUP_SOCIAL === '1'));
+export const socialDevelopmentEnabled = profileDevelopmentEnabled && process.env.NEXT_PUBLIC_WADUP_SOCIAL === '1';

@@ -14,7 +14,7 @@ import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
 import { escapeHtml, eventPerformancesOnDay, renderEventPopup } from '../lib/event-popup';
-import { socialDevelopmentEnabled } from '../lib/social-development';
+import { profileDevelopmentEnabled, socialDevelopmentEnabled } from '../lib/social-development';
 import { foodMapArea } from '../lib/food-map-area';
 import FoodLeaderboard from '../components/FoodLeaderboard';
 import {drawFriendPresence,useFriendPresence} from '../lib/friend-presence';
@@ -663,7 +663,7 @@ export default function WadUp() {
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
     const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
-    const inViewport = socialDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
+    const inViewport = profileDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
       const count = v[ratingScope+'_rater_count'];
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
@@ -685,7 +685,7 @@ export default function WadUp() {
       const upcoming = withEvent.filter(v => !v._isLive)
         .sort((a, b) => selected[0] === 'wadup' ? String(a._todayEvent?.start_time || '').localeCompare(String(b._todayEvent?.start_time || '')) : (a.event_rank ?? 999) - (b.event_rank ?? 999));
       ranked = [...live, ...upcoming].map((v, i) => ({ ...v, _areaRank: i + 1 }));
-    } else if (socialDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
+    } else if (profileDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
       const ranks = expertRanksRef.current;
       ranked = inViewport.map(v=>({...v,_areaRank:ranks.get(v.id) ?? null}));
     } else {
@@ -1046,7 +1046,7 @@ export default function WadUp() {
   function handlePinInteraction(id) {
     const entry = pinRegistry.current.get(id);
     if (!entry) return;
-    if (socialDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
+    if (profileDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
       setFoodLeaderboardOpen(false);
     }
     const map = mapObj.current;
@@ -1776,7 +1776,7 @@ export default function WadUp() {
     const openPopup = () => {
       const account = sessionRef.current?.user;
       const html = buildTMPopup();
-      if (socialDevelopmentEnabled && account?.email_confirmed_at) {
+      if (profileDevelopmentEnabled && account?.email_confirmed_at) {
         const content = document.createElement('div');
         content.innerHTML = html;
         const day = activeDateRef.current || todayIsoStr();
@@ -1799,6 +1799,7 @@ export default function WadUp() {
             button.disabled = !error || error.code === '23505';
           });
           showingRows[index].appendChild(button);
+          if (!socialDevelopmentEnabled) return;
           const attendance = document.createElement('button');
           const result = document.createElement('div');
           result.setAttribute('role','status');
@@ -2622,7 +2623,7 @@ export default function WadUp() {
   // First click selects a main category; subsequent clicks on that
   // category expand/collapse its subcategories. Only one menu stays open.
   const selectCategory = (catId) => {
-    if (socialDevelopmentEnabled && expertRanksRef.current) {
+    if (profileDevelopmentEnabled && expertRanksRef.current) {
       expertRanksRef.current = null;
       setExpertMapActive(false);
       filterPins();
@@ -3213,7 +3214,7 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
-          {socialDevelopmentEnabled && <div style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
+          {profileDevelopmentEnabled && <div style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
               onClick={()=>{
                 if (!foodLeaderboardOpen && mapObj.current && window.matchMedia('(max-width: 768px)').matches) {

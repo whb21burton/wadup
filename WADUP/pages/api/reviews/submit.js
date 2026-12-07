@@ -6,7 +6,7 @@
 import { supabaseAdmin } from '../supabase-admin';
 import { recalculateVenueRating } from '../../../lib/rankings';
 import { z } from 'zod';
-import { socialDevelopmentEnabled } from '../../../lib/social-development';
+import { profileDevelopmentEnabled } from '../../../lib/social-development';
 import { requireVerifiedSocialUser } from '../../../lib/verified-social-user';
 
 const score = z.number().min(1).max(10);
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (socialDevelopmentEnabled && process.env.VERCEL_ENV !== 'production') {
+  if (profileDevelopmentEnabled) {
     const auth = await requireVerifiedSocialUser(req,res);
     if (!auth) return;
     const input = visit.safeParse(req.body);

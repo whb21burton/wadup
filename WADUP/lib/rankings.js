@@ -16,7 +16,7 @@
 
 import { supabase } from './supabase';
 import { venueMatchesChip, venueRatingScore, venueRatingTier } from './data';
-import { socialDevelopmentEnabled } from './social-development';
+import { profileDevelopmentEnabled } from './social-development';
 
 const HOUR = 60 * 60 * 1000;
 const DAY  = 24 * HOUR;
@@ -232,7 +232,7 @@ export async function recalculateVenueRating(supabaseAdmin, venueId) {
 
   const userIds = [...new Set(reviews.map(r => r.user_id).filter(Boolean))];
   let weights;
-  if (socialDevelopmentEnabled && process.env.VERCEL_ENV !== 'production') {
+  if (profileDevelopmentEnabled) {
     const {data,error} = await supabaseAdmin.rpc('wadup_rating_weights',{venue:venueId,members:userIds});
     if (error) throw new Error('Could not calculate verified rating weights.');
     weights = new Map(data.map(row=>[row.user_id,row.weight]));

@@ -7,7 +7,7 @@ import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime } from '..
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
-import {socialDevelopmentEnabled} from '../../lib/social-development';
+import {profileDevelopmentEnabled,socialDevelopmentEnabled} from '../../lib/social-development';
 import {businessDevelopmentEnabled,businessListingEnabled,businessMenuEnabled} from '../../lib/business-development';
 import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
 import PublicMenu from '../../components/business/PublicMenu';
@@ -414,7 +414,7 @@ export default function VenuePage() {
       setLoading(false);
       return;
     }
-    if (socialDevelopmentEnabled) {
+    if (profileDevelopmentEnabled) {
       const {data:specialties} = await supabase.from('venue_food_specialties').select('food_specialties(id,label)').eq('venue_id',id);
       venueData.foodSpecialties = (specialties || []).map(row=>row.food_specialties).filter(Boolean);
     }
@@ -437,10 +437,10 @@ export default function VenuePage() {
         .order('start_time', { ascending: true }),
       supabase.from('venue_schedule').select('*').eq('venue_id', id).order('day_of_week', { ascending: true }),
       supabase.from('venue_flames').select('id').eq('venue_id', id).eq('vote_date', todayIso),
-      socialDevelopmentEnabled ? supabase.from('rating_visits').select(ratingVisitFields+',profiles(username)')
+      profileDevelopmentEnabled ? supabase.from('rating_visits').select(ratingVisitFields+',profiles(username)')
         .eq('venue_id',id).eq('imported',false).order('created_at',{ascending:false}).limit(200) : {},
     ]);
-    setReviews(socialDevelopmentEnabled ? formatRatingVisits(visitData,reviewData) : reviewData || []);
+    setReviews(profileDevelopmentEnabled ? formatRatingVisits(visitData,reviewData) : reviewData || []);
     setEvents(eventData || []);
     setSchedule(scheduleData || []);
     setFlameVoteCount((flameData || []).length);
@@ -804,7 +804,7 @@ export default function VenuePage() {
                 </>
               ) : null}
             </div>
-            {socialDevelopmentEnabled && venue.restaurant_rater_count>0 && venue.bar_rater_count>0 && (
+            {profileDevelopmentEnabled && venue.restaurant_rater_count>0 && venue.bar_rater_count>0 && (
               <div className="venue-subcat-ratings-row">
                 <span className="venue-subcat-rating-chip">Bar overall {Number(venue.bar_weighted_rating).toFixed(1)}/10
                   {' · '}{venue.bar_rater_count} {venue.bar_rater_count===1?'rater':'raters'}

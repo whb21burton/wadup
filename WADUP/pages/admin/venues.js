@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { getAdminRole, isSuperAdmin } from '../../lib/admin';
 import { EMOJI_OPTIONS, venueCategories } from '../../lib/data';
 import AdminSidebar from '../../components/AdminSidebar';
-import {socialDevelopmentEnabled} from '../../lib/social-development';
+import {profileDevelopmentEnabled} from '../../lib/social-development';
 import ManageFoodSpecialties from '../../components/ManageFoodSpecialties';
 
 const CATEGORY_TEXT = {
@@ -153,7 +153,7 @@ function EditVenueModal({ venue, onClose, onSaved, onSave, session, title = 'Edi
             onChange={(e) => setSubcategory(e.target.value)}
           />
 
-          {socialDevelopmentEnabled && isLiveEdit && session && venueCategories(venue).includes('restaurant') &&
+          {profileDevelopmentEnabled && isLiveEdit && session && venueCategories(venue).includes('restaurant') &&
             <ManageFoodSpecialties venueId={venue.id} token={session.access_token}/>}
           <label>Custom Subcategories</label>
           <div className="custom-subcat-row">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { venueCategories } from '../lib/data';
-import { socialDevelopmentEnabled } from '../lib/social-development';
+import { profileDevelopmentEnabled } from '../lib/social-development';
 import { businessMenuEnabled } from '../lib/business-development';
 import DishRating from './business/DishRating';
 
@@ -29,7 +29,7 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
     ...(categories.some(category=>['bars','nightlife'].includes(category)) ? [{id:'bar',label:'Bar'}] : []),
   ];
   const activeKind = ratingKind || kindOptions[0]?.id;
-  const subcatOptions = socialDevelopmentEnabled
+  const subcatOptions = profileDevelopmentEnabled
     ? (activeKind==='restaurant' ? venue?.foodSpecialties || [] : [])
     : subcatOptionsFor(venue || {}).map(label=>({id:label,label}));
 
@@ -60,9 +60,9 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
           venue_id: venue.id,
-          ...(socialDevelopmentEnabled ? {kind:activeKind} : {}),
+          ...(profileDevelopmentEnabled ? {kind:activeKind} : {}),
           overall_rating: includeOverall ? overallRating : null,
-          subcategory_ratings: socialDevelopmentEnabled && activeKind==='bar' ? {} : subcatRatings,
+          subcategory_ratings: profileDevelopmentEnabled && activeKind==='bar' ? {} : subcatRatings,
           content: content.trim() || null,
         }),
       });
@@ -101,13 +101,13 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
             onSubmitted={updated=>{reset();onSubmitted(updated);}}/>
         ) : (
           <form className="review-modal-body" onSubmit={submit}>
-            {socialDevelopmentEnabled && kindOptions.length>1 && <>
+            {profileDevelopmentEnabled && kindOptions.length>1 && <>
               <label htmlFor="rating-kind">Rating type</label>
               <select id="rating-kind" value={activeKind} onChange={event=>{setRatingKind(event.target.value);setSubcatRatings({});setIncludeOverall(true);}}>
                 {kindOptions.map(kind=><option key={kind.id} value={kind.id}>{kind.label}</option>)}
               </select>
             </>}
-            {socialDevelopmentEnabled && subcatOptions.length>0
+            {profileDevelopmentEnabled && subcatOptions.length>0
               ? <label><input type="checkbox" checked={includeOverall} onChange={event=>setIncludeOverall(event.target.checked)}/> Rate overall</label>
               : <label>Rate Overall</label>}
             {includeOverall && (

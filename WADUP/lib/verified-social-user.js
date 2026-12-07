@@ -1,9 +1,9 @@
-import {socialDevelopmentEnabled} from './social-development';
+import {profileDevelopmentEnabled} from './social-development';
 
 export async function requireVerifiedSocialUser(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!socialDevelopmentEnabled || process.env.VERCEL_ENV === 'production' || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    res.status(503).json({error: 'An isolated WADUP database is required.'});
+  if (!profileDevelopmentEnabled || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    res.status(503).json({error: 'This feature is currently unavailable.'});
     return null;
   }
   const token = /^Bearer (\S+)$/i.exec(req.headers.authorization || '')?.[1];
