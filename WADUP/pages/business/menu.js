@@ -23,7 +23,7 @@ function MenuDishForm({dish,categories,onSubmit,busy}) {
     });
   }}>
     <label>Dish name<input name="name" maxLength={120} required defaultValue={dish?.name ?? ''}/></label>
-    {!dish && <label>Food category<select name="category" required defaultValue="">
+    {!dish && <label>Food category<select aria-label="Food category" name="category" required defaultValue="">
       <option value="">Choose a food category</option>
       {categories.map(food=><option key={food.id} value={food.id}>{food.label}</option>)}
     </select></label>}
@@ -45,7 +45,7 @@ function Suggestion({suggestion,menu,submit,busy}) {
       event.preventDefault();
       submit('match',{suggestion_id:suggestion.id,dish_id:new FormData(event.currentTarget).get('match')});
     }}>
-      <label>Match existing dish<select name="match" required defaultValue="">
+      <label>Match existing dish<select aria-label="Match existing dish" name="match" required defaultValue="">
         <option value="">Choose a menu item</option>
         {matches.map(dish=><option key={dish.id} value={dish.id}>{dish.name}</option>)}
       </select></label>

@@ -47,12 +47,12 @@ export default function DishRating({venue,session,onSubmitted,onBack}) {
   }
   return <form className="review-modal-body" onSubmit={submit}>
     <button type="button" className="auth-link" disabled={busy} onClick={onBack}>Back to overall or category review</button>
-    <label>Food category<select required value={category} onChange={event=>{setCategory(event.target.value);setDish('');}}>
+    <label>Food category<select aria-label="Food category" required value={category} onChange={event=>{setCategory(event.target.value);setDish('');}}>
       <option value="">Choose a food category</option>
       {categories.map(food=><option key={food.id} value={food.id}>{food.label}</option>)}
     </select></label>
     {category && <>
-      <label>Dish<select value={dish} onChange={event=>setDish(event.target.value)}>
+      <label>Dish<select aria-label="Dish" value={dish} onChange={event=>setDish(event.target.value)}>
         <option value="">Other / Not Listed</option>
         {restaurantMenu.filter(item=>item.specialty===category)
           .map(item=><option key={item.id} value={item.id}>{item.name}</option>)}

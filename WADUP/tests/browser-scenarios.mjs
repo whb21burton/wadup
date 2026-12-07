@@ -576,15 +576,15 @@ async function localBusinessClaims(reviewer,applicant) {
     await claimPage.goto(new URL('/business',base).href);
     await dashboard.getByRole('link',{name:'Manage permanent menu'}).click();
     await claimPage.getByLabel('Dish name',{exact:true}).fill('Fixture House Burger');
-    await claimPage.getByLabel('Food category',{exact:true}).selectOption('burgers');
+    await claimPage.getByRole('combobox',{name:'Food category',exact:true}).selectOption('burgers');
     await claimPage.getByRole('button',{name:'Publish dish',exact:true}).click();
     await claimPage.getByRole('status').filter({hasText:'Menu updated.'}).waitFor();
     await queue.goto(new URL(`/venue/${fixtures.venueId}`,base).href);
     await queue.getByRole('heading',{name:'Fixture House Burger',exact:true}).waitFor();
     await queue.getByRole('button',{name:'Write a Review',exact:true}).click();
     await queue.getByRole('button',{name:'Rate a specific dish',exact:true}).click();
-    await queue.getByLabel('Food category',{exact:true}).selectOption('burgers');
-    await queue.getByLabel('Dish',{exact:true}).selectOption({label:'Fixture House Burger'});
+    await queue.getByRole('combobox',{name:'Food category',exact:true}).selectOption('burgers');
+    await queue.getByRole('combobox',{name:'Dish',exact:true}).selectOption({label:'Fixture House Burger'});
     await queue.getByLabel('Dish rating',{exact:true}).fill('8');
     await queue.getByLabel('Written review (optional)',{exact:true}).fill('Fixture listed burger review.');
     await queue.getByRole('button',{name:'Submit dish rating',exact:true}).click();
@@ -593,7 +593,7 @@ async function localBusinessClaims(reviewer,applicant) {
     await queue.getByText('Fixture listed burger review.',{exact:true}).waitFor();
     await queue.getByRole('button',{name:'Write a Review',exact:true}).click();
     await queue.getByRole('button',{name:'Rate a specific dish',exact:true}).click();
-    await queue.getByLabel('Food category',{exact:true}).selectOption('burgers');
+    await queue.getByRole('combobox',{name:'Food category',exact:true}).selectOption('burgers');
     await queue.getByLabel('Unlisted dish name (optional)',{exact:true}).fill('Fixture Hidden Burger');
     await queue.getByLabel('Dish rating',{exact:true}).fill('6');
     await queue.getByLabel('Written review (optional)',{exact:true}).fill('Fixture unlisted burger review.');
@@ -602,7 +602,7 @@ async function localBusinessClaims(reviewer,applicant) {
     await queue.getByText('Fixture unlisted burger review.',{exact:true}).waitFor();
     await claimPage.reload();
     const suggestion=claimPage.locator('article').filter({has:claimPage.getByRole('heading',{name:'Fixture Hidden Burger',exact:true})});
-    await suggestion.getByLabel('Match existing dish',{exact:true}).selectOption({label:'Fixture House Burger'});
+    await suggestion.getByRole('combobox',{name:'Match existing dish',exact:true}).selectOption({label:'Fixture House Burger'});
     await suggestion.getByRole('button',{name:'Match suggestion',exact:true}).click();
     await suggestion.waitFor({state:'hidden'});
     assert.equal(await claimPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
