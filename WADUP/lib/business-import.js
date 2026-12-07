@@ -1,7 +1,7 @@
-import {businessDevelopmentEnabled} from './business-development';
+import {businessListingEnabled} from './business-development';
 
 export async function protectedBusinessLocations(admin,details) {
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production') return [];
+  if (!businessListingEnabled) return [];
   const {data,error}=await admin.rpc('wadup_business_listing',{
     actor:null,operation:'protected_import_locations',target:null,details,
   });

@@ -23,7 +23,7 @@ const input = z.discriminatedUnion('action', [
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production') return res.status(404).end();
+  if (!businessDevelopmentEnabled) return res.status(404).end();
   if (req.method!=='POST') {
     res.setHeader('Allow','POST');
     return res.status(405).json({error:'POST required.'});

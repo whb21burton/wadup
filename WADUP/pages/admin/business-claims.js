@@ -7,7 +7,7 @@ import {getAdminRole,isSuperAdmin} from '../../lib/admin';
 import {supabase} from '../../lib/supabase';
 
 export function getServerSideProps() {
-  return businessDevelopmentEnabled && process.env.VERCEL_ENV!=='production' ? {props:{}} : {notFound:true};
+  return businessDevelopmentEnabled ? {props:{}} : {notFound:true};
 }
 
 const decisions={pending:['approve','reject'],verified:['suspend','revoke'],suspended:['revoke']};

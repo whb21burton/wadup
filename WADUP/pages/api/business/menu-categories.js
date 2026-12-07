@@ -1,8 +1,8 @@
-import {businessDevelopmentEnabled} from '../../../lib/business-development';
+import {businessMenuEnabled} from '../../../lib/business-development';
 import {supabaseAdmin} from '../supabase-admin';
 
 export default async function handler(req,res) {
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production') return res.status(404).end();
+  if (!businessMenuEnabled) return res.status(404).end();
   if (req.method!=='GET') {
     res.setHeader('Allow','GET');
     return res.status(405).end();

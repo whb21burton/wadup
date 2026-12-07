@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import {businessDevelopmentEnabled} from '../../../lib/business-development';
+import {businessMenuEnabled} from '../../../lib/business-development';
 import {businessMediaBucket} from '../../../lib/business-listing';
 import {requireVerifiedSocialUser} from '../../../lib/verified-social-user';
 import {sanitizePhoto,foodPhotoFingerprints} from '../../../lib/sanitize-photo';
@@ -43,7 +43,7 @@ async function uploadImage(admin,bucketName,path,input,maxSize) {
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production') return res.status(404).end();
+  if (!businessMenuEnabled) return res.status(404).end();
   if (req.method==='GET') {
     const parsed=target.safeParse(req.query.venue);
     if (!parsed.success) return res.status(400).json({error:'Choose a location.'});

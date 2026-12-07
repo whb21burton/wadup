@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { VENUE_CATEGORIES } from '../lib/data';
 import { getAdminRole } from '../lib/admin';
 import { socialDevelopmentEnabled } from '../lib/social-development';
-import { businessDevelopmentEnabled } from '../lib/business-development';
+import { businessDevelopmentEnabled, claimsOnlySignup } from '../lib/business-development';
 
 const emptyLogin  = { email: '', password: '' };
 const emptyUser   = { username: '', email: '', password: '', confirm: '', phone: '', city: '',
@@ -244,7 +244,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                 </form>
               ) : (
                 <>
-                  {!businessDevelopmentEnabled && <div className="account-type-toggle">
+                  {!claimsOnlySignup && <div className="account-type-toggle">
                     <button
                       className={`account-type-btn${signupAccountType === 'user' ? ' active' : ''}`}
                       onClick={() => setSignupAccountType('user')}
@@ -259,7 +259,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
                     </button>
                   </div>}
 
-                  {signupAccountType === 'user' ? (
+                  {claimsOnlySignup || signupAccountType === 'user' ? (
                     <form className="auth-form" onSubmit={onSignupUser}>
                       <label>Username</label>
                       <input

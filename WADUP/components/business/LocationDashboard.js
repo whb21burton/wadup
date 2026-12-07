@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {businessRequest} from '../../lib/business-development';
+import {businessListingEnabled,businessMenuEnabled,businessRequest} from '../../lib/business-development';
 
 function Schedule({items}) {
   return <ul>{items.map(item=><li key={item.id}>
@@ -48,10 +48,10 @@ export default function LocationDashboard({locations,session}) {
         <p>Verified · {dashboard.location.role}</p>
         <ul>
           <li><Link href={`/venue/${venue}`}>Preview public listing</Link></li>
-          {dashboard.location.role!=='employee'
+          {businessListingEnabled && dashboard.location.role!=='employee'
             ? <li><Link href={`/business/listing?venue=${venue}`}>Manage listing and reviews</Link></li>
             : <li><Link href={`/venue/${venue}#venue-reviews`}>Read customer reviews</Link></li>}
-          {dashboard.restaurant && dashboard.location.role!=='employee' &&
+          {businessMenuEnabled && dashboard.restaurant && dashboard.location.role!=='employee' &&
             <li><Link href={`/business/menu?venue=${venue}`}>Manage permanent menu</Link></li>}
           {dashboard.location.role==='owner' && <li><a href={`#location-${venue}`}>Employee access</a></li>}
           <li><a href="#business-calendar">Business calendar</a></li>

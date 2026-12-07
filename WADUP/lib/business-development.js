@@ -1,8 +1,11 @@
-import {isIsolatedSocialDatabase} from './social-development';
+import {socialDevelopmentEnabled} from './social-development';
 
-const database = process.env.NEXT_PUBLIC_SUPABASE_URL;
-export const businessDevelopmentEnabled = isIsolatedSocialDatabase(database) &&
-  (database.startsWith('http:') || new URL(database).hostname === 'abershsbvasnmexgaeje.supabase.co');
+const stage = process.env.NEXT_PUBLIC_WADUP_BUSINESS_STAGE;
+export const claimsOnlySignup = process.env.NEXT_PUBLIC_WADUP_CLAIMS_ONLY === '1';
+export const businessDevelopmentEnabled = socialDevelopmentEnabled && claimsOnlySignup &&
+  ['claims','listings','menu'].includes(stage);
+export const businessListingEnabled = businessDevelopmentEnabled && ['listings','menu'].includes(stage);
+export const businessMenuEnabled = businessDevelopmentEnabled && stage === 'menu';
 
 export const claimRelationships = {
   owner:'Business owner', general_manager:'General manager', marketing:'Authorized marketing representative',

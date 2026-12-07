@@ -12,4 +12,6 @@ export function isIsolatedSocialDatabase(value) {
   }
 }
 
-export const socialDevelopmentEnabled = isIsolatedSocialDatabase(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const database = process.env.NEXT_PUBLIC_SUPABASE_URL;
+export const socialDevelopmentEnabled = process.env.NEXT_PUBLIC_WADUP_SOCIAL === '1' &&
+  (isIsolatedSocialDatabase(database) || database === `https://${PRODUCTION_SUPABASE}`);

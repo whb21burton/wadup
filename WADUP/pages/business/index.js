@@ -6,7 +6,7 @@ import {supabase} from '../../lib/supabase';
 import {businessDevelopmentEnabled,businessRequest,claimMethods,claimRelationships,claimStatuses} from '../../lib/business-development';
 
 export function getServerSideProps({query}) {
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production') return {notFound:true};
+  if (!businessDevelopmentEnabled) return {notFound:true};
   const venue=typeof query.claim==='string' && /^[a-f0-9-]{36}$/i.test(query.claim) ? query.claim : null;
   return {props:{venue}};
 }

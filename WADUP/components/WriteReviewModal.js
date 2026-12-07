@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { venueCategories } from '../lib/data';
 import { socialDevelopmentEnabled } from '../lib/social-development';
-import { businessDevelopmentEnabled } from '../lib/business-development';
+import { businessMenuEnabled } from '../lib/business-development';
 import DishRating from './business/DishRating';
 
 // Rating choices come exclusively from this venue's assigned subcategories.
@@ -152,7 +152,7 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
 
             {error && <div className="auth-error">{error}</div>}
 
-            {businessDevelopmentEnabled && activeKind==='restaurant' &&
+            {businessMenuEnabled && activeKind==='restaurant' &&
               <button type="button" className="auth-link" onClick={()=>setDishMode(true)}>Rate a specific dish</button>}
             <button type="submit" className="auth-submit" disabled={saving}>
               {saving ? 'Posting…' : 'Submit Rating'}

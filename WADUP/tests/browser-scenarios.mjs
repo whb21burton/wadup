@@ -14,11 +14,11 @@ const localhost = url => ['127.0.0.1','localhost'].includes(url.hostname);
 const preview = base.origin === 'https://dev.wadup.app' || (base.protocol === 'https:' && /^[a-z0-9-]+-whb21burtons-projects\.vercel\.app$/.test(base.hostname));
 if (!localhost(base) && !preview) throw Error('Use a WADUP preview or loopback URL');
 const mode=process.argv[2] || 'preview-shell';
-if (!['preview-shell','live-map','local-auth'].includes(mode)) throw Error('Unknown browser test mode');
+if (!['preview-shell','live-map','local-auth','compatibility'].includes(mode)) throw Error('Unknown browser test mode');
 const staging=process.env.WADUP_TEST_SUPABASE_URL ? new URL(process.env.WADUP_TEST_SUPABASE_URL) : null;
-if (mode==='local-auth' && (!localhost(base)||!staging||!localhost(staging)||process.env.WADUP_LOCAL_AUTH_ISOLATED!=='true')) throw Error('Auth tests require a disposable loopback app and Supabase stack');
+if (['local-auth','compatibility'].includes(mode) && (!localhost(base)||!staging||!localhost(staging)||process.env.WADUP_LOCAL_AUTH_ISOLATED!=='true')) throw Error('Auth and compatibility tests require a disposable loopback app and Supabase stack');
 if (mode==='live-map' && process.env.WADUP_MAP_TEST_APPROVED!=='true') throw Error('Live Maps tests require explicit verified budget approval');
-const fixtures=mode==='live-map'||mode==='local-auth' ? JSON.parse(await readFile(process.env.WADUP_BROWSER_FIXTURES,'utf8')) : {};
+const fixtures=mode==='preview-shell' ? {} : JSON.parse(await readFile(process.env.WADUP_BROWSER_FIXTURES,'utf8'));
 const {chromium}=await import(pathToFileURL(process.env.WADUP_PLAYWRIGHT_ENTRY).href);
 const browser=await chromium.launch({channel:process.platform==='win32'?'msedge':undefined,headless:true,args:['--disable-background-networking']});
 const token=process.env.VERCEL_OIDC_TOKEN;
@@ -113,6 +113,31 @@ async function venueMarkerHitAreas(viewport) {
         document.elementFromPoint(firstFace.right+2,firstFace.top+firstFace.height/2)?.closest('.wu-pin-wrapper')===node,
       ];
     }),[false,false],'Transparent arrow corners and the gap between avatars must leave other pins reachable');
+  } finally {
+    await page.close();
+  }
+}
+
+async function compatibility(viewport) {
+  await shell(viewport,'America/New_York');
+  const {page,faults}=await openPage(viewport,null,'America/New_York');
+  try {
+    const response=await page.goto(new URL('/venue/'+fixtures.venueId,base).href);
+    assert.equal(response.status(),200);
+    await page.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
+    await page.getByRole('button',{name:'Write a Review',exact:true}).waitFor();
+    await page.getByRole('link',{name:/7035 Fixture Drive/}).first().waitFor();
+    const cover=page.locator(viewport.width<600 ? '.wu-cover-mobile' : '.wu-cover-desktop');
+    await cover.waitFor({state:'visible'});
+    await cover.evaluate(image=>image.decode());
+    assert.equal(await page.getByText('Rate a specific dish',{exact:true}).count(),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    assert.deepEqual(faults,[]);
+    if (process.env.WADUP_TEST_SCREENSHOTS) {
+      await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
+      await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`rollback-venue-${viewport.width}.png`),animations:'disabled'});
+    }
+    assert.equal((await page.goto(new URL('/business',base).href)).status(),404);
   } finally {
     await page.close();
   }
@@ -243,6 +268,14 @@ async function localAuth(viewport, expectedCount) {
   assert.match(fixtures.venueId,/^[a-z0-9-]+$/i);
   await page.goto(new URL(`/venue/${fixtures.venueId}`,base).href);
   await page.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
+  await page.getByRole('link',{name:/7035 Fixture Drive/}).first().waitFor();
+  const venueCover=page.locator(viewport.width<600 ? '.wu-cover-mobile' : '.wu-cover-desktop');
+  await venueCover.waitFor({state:'visible'});
+  await venueCover.evaluate(image=>image.decode());
+  if (process.env.WADUP_TEST_SCREENSHOTS) {
+    await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
+    await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`integrated-venue-${viewport.width}.png`),animations:'disabled'});
+  }
   await page.getByRole('button',{name:'Write a Review',exact:true}).click();
   const review=`Fixture review ${username}`;
   await page.getByPlaceholder('What was it like?').fill(review);
@@ -644,7 +677,9 @@ try {
     await profilePrivacy(...accounts);
     await localBusinessClaims(...accounts);
   }
-  else for (const viewport of sizes) {
+  else if (mode==='compatibility') {
+    for (const viewport of sizes) await compatibility(viewport);
+  } else for (const viewport of sizes) {
     if(mode==='preview-shell') {
       await venueMarkerHitAreas(viewport);
       for (const zone of ['America/New_York','Pacific/Kiritimati']) await shell(viewport,zone);

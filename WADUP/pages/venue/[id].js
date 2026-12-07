@@ -8,7 +8,7 @@ import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {socialDevelopmentEnabled} from '../../lib/social-development';
-import {businessDevelopmentEnabled} from '../../lib/business-development';
+import {businessDevelopmentEnabled,businessListingEnabled,businessMenuEnabled} from '../../lib/business-development';
 import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
 import PublicMenu from '../../components/business/PublicMenu';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
@@ -251,7 +251,7 @@ export default function VenuePage() {
   const [profileTab,setProfileTab]=useState('reviews');
   const [businessListing,setBusinessListing]=useState(null);
   useEffect(()=>{
-    if (!businessDevelopmentEnabled || typeof id!=='string') return;
+    if (!businessListingEnabled || typeof id!=='string') return;
     const request=new AbortController();
     fetch('/api/business/listing?venue='+encodeURIComponent(id),{signal:request.signal})
       .then(response=>response.ok?response.json():null)
@@ -263,7 +263,7 @@ export default function VenuePage() {
   const businessResponses=businessListing?.id===id ? businessListing?.responses : null;
   const [businessMenuData,setBusinessMenuData]=useState(null);
   const [menuRefresh,refreshMenu]=useState(0);
-  const restaurantMenuAvailable=businessDevelopmentEnabled && venue?.id===id && venueCategories(venue ?? {}).includes('restaurant');
+  const restaurantMenuAvailable=businessMenuEnabled && venue?.id===id && venueCategories(venue ?? {}).includes('restaurant');
   useEffect(()=>{
     if (!restaurantMenuAvailable || typeof id!=='string') return;
     const controller=new AbortController();

@@ -2,7 +2,7 @@ name: Isolated Supabase Auth browser checks
 
 on:
   push:
-    branches: [recovery/original-experience, feature/p6-business-ownership]
+    branches: [recovery/original-experience, feature/p6-business-ownership, integration/profile-business]
     paths:
       - '.github/workflows/local-supabase-auth.yml'
       - 'WADUP/tests/fixtures/auth.*'
@@ -15,6 +15,8 @@ on:
       - 'WADUP/tests/fixtures/shared-presence.sql'
       - 'WADUP/tests/fixtures/business-claims.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
+      - 'WADUP/lib/social-development.js'
+      - 'WADUP/lib/business-development.js'
       - 'WADUP/sql/profile-contact-privacy.sql'
       - 'WADUP/sql/dev-second-home-rating-cron.sql'
       - 'WADUP/supabase/migrations/**'
@@ -87,6 +89,19 @@ jobs:
           export WADUP_BROWSER_FIXTURES="$PWD/tests/fixtures/auth.json" WADUP_BROWSER_URL=http://127.0.0.1:4427
           export WADUP_TEST_MAILPIT_URL=http://127.0.0.1:54724
           export WADUP_TEST_SCREENSHOTS="$RUNNER_TEMP/wadup-profile-screenshots"
+          if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
+            NEXT_PUBLIC_WADUP_CLAIMS_ONLY=1 npm run build
+            node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4427 &
+            rollback_pid=$!
+            for i in {1..30}; do
+              if curl --fail --silent "$WADUP_BROWSER_URL" >/dev/null; then break; fi
+              sleep 1
+            done
+            node tests/browser-scenarios.mjs compatibility
+            kill "$rollback_pid"
+            wait "$rollback_pid" || true
+          fi
+          export NEXT_PUBLIC_WADUP_SOCIAL=1 NEXT_PUBLIC_WADUP_CLAIMS_ONLY=1 NEXT_PUBLIC_WADUP_BUSINESS_STAGE=menu
           npm run build
           npm run start -- --hostname 127.0.0.1 --port 4427 &
           for i in {1..30}; do

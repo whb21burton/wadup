@@ -2,12 +2,12 @@ import {useEffect,useState} from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
-import {businessDevelopmentEnabled} from '../../lib/business-development';
+import {businessMenuEnabled} from '../../lib/business-development';
 import {businessMediaUrl} from '../../lib/business-listing';
 import {getImageContents,menuPrice,menuRequest} from '../../lib/business-menu';
 
 export function getServerSideProps({query}) {
-  if (!businessDevelopmentEnabled || process.env.VERCEL_ENV==='production' ||
+  if (!businessMenuEnabled ||
       typeof query.venue!=='string' || !/^[a-f0-9-]{36}$/i.test(query.venue)) return {notFound:true};
   return {props:{venue:query.venue}};
 }
