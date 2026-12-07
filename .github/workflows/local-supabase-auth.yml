@@ -150,6 +150,9 @@ jobs:
             if curl --fail --silent "$WADUP_BROWSER_URL" >/dev/null; then break; fi
             sleep 1
           done
+          if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
+            node tests/browser-scenarios.mjs compatibility-enabled
+          fi
           node tests/browser-scenarios.mjs local-auth
           node tests/browser-scenarios.mjs preview-shell
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

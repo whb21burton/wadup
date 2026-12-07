@@ -14,9 +14,9 @@ const localhost = url => ['127.0.0.1','localhost'].includes(url.hostname);
 const preview = base.origin === 'https://dev.wadup.app' || (base.protocol === 'https:' && /^[a-z0-9-]+-whb21burtons-projects\.vercel\.app$/.test(base.hostname));
 if (!localhost(base) && !preview) throw Error('Use a WADUP preview or loopback URL');
 const mode=process.argv[2] || 'preview-shell';
-if (!['preview-shell','live-map','local-auth','compatibility'].includes(mode)) throw Error('Unknown browser test mode');
+if (!['preview-shell','live-map','local-auth','compatibility','compatibility-enabled'].includes(mode)) throw Error('Unknown browser test mode');
 const staging=process.env.WADUP_TEST_SUPABASE_URL ? new URL(process.env.WADUP_TEST_SUPABASE_URL) : null;
-if (['local-auth','compatibility'].includes(mode) && (!localhost(base)||!staging||!localhost(staging)||process.env.WADUP_LOCAL_AUTH_ISOLATED!=='true')) throw Error('Auth and compatibility tests require a disposable loopback app and Supabase stack');
+if (['local-auth','compatibility','compatibility-enabled'].includes(mode) && (!localhost(base)||!staging||!localhost(staging)||process.env.WADUP_LOCAL_AUTH_ISOLATED!=='true')) throw Error('Auth and compatibility tests require a disposable loopback app and Supabase stack');
 if (mode==='live-map' && process.env.WADUP_MAP_TEST_APPROVED!=='true') throw Error('Live Maps tests require explicit verified budget approval');
 const fixtures=mode==='preview-shell' ? {} : JSON.parse(await readFile(process.env.WADUP_BROWSER_FIXTURES,'utf8'));
 const {chromium}=await import(pathToFileURL(process.env.WADUP_PLAYWRIGHT_ENTRY).href);
@@ -135,10 +135,11 @@ async function compatibility(viewport) {
     assert.deepEqual(faults,[]);
     if (process.env.WADUP_TEST_SCREENSHOTS) {
       await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
-      const label=process.env.WADUP_COMPATIBILITY_LABEL==='baseline' ? 'baseline' : 'rollback';
+      const label=mode==='compatibility-enabled' ? 'enabled-guest' :
+        process.env.WADUP_COMPATIBILITY_LABEL==='baseline' ? 'baseline' : 'rollback';
       await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`${label}-venue-${viewport.width}.png`),animations:'disabled'});
     }
-    assert.equal((await page.goto(new URL('/business',base).href)).status(),404);
+    assert.equal((await page.goto(new URL('/business',base).href)).status(),mode==='compatibility-enabled' ? 200 : 404);
   } finally {
     await page.close();
   }
@@ -613,6 +614,9 @@ async function localBusinessClaims(reviewer,applicant) {
     await claimPage.getByRole('combobox',{name:'Food category',exact:true}).selectOption('burgers');
     await claimPage.getByRole('button',{name:'Publish dish',exact:true}).click();
     await claimPage.getByRole('status').filter({hasText:'Menu updated.'}).waitFor();
+    if (process.env.WADUP_TEST_SCREENSHOTS) {
+      await claimPage.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,'integrated-business-menu-mobile.png'),animations:'disabled'});
+    }
     await queue.goto(new URL(`/venue/${fixtures.venueId}`,base).href);
     await queue.getByRole('heading',{name:'Fixture House Burger',exact:true}).waitFor();
     await queue.getByRole('button',{name:'Write a Review',exact:true}).click();
@@ -678,7 +682,7 @@ try {
     await profilePrivacy(...accounts);
     await localBusinessClaims(...accounts);
   }
-  else if (mode==='compatibility') {
+  else if (mode==='compatibility'||mode==='compatibility-enabled') {
     for (const viewport of sizes) await compatibility(viewport);
   } else for (const viewport of sizes) {
     if(mode==='preview-shell') {
