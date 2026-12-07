@@ -120,7 +120,7 @@ jobs:
           export WADUP_TEST_SCREENSHOTS="$RUNNER_TEMP/wadup-profile-screenshots"
           if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
             baseline="$(mktemp -d)"
-            git archive abe5f7ed1d1cda4aaf1267b5eaa44fb4216c24b5 WADUP | tar -x -C "$baseline"
+            git -C "$GITHUB_WORKSPACE" archive abe5f7ed1d1cda4aaf1267b5eaa44fb4216c24b5 WADUP | tar -x -C "$baseline"
             npm --prefix "$baseline/WADUP" ci
             npm --prefix "$baseline/WADUP" run build
             (cd "$baseline/WADUP"; exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4427) &
