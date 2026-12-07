@@ -538,6 +538,9 @@ async function localBusinessClaims(reviewer,applicant) {
           select :'second',id,'manager','active',id,now() from public.profiles where username=:'owner';
         insert into public.venue_schedule_items(venue_id,title,kind,recurrence,weekdays,start_time)
           values (:'second','Fixture weekly schedule','trivia','weekly','{0,1,2,3,4,5,6}','18:00');
+        insert into public.venue_events(venue_id,title,event_type,start_time)
+          values (:'second','Fixture imported showtime','live_music',
+            date_trunc('day',now() at time zone 'America/New_York') + interval '19 hours');
       `});
     assert.equal(setup.status,0,setup.stderr);
     await claimPage.reload();
@@ -545,6 +548,9 @@ async function localBusinessClaims(reviewer,applicant) {
     await dashboard.getByRole('heading',{name:'Fixture Second Location',exact:true}).waitFor();
     await dashboard.getByRole('heading',{name:'Today’s activities and promotions',exact:true})
       .locator('..').getByRole('listitem').filter({hasText:/18:00 · Fixture weekly schedule/}).waitFor();
+    const calendar=dashboard.locator('#business-calendar');
+    await calendar.getByRole('listitem').filter({hasText:'19:00 · Fixture imported showtime · Imported event'}).waitFor();
+    await calendar.getByRole('listitem').filter({hasText:'18:00 · Fixture weekly schedule · Venue schedule'}).first().waitFor();
     await dashboard.getByLabel('Business location').selectOption(fixtures.venueId);
     await dashboard.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
     await dashboard.getByRole('link',{name:'Manage listing and reviews'}).click();

@@ -29,8 +29,31 @@ function activitiesForDay(date, rows) {
     return [{
       id: `schedule-${row.id}`, title: override?.title ?? row.title,
       kind: override?.kind ?? row.kind, start: (override?.start_time ?? row.start_time)?.slice(0,5),
+      source: 'schedule',
     }];
   });
+}
+
+export function buildBusinessAgenda(today, activities, showtimes) {
+  if (!today) return [];
+  const importedByDate = new Map();
+  for (const event of showtimes) {
+    if (!event.start_time) continue;
+    // Imported showtimes are stored as venue-local timestamps without a time zone.
+    const date = event.start_time.slice(0,10);
+    const items = importedByDate.get(date) ?? [];
+    items.push({
+      id: `event-${event.id}`, title: event.title, kind: event.event_type,
+      start: event.start_time.slice(11,16), source: 'import',
+    });
+    importedByDate.set(date, items);
+  }
+  return Array.from({length:30},(_,offset) => {
+    const date = addDays(today,offset);
+    const items = [...(importedByDate.get(date) ?? []),...activitiesForDay(date,activities)]
+      .sort((a,b) => (a.start ?? '').localeCompare(b.start ?? ''));
+    return {date,items};
+  }).filter(day => day.items.length > 0);
 }
 
 export async function loadBusinessDashboard(admin, actor, venueId, now = new Date()) {
@@ -65,6 +88,8 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
       .select('id,title,kind,recurrence,weekdays,event_date,start_time,starts_on,ends_on,occurrence_overrides')
       .eq('venue_id',venueId).eq('is_active',true)
       .or(`recurrence.eq.weekly,and(event_date.gte.${today},event_date.lt.${until})`)
+      .or(`starts_on.is.null,starts_on.lt.${until}`)
+      .or(`ends_on.is.null,ends_on.gte.${today}`)
       .order('id').limit(201),
     today && admin.from('venue_events').select('id,title,event_type,start_time')
       .eq('venue_id',venueId).gte('start_time',today).lt('start_time',until)
@@ -77,14 +102,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
 
   const activities = schedule?.data ?? [];
   const showtimes = events?.data ?? [];
-  const agenda = today ? Array.from({length:30},(_,offset) => {
-    const date = addDays(today,offset);
-    const listed = showtimes.slice(0,200).filter(event => event.start_time?.startsWith(date))
-      .map(event => ({id:`event-${event.id}`,title:event.title,kind:event.event_type,start:event.start_time.slice(11,16)}));
-    const items = [...listed,...activitiesForDay(date,activities.slice(0,200))]
-      .sort((a,b) => (a.start ?? '').localeCompare(b.start ?? ''));
-    return {date,items};
-  }).filter(day => day.items.length > 0) : [];
+  const agenda = buildBusinessAgenda(today,activities.slice(0,200),showtimes.slice(0,200));
 
   // Use existing WADUP-hosted imagery without triggering Google Places Photos.
   const cover = venue.cover_photo_url;

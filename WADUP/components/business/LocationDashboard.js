@@ -2,9 +2,10 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {businessRequest} from '../../lib/business-development';
 
-function Schedule({items}) {
+function Schedule({items, showSource = false}) {
   return <ul>{items.map(item=><li key={item.id}>
     {item.start && <><time>{item.start}</time>{' · '}</>}{item.title}
+    {showSource && <small>{item.source==='import' ? ' · Imported event' : ' · Venue schedule'}</small>}
   </li>)}</ul>;
 }
 
@@ -89,7 +90,7 @@ export default function LocationDashboard({locations,session}) {
           <h4><time dateTime={day.date}>{new Intl.DateTimeFormat('en-US',{
             dateStyle:'medium',timeZone:'UTC',
           }).format(new Date(day.date))}</time></h4>
-          <Schedule items={day.items}/>
+          <Schedule items={day.items} showSource/>
         </div>)}
       </section>
     </div>}
