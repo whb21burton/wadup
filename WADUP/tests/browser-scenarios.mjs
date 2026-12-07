@@ -143,6 +143,11 @@ async function mapScenario(viewport, city) {
   const popup=page.locator('.gm-iw').filter({hasText:city.event}).last();
   await popup.waitFor({state:'visible'});
   for(const time of city.showtimes)assert.ok((await popup.textContent()).includes(time));
+  if (process.env.WADUP_TEST_SCREENSHOTS) {
+    await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
+    const name=city.name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    await popup.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`event-popup-${name}-${viewport.width}.png`),animations:'disabled'});
+  }
   if (city.otherDayNumber) {
     const date = page.locator((viewport.width>600?'.sidebar-days':'.hud')+' .day-btn:visible')
       .filter({has:page.locator('.day-num').getByText(String(city.otherDayNumber),{exact:true})}).first();
@@ -160,14 +165,27 @@ async function mapScenario(viewport, city) {
   assert.deepEqual(faults,[]);
   console.log(city.name,viewport.width,diagnostics.at(-1));
   await page.close();
-  if (city.rankNames?.length) {
+  if (city.rankNames?.length || city.venuePopup) {
     const {page:restaurants}=await openPage(viewport,{lat:city.lat,lng:city.lng,zoom:17,date:city.date,chip:'restaurant'});
     const colors=['rgb(255, 215, 0)','rgb(192, 192, 192)','rgb(205, 127, 50)'];
-    for (const [index,name] of city.rankNames.entries()) {
+    for (const [index,name] of (city.rankNames ?? []).entries()) {
       const ranked=restaurants.locator('#map .wu-pill').filter({hasText:name}).first();
       await ranked.waitFor({state:'visible'});
       assert.match(await ranked.textContent(),new RegExp(`#${index+1}\\b`));
       assert.equal(await ranked.evaluate(el=>getComputedStyle(el).backgroundColor),colors[index]);
+    }
+    if (city.venuePopup) {
+      const {name,address}=city.venuePopup;
+      const venuePin=restaurants.locator('#map .wu-pin-wrapper').filter({hasText:name}).first();
+      await venuePin.locator('.wu-pill').click();
+      const venuePopup=restaurants.locator('.gm-iw-with-cover').filter({hasText:name}).last();
+      await venuePopup.getByRole('link',{name:address}).waitFor();
+      const cover=await venuePopup.evaluate(node=>node.style.getPropertyValue('--wu-popup-cover'));
+      assert.match(cover,/^url\(/);
+      if (process.env.WADUP_TEST_SCREENSHOTS) {
+        const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+        await venuePopup.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`venue-popup-${slug}-${viewport.width}.png`),animations:'disabled'});
+      }
     }
     await restaurants.close();
   }
@@ -243,6 +261,15 @@ async function localAuth(viewport, expectedCount) {
   assert.match(fixtures.venueId,/^[a-z0-9-]+$/i);
   await page.goto(new URL(`/venue/${fixtures.venueId}`,base).href);
   await page.getByRole('heading',{name:fixtures.venueName,exact:true}).waitFor();
+  await page.getByRole('link',{name:/7035 Fixture Drive/}).first().waitFor();
+  const venueCover = page.locator(viewport.width<600 ? '.wu-cover-mobile' : '.wu-cover-desktop');
+  await venueCover.waitFor({state:'visible'});
+  await venueCover.evaluate(node=>node.decode());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  if (process.env.WADUP_TEST_SCREENSHOTS) {
+    await mkdir(process.env.WADUP_TEST_SCREENSHOTS,{recursive:true});
+    await page.screenshot({path:join(process.env.WADUP_TEST_SCREENSHOTS,`venue-cover-${viewport.width}.png`),animations:'disabled'});
+  }
   await page.getByRole('button',{name:'Write a Review',exact:true}).click();
   const review=`Fixture review ${username}`;
   await page.getByPlaceholder('What was it like?').fill(review);

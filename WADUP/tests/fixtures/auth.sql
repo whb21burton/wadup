@@ -84,6 +84,6 @@ grant select on public.profiles,public.venues,public.reviews,public.venue_events
 grant insert on public.venue_views to anon,authenticated;
 grant all on all tables in schema public to service_role;
 
-insert into public.venues(id,name,category,categories,subcategory,subcategories,city,state,lat,lng)
+insert into public.venues(id,name,category,categories,subcategory,subcategories,address,city,state,lat,lng,cover_photo_url)
 values('003e0534-cfa3-4b7e-9aaa-70c56e5e5bb7','Fixture Local Kitchen','restaurant','{restaurant}','pizza','{pizza}',
- 'Chattanooga','TN',35.0456,-85.3096);
+ '7035 Fixture Drive','Chattanooga','TN',35.0456,-85.3096,'/icon-512.png');
