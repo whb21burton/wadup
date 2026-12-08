@@ -14,6 +14,7 @@ on:
       - 'WADUP/tests/fixtures/social-connections.sql'
       - 'WADUP/tests/fixtures/shared-presence.sql'
       - 'WADUP/tests/fixtures/business-claims.sql'
+      - 'WADUP/tests/fixtures/imported-calendar.sql'
       - 'WADUP/tests/fixtures/legacy-review-reconciliation.sql'
       - 'WADUP/tests/browser-scenarios.mjs'
       - 'WADUP/lib/social-development.js'
@@ -85,6 +86,7 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/imported-calendar.sql
           if [[ "$GITHUB_REF_NAME" == integration/profile-business ]]; then
             psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
           do $$

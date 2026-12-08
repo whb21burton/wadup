@@ -40,7 +40,8 @@ create table public.admin_roles (
 );
 create table public.venue_events (
   id uuid primary key default gen_random_uuid(), venue_id uuid, title text, event_type text,
-  start_time timestamp, end_time timestamp, ticket_url text, source text, description text
+  start_time timestamp, end_time timestamp, ticket_url text, source text, description text,
+  is_free boolean, created_at timestamp default now(), performer text, unique(venue_id,start_time)
 );
 create table public.venue_schedule_items (
   id uuid primary key default gen_random_uuid(), venue_id uuid, title text, kind text, recurrence text,
