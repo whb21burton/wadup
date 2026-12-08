@@ -13,6 +13,8 @@ function Schedule({items}) {
 export default function LocationDashboard({locations,session}) {
   const [selected,setSelected]=useState('');
   const [loaded,setLoaded]=useState(null);
+  const [review,setReview]=useState(null);
+  const [refresh,setRefresh]=useState(0);
   const venue=locations.find(location=>location.venue_id===selected)?.venue_id ?? locations[0]?.venue_id;
 
   useEffect(()=>{
@@ -22,13 +24,23 @@ export default function LocationDashboard({locations,session}) {
       .then(result=>{if(current)setLoaded({venue,result});})
       .catch(error=>{if(current)setLoaded({venue,error:error.message});});
     return ()=>{current=false;};
-  },[session,venue]);
+  },[session,venue,refresh]);
 
   if (!venue) return null;
   const state=loaded?.venue===venue ? loaded : null;
   const dashboard=state?.result;
   const todayItems=dashboard?.agenda.find(day=>day.date===dashboard.today)?.items ?? [];
 
+  async function resolveConflict(conflict,resolution) {
+    setReview({venue,pending:true});
+    try {
+      await businessRequest(session,{action:'resolve_calendar_conflict',target:venue,conflict,resolution});
+      setRefresh(value=>value+1);
+      setReview(null);
+    } catch(error) {
+      setReview({venue,error:error.message});
+    }
+  }
   return <section aria-labelledby="business-dashboard-heading">
     <h2 id="business-dashboard-heading">Location dashboard</h2>
     <div className="auth-form profile-edit-form">
@@ -83,6 +95,27 @@ export default function LocationDashboard({locations,session}) {
         {todayItems.length ? <Schedule items={todayItems}/>
           : <p>{dashboard.today ? 'No activities are scheduled for today.' : 'The venue’s time zone is unavailable.'}</p>}
       </section>
+      {dashboard.attention && <section className="browse-card" aria-labelledby="calendar-attention-heading">
+        <h3 id="calendar-attention-heading">Needs Attention</h3>
+        {review?.venue===venue && review.error && <p role="alert">{review.error}</p>}
+        {!dashboard.attention.conflicts.length && !dashboard.attention.schedules.length && <p>Nothing needs attention.</p>}
+        {dashboard.attention.conflicts.map(conflict=><div key={conflict.id}>
+          <h4>{conflict.current_title}</h4>
+          <p>Imported update: {conflict.proposed_title}</p>
+          {conflict.current_description!==conflict.proposed_description && <>
+            <p>Current: {conflict.current_description}</p>
+            <p>Imported: {conflict.proposed_description}</p>
+          </>}
+          {dashboard.location.role==='owner' && <>
+            <button type="button" disabled={review?.venue===venue && review.pending} onClick={()=>resolveConflict(conflict.id,'retain_correction')}>Keep my correction</button>
+            <button type="button" disabled={review?.venue===venue && review.pending} onClick={()=>resolveConflict(conflict.id,'accept_source')}>Accept source update</button>
+          </>}
+        </div>)}
+        {dashboard.attention.schedules.length>0 && <ul>{dashboard.attention.schedules.map(item=><li key={item.id+item.kind}>
+          {item.title} · {item.kind} <time dateTime={item.date}>{item.date}</time>
+          {item.days ? ' · '+item.days+' days remaining' : ''}
+        </li>)}</ul>}
+      </section>}
       <section className="browse-card" id="business-calendar">
         <h3>Business calendar</h3>
         <p>Next 30 days in the venue’s local time.</p>

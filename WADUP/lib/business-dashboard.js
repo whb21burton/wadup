@@ -1,3 +1,5 @@
+import {isIsolatedSocialDatabase} from './social-development.js';
+import {schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays,shiftScheduleDate} from './schedule-publication.js';
 import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import timeZoneAt from '@photostructure/tz-lookup';
 
@@ -113,13 +115,38 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
   const activities = schedule?.data ?? [];
   const showtimes = events?.data ?? [];
   const agenda = buildBusinessAgenda(today,activities.slice(0,200),showtimes.slice(0,200));
+  const policy = isIsolatedSocialDatabase(process.env.NEXT_PUBLIC_SUPABASE_URL)
+    ? schedulePolicyDate(process.env.WADUP_SCHEDULE_POLICY_START) : null;
+  let attention = null;
+  if (policy && today && today>=policy && ['owner','manager'].includes(location.role)) {
+    const [conflicts, reminders] = await Promise.all([
+      admin.rpc('wadup_calendar_attention',{p_actor:actor,p_venue:venueId}),
+      admin.from('venue_schedule_items').select('id,title,recurrence,ends_on,verified_at')
+        .eq('venue_id',venueId).eq('is_active',true).order('id').limit(201),
+    ]);
+    if (conflicts.error || reminders.error) throw conflicts.error || reminders.error;
+    const upcoming = shiftScheduleDate(today,14);
+    attention = {
+      conflicts: conflicts.data ?? [],
+      schedules: (reminders.data ?? []).flatMap(item => {
+        const confirmed = item.verified_at ? businessVenueDate(venue,new Date(item.verified_at)) : null;
+        const reconfirm = scheduleReconfirmationDate(item,today,policy,confirmed);
+        return [
+          ...(item.ends_on && item.ends_on>=today && item.ends_on<=upcoming
+            ? [{id:item.id,title:item.title,date:item.ends_on,kind:'Expires'}] : []),
+          ...(reconfirm && reconfirm<=upcoming
+            ? [{id:item.id,title:item.title,date:reconfirm,kind:'Reconfirm',days:scheduleReminderDays(reconfirm,today)}] : []),
+        ];
+      }).sort((a,b)=>a.date.localeCompare(b.date)),
+    };
+  }
 
   // Use existing WADUP-hosted imagery without triggering Google Places Photos.
   const cover = venue.cover_photo_url;
   const trustedCover = typeof cover === 'string' &&
     cover.startsWith(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`);
   return {
-    location, image: trustedCover ? cover : null, today, agenda,
+    location, image: trustedCover ? cover : null, today, agenda, attention,
     restaurant: (venue.categories?.length ? venue.categories : [venue.category]).includes('restaurant'),
     calendarLimited: activities.length > 200 || showtimes.length > 200,
     counts: {views:views.count,checkins:checkins.count,reviews:reviews.count + reviewVisits.count},

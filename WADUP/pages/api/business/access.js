@@ -1,3 +1,5 @@
+import {isIsolatedSocialDatabase} from '../../../lib/social-development';
+import {schedulePolicyDate} from '../../../lib/schedule-publication';
 import {z} from 'zod';
 import {businessDevelopmentEnabled,claimRelationships,claimMethods,claimStatuses} from '../../../lib/business-development';
 import {requireVerifiedSocialUser} from '../../../lib/verified-social-user';
@@ -12,6 +14,8 @@ const input = z.discriminatedUnion('action', [
   z.object({action:z.literal('mine')}).strict(),
   z.object({action:z.literal('queue'),status:z.enum(Object.keys(claimStatuses)),before:z.iso.datetime({offset:true}).optional(),
     before_id:z.uuid().optional()}).strict(),
+  z.object({action:z.literal('resolve_calendar_conflict'),target,conflict:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    resolution:z.enum(['retain_correction','accept_source'])}).strict(),
   venueAction('team'),venueAction('accept'),venueAction('dashboard'),
   z.object({action:z.literal('invite'),target,username:z.string().trim().min(1).max(80),role:z.enum(['manager','employee'])}).strict(),
   z.object({action:z.literal('remove'),target,member:z.uuid()}).strict(),
@@ -42,6 +46,16 @@ export default async function handler(req,res) {
     } catch {
       return res.status(500).json({error:'The business dashboard is temporarily unavailable.'});
     }
+  }
+  if (action==='resolve_calendar_conflict') {
+    if (!isIsolatedSocialDatabase(process.env.NEXT_PUBLIC_SUPABASE_URL) ||
+        !schedulePolicyDate(process.env.WADUP_SCHEDULE_POLICY_START)) return res.status(404).end();
+    const {error}=await auth.supabaseAdmin.rpc('wadup_calendar_resolve_conflict',{
+      p_actor:auth.user.id,p_venue:venue,p_conflict:details.conflict,p_resolution:details.resolution,
+    });
+    if (error) return res.status(({42501:403,P0002:404,'40001':409,'22023':400})[error.code] ?? 500)
+      .json({error:'Could not resolve this update. Refresh the calendar and try again.'});
+    return res.json({result:true});
   }
   if (action==='claim') {
     if ((details.phone && details.phone.length<5) || (details.method==='phone' && !details.phone)) {
