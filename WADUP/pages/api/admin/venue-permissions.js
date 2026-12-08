@@ -1,3 +1,4 @@
+import {importedCorrectionsEnabled} from '../../../lib/imported-calendar';
 import {isIsolatedSocialDatabase} from '../../../lib/social-development';
 import {canManageVerifiedSchedule,hasLegacyScheduleAccess} from '../../../lib/business-schedule-access';
 import {schedulePolicyDate} from '../../../lib/schedule-publication';
@@ -20,7 +21,7 @@ export default async function handler(req,res){
  const canManage=venue.owner_id===user.id||adminAccess;
  const canManageSchedule=adminAccess||hasLegacyScheduleAccess(user,venue,publicationPolicy)||
    await canManageVerifiedSchedule(supabaseAdmin,user,req.query.venueId);
- const canCorrectImportedEvent=!!publicationPolicy &&
+ const canCorrectImportedEvent=importedCorrectionsEnabled && !!publicationPolicy &&
    await canManageVerifiedSchedule(supabaseAdmin,user,req.query.venueId,['owner']);
  return res.json({canManage,canManageSchedule,canCorrectImportedEvent});
 }

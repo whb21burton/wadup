@@ -1,3 +1,4 @@
+import {calendarEvents,importedCorrectionsEnabled} from './imported-calendar.js';
 import {isIsolatedSocialDatabase} from './social-development.js';
 import {schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays,shiftScheduleDate} from './schedule-publication.js';
 import {scheduleOccurrencesOn} from './schedule-occurrences.js';
@@ -46,7 +47,7 @@ export function buildBusinessAgenda(today, schedule, showtimes) {
     } catch {}
     items.push({
       id: `event-${event.id}`, title: event.title, kind: event.event_type,
-      start: event.start_time.slice(11,16), source: 'venue_event', imported: event.source==='scraped', ticketUrl,
+      start: event.start_time.slice(11,16), source: event.owner_corrected_at ? 'owner_correction' : 'venue_event', imported: event.source==='scraped', ticketUrl,
     });
     importedByDate.set(date,items);
   }
@@ -59,7 +60,7 @@ export function buildBusinessAgenda(today, schedule, showtimes) {
       if (!item.start || !title) return true;
       const key = JSON.stringify([item.start,title]);
       const links = seen.get(key);
-      if (links && (item.source !== 'venue_event' || links.has(item.ticketUrl))) return false;
+      if (links && (!item.id.startsWith('event-') || links.has(item.ticketUrl))) return false;
       if (links) links.add(item.ticketUrl);
       else seen.set(key,new Set([item.ticketUrl]));
       return true;
@@ -103,7 +104,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
       .or(`recurrence.eq.weekly,and(event_date.gte.${today},event_date.lt.${until})`)
       .or('starts_on.is.null,starts_on.lt.' + until).or('ends_on.is.null,ends_on.gte.' + today)
       .order('id').limit(201),
-    today && admin.from('venue_events').select('id,title,event_type,start_time,ticket_url,source')
+    today && calendarEvents(admin).select('id,title,event_type,start_time,ticket_url,source'+(importedCorrectionsEnabled?',owner_corrected_at':''))
       .eq('venue_id',venueId).gte('start_time',today).lt('start_time',until)
       .order('start_time').order('id').limit(201),
   ]);

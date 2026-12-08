@@ -1,3 +1,4 @@
+import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
 import {scheduleOccurrencesOn} from '../../lib/schedule-occurrences';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
@@ -286,6 +287,9 @@ export default function VenuePage() {
     const days=new Date(year,month+1,0).getDate();
     return [...Array(offset).fill(null),...Array.from({length:days},(_,i)=>i+1)];
   },[calendarMonth]);
+  function updateImportedField(field,value) {
+    setEditingActivity(current=>({...current,patch:{...current.patch,[field]:value}}));
+  }
   const calendarEntries=useMemo(()=>{
     const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
     const days=new Date(year,month+1,0).getDate();
@@ -294,8 +298,8 @@ export default function VenuePage() {
       const key=[year,String(month+1).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
       entries.push(...activitySchedule.flatMap(item=>scheduleOccurrencesOn(item,key)).map(item=>({...item,day,key})));
       for(const ev of events){
-        if(ev.start_time?.slice(0,10)===key){
-          entries.push({day,key,title:ev.title,kind:ev.event_type,start:ev.start_time?.slice(11,16),end:ev.end_time?.slice(0,10)===key?ev.end_time?.slice(11,16):'',description:ev.description,id:'event-'+ev.id});
+        if(!ev.canceled && ev.start_time?.slice(0,10)===key){
+          entries.push({day,key,title:ev.title,kind:ev.event_type,start:ev.start_time?.slice(11,16),end:ev.end_time?.slice(0,10)===key?ev.end_time?.slice(11,16):'',description:ev.description,id:'event-'+ev.id,ticketUrl:ev.ticket_url,source:ev.owner_corrected_at?'owner_correction':null});
         }
       }
     }
@@ -444,7 +448,7 @@ export default function VenuePage() {
       // progress (its start_time is necessarily in the past), which would
       // make the "🔴 Live Now" badge structurally unreachable. Filter on
       // end_time instead so ongoing events stay included until they're over.
-      supabase.from('venue_events').select('*').eq('venue_id', id)
+      calendarEvents(supabase,true).select('*').eq('venue_id', id)
         .or(`end_time.gte.${new Date().toISOString()},and(end_time.is.null,start_time.gte.${todayIso})`)
         .order('start_time', { ascending: true }),
       supabase.from('venue_schedule').select('*').eq('venue_id', id).order('day_of_week', { ascending: true }),
@@ -1019,7 +1023,7 @@ export default function VenuePage() {
               {calendarCells.map((day,i)=>day?<button type="button" key={i} className="wu-calendar-day" aria-pressed={calendarDay===day} onClick={()=>setCalendarDay(day)}><strong>{day}</strong>{calendarEntries.some(e=>e.day===day)&&<span className="wu-calendar-dot"/>}</button>:<div key={i}/>)}
             </div>
             <h3>{new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),calendarDay).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>
-            {calendarEntries.filter(e=>e.day===calendarDay).length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:calendarEntries.filter(e=>e.day===calendarDay).map(e=><div className="wu-calendar-entry" key={e.id}><strong>{e.title}</strong><small>{e.kind?.replaceAll('_',' ')}{e.start?' · '+e.start:''}{e.end?' – '+e.end:''}</small>{e.description&&<p>{e.description}</p>}
+            {calendarEntries.filter(e=>e.day===calendarDay).length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:calendarEntries.filter(e=>e.day===calendarDay).map(e=><div className="wu-calendar-entry" key={e.id}><strong>{e.title}</strong><small>{e.kind?.replaceAll('_',' ')}{e.start?' · '+e.start:''}{e.end?' – '+e.end:''}</small>{e.description&&<p>{e.description}</p>}{/^https?:\/\//i.test(e.ticketUrl||'')&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
               {e.source && <small>{e.source==='owner_correction'?'Owner corrected':e.source==='owner_created'?'Owner created':'Venue schedule'}</small>}
               {canManageSchedule&&e.itemId&&<div className="inline-edit-actions">
                 <button type="button" onClick={()=>{setEditError('');setEditingActivity({id:e.itemId,date:e.originalDate,new_date:e.key,title:e.title,start_time:e.start||'',end_time:e.end||'',description:e.description||''});}}>Edit this occurrence</button>
@@ -1033,19 +1037,25 @@ export default function VenuePage() {
             {canManageSchedule&&<button className="inline-edit-trigger" onClick={()=>{setEditingActivity(blankActivity());setEditError('');}}>+ Add activity or special</button>}
             {editingActivity&&canManageSchedule&&<div className="inline-edit-form">
               <h3>{editingActivity.imported?'Correct imported event':editingActivity.date?'Edit this occurrence':editingActivity.id?'Edit schedule':'Add schedule item'}</h3>
-              <label>Activity name<input value={editingActivity.title} onChange={e=>setEditingActivity(d=>({...d,title:e.target.value}))}/></label>
-              {editingActivity.imported ? null : editingActivity.date ? <label>Occurrence date<input type="date" value={editingActivity.new_date} onChange={e=>setEditingActivity(d=>({...d,new_date:e.target.value}))}/></label> : <>
+              <label>Activity name<input value={editingActivity.title} onChange={e=>{const title=e.target.value;setEditingActivity(d=>({...d,title,patch:d.imported?{...d.patch,title}:d.patch}));}}/></label>
+              {editingActivity.imported ? <>
+                <label>Category<select value={editingActivity.patch.event_type ?? editingActivity.eventType ?? ''} onChange={e=>updateImportedField('event_type',e.target.value)}><option value="" disabled>Choose a category</option>{IMPORT_EVENT_TYPES.map(type=><option key={type} value={type}>{EVENT_TYPE_LABELS[type]}</option>)}</select></label>
+                <label>Showtime<input type="datetime-local" value={editingActivity.patch.start_time ?? editingActivity.importStart} onChange={e=>updateImportedField('start_time',e.target.value)}/></label>
+                <label>End time<input type="datetime-local" value={editingActivity.patch.end_time === null ? '' : editingActivity.patch.end_time ?? editingActivity.importEnd} onChange={e=>updateImportedField('end_time',e.target.value || null)}/></label>
+                <label>Ticket link<input type="url" value={editingActivity.patch.ticket_url ?? editingActivity.importTicket} onChange={e=>updateImportedField('ticket_url',e.target.value)}/></label>
+                <label className="inline-check"><input type="checkbox" checked={editingActivity.patch.canceled ?? editingActivity.importCanceled} onChange={e=>updateImportedField('canceled',e.target.checked)}/>Cancel this showtime</label>
+              </> : editingActivity.date ? <label>Occurrence date<input type="date" value={editingActivity.new_date} onChange={e=>setEditingActivity(d=>({...d,new_date:e.target.value}))}/></label> : <>
               <label>Type<select value={editingActivity.kind} onChange={e=>setEditingActivity(d=>({...d,kind:e.target.value}))}>{activityTypes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
               <label>Frequency<select value={editingActivity.recurrence} onChange={e=>setEditingActivity(d=>({...d,recurrence:e.target.value}))}><option value="weekly">Every week</option><option value="one_time">One-time event</option></select></label>
               {editingActivity.recurrence==='weekly'?<><label>Ends on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label><div className="inline-days">{scheduleDays.map((day,i)=><label key={day}><input type="checkbox" checked={editingActivity.weekdays.includes(i)} onChange={e=>setEditingActivity(d=>({...d,weekdays:e.target.checked?[...d.weekdays,i]:d.weekdays.filter(x=>x!==i)}))}/>{day}</label>)}</div></>:<label>Event date<input type="date" value={editingActivity.event_date||''} onChange={e=>setEditingActivity(d=>({...d,event_date:e.target.value}))}/></label>}
               {editingActivity.kind==='promotion'&&editingActivity.recurrence==='one_time'&&<label>Expires on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label>}
               </>}
               {!editingActivity.imported&&<div className="inline-time-row"><label>Starts<input type="time" value={editingActivity.start_time||''} onChange={e=>setEditingActivity(d=>({...d,start_time:e.target.value}))}/></label><label>Ends<input type="time" value={editingActivity.end_time||''} onChange={e=>setEditingActivity(d=>({...d,end_time:e.target.value}))}/></label></div>}
-              <label>Details<textarea value={editingActivity.description||''} onChange={e=>setEditingActivity(d=>({...d,description:e.target.value}))}/></label>
+              <label>Details<textarea value={editingActivity.description||''} onChange={e=>{const description=e.target.value;setEditingActivity(d=>({...d,description,patch:d.imported?{...d.patch,description}:d.patch}));}}/></label>
               {!editingActivity.date&&!editingActivity.imported&&<><label>Source URL<input value={editingActivity.source_url||''} onChange={e=>setEditingActivity(d=>({...d,source_url:e.target.value}))}/></label>
               <label className="inline-check"><input type="checkbox" checked={!!editingActivity.verified} onChange={e=>setEditingActivity(d=>({...d,verified:e.target.checked}))}/>Verified against official source</label></>}
               {editError&&<p role="alert">{editError}</p>}
-              <div className="inline-edit-actions"><button disabled={editBusy||!editingActivity.title.trim()} onClick={()=>saveActivity(editingActivity.imported?'correct_import':editingActivity.date?'edit_occurrence':'save',editingActivity)}>{editingActivity.imported?'Save correction':editingActivity.date?'Save this occurrence':'Save schedule'}</button><button onClick={()=>setEditingActivity(null)}>Cancel</button></div>
+              <div className="inline-edit-actions"><button disabled={editBusy||!editingActivity.title.trim()||(editingActivity.imported&&!Object.keys(editingActivity.patch).length)} onClick={()=>saveActivity(editingActivity.imported?'correct_import':editingActivity.date?'edit_occurrence':'save',editingActivity)}>{editingActivity.imported?'Save correction':editingActivity.date?'Save this occurrence':'Save schedule'}</button><button onClick={()=>setEditingActivity(null)}>Cancel</button></div>
             </div>}
             {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>
@@ -1060,26 +1070,27 @@ export default function VenuePage() {
                 {canManageSchedule&&<div className="venue-activity-edit"><button onClick={()=>{setEditingActivity({...item,verified:!!item.verified_at,start_time:item.start_time?.slice(0,5)||'',end_time:item.end_time?.slice(0,5)||''});setEditError('');}}>Edit</button><button onClick={()=>{if(window.confirm('Remove this schedule entry?'))saveActivity('delete',{id:item.id});}}>Remove</button></div>}
               </div>)}
             </div>}
-            {events.length === 0 ? (
+            {events.every(ev=>ev.canceled && !canCorrectImportedEvent) ? (
               <p className="venue-empty-note">No upcoming events posted yet.</p>
             ) : (
               <div className="venue-events-list">
-                {events.map(ev => (
+                {events.filter(ev=>!ev.canceled || canCorrectImportedEvent).map(ev => (
                   <div key={ev.id} className="venue-event-row">
                     <span className="venue-event-icon">{EVENT_TYPE_ICONS[ev.event_type] || '🎉'}</span>
                     <div className="venue-event-info">
                       <div className="venue-event-title">
                         {ev.title}
                         {ev.source==='scraped'&&<small>{ev.owner_corrected_at ? ' · Owner corrected' : ' · Imported'}</small>}
-                        {isLiveNow(ev) && <span className="live-now-badge">🔴 Live Now</span>}
+                        {ev.canceled && <small> · Canceled</small>}
+                        {!ev.canceled && isLiveNow(ev) && <span className="live-now-badge">🔴 Live Now</span>}
                       </div>
                       <div className="venue-event-meta">
                         {EVENT_TYPE_LABELS[ev.event_type] || 'Event'} · {formatEventTime(ev)}
                         {ev.is_free ? ' · Free' : ''}
                       </div>
                       {ev.description && <p className="venue-event-desc">{ev.description}</p>}
-                      {canCorrectImportedEvent&&ev.source==='scraped'&&<button type="button" onClick={()=>{setEditError('');setEditingActivity({imported:true,id:ev.id,title:ev.title,description:ev.description});}}>Correct imported event</button>}
-                      {ev.ticket_url && (
+                      {canCorrectImportedEvent&&ev.source==='scraped'&&<button type="button" onClick={()=>{setEditError('');setEditingActivity({imported:true,id:ev.id,title:ev.title,description:ev.description,patch:{},expected:ev.owner_corrected_at ?? null,eventType:ev.event_type,importStart:ev.start_time?.slice(0,16)||'',importEnd:ev.end_time?.slice(0,16)||'',importTicket:ev.ticket_url||'',importCanceled:!!ev.canceled});}}>Correct imported event</button>}
+                      {!ev.canceled && /^https?:\/\//i.test(ev.ticket_url||'') && (
                         <a className="venue-event-tickets" href={ev.ticket_url} target="_blank" rel="noreferrer">
                           Tickets →
                         </a>

@@ -1,3 +1,4 @@
+import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
@@ -997,8 +998,23 @@ export default function WadUp() {
     if (!stillOn.length) return null;
     return stillOn.find(isEventLive) || stillOn.slice().sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
   }
+  function additionalImportedShowtimes(venueId, first) {
+    if (!importedCorrectionsEnabled || first.source !== 'scraped') return '';
+    const date = first.start_time.slice(0,10);
+    return venueEventsRef.current
+      .filter(event => event !== first && event.venue_id === venueId && event.source === 'scraped' &&
+        event.start_time?.slice(0,10) === date && !isReplacedLegacyEvent(event) &&
+        (date !== todayIsoStr() || !isEventOverToday(event)))
+      .sort((a,b) => a.start_time.localeCompare(b.start_time))
+      .map(event => {
+        const text = escapeHtml(event.title) + ' · ' + escapeHtml(formatTime(event.start_time.slice(11,16)));
+        return /^https:\/\//i.test(event.ticket_url || '')
+          ? '<a class="popup-link" href="' + escapeHtml(event.ticket_url) + '" target="_blank" rel="noopener noreferrer">' + text + ' →</a>'
+          : '<div class="popup-event-time">' + text + '</div>';
+      }).join('');
+  }
   function isReplacedLegacyEvent(event) {
-    if (event.source !== 'scraped' || !event.start_time) return false;
+    if (event.source !== 'scraped' || event.owner_corrected_at || !event.start_time) return false;
     const storedVenue = venuesRef.current.find(venue => venue.id === event.venue_id);
     const venue = EVENT_VENUES.find(item => item.legacyVenueId === event.venue_id) ||
       (storedVenue && matchEventVenue({ ...storedVenue, venue_name: storedVenue.name }));
@@ -1268,6 +1284,7 @@ export default function WadUp() {
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
+        ${additionalImportedShowtimes(v.id,todayEvent)}
       ` : '';
 
     const canEditPhoto = Boolean(adminRoleRef.current || (sessionRef.current?.user?.id && v.owner_id === sessionRef.current.user.id));
@@ -1610,6 +1627,7 @@ export default function WadUp() {
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
+        ${additionalImportedShowtimes(v.id,todayEvent)}
       ` : '';
 
     const iwHtml = `
@@ -2142,9 +2160,8 @@ export default function WadUp() {
     const rangeEnd = new Date(now); rangeEnd.setHours(23, 59, 59, 999); rangeEnd.setDate(rangeEnd.getDate() + 6);
     const pad2 = (n) => String(n).padStart(2, '0');
     const asNaive = (d) => `${localIsoDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-    const { data: eventRows, error: eventsError } = await supabase
-      .from('venue_events')
-      .select('venue_id, title, event_type, performer, start_time, end_time')
+    const { data: eventRows, error: eventsError } = await calendarEvents(supabase)
+      .select('venue_id,title,event_type,performer,start_time,end_time'+(importedCorrectionsEnabled?',ticket_url,source,owner_corrected_at':''))
       .gte('start_time', asNaive(dayStart))
       .lte('start_time', asNaive(rangeEnd));
     if (eventsError) console.error('venue_events load failed:', eventsError.message);

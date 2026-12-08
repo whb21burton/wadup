@@ -1,3 +1,4 @@
+import {correctedTicketDestination,importedCorrectionsEnabled,IMPORT_EVENT_TYPES} from '../../../lib/imported-calendar';
 import {isIsolatedSocialDatabase} from '../../../lib/social-development';
 import {scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../../../lib/schedule-publication';
 import {scheduleOccursOn,scheduleOccurrencesOn} from '../../../lib/schedule-occurrences';
@@ -75,11 +76,29 @@ export default async function handler(req, res) {
   if (action==='correct_import') {
     if (!atomic) return res.status(403).json({error:'Verified venue owner required'});
     if (!UUID.test(item?.id || '')) return res.status(400).json({error:'Invalid imported event ID'});
-    const {data,error}=await supabaseAdmin.rpc('wadup_calendar_correct_import',{
-      p_actor:actor,p_venue:venueId,p_event:item.id,p_title:clean(item.title),p_description:clean(item.description),
+    if (!importedCorrectionsEnabled) return res.status(404).end();
+    const source=item.patch;
+    if (!source || typeof source!=='object' || Array.isArray(source)) return res.status(400).json({error:'Missing correction'});
+    const patch={};
+    for (const field of ['title','description','event_type','start_time','end_time','canceled','ticket_url']) {
+      if (Object.hasOwn(source,field)) patch[field]=source[field];
+    }
+    for (const field of ['start_time','end_time']) {
+      if (!Object.hasOwn(patch,field) || (field==='end_time' && patch[field]===null)) continue;
+      const parts=typeof patch[field]==='string' ? patch[field].split('T') : [];
+      if (parts.length!==2 || !validDate(parts[0]) || !TIME.test(parts[1])) return res.status(400).json({error:'Enter a valid date and time'});
+    }
+    if (Object.hasOwn(patch,'event_type') && !IMPORT_EVENT_TYPES.includes(patch.event_type))
+      return res.status(400).json({error:'Choose a valid event category'});
+    if (Object.hasOwn(patch,'ticket_url')) {
+      patch.ticket_url=correctedTicketDestination(patch.ticket_url);
+      if (patch.ticket_url===undefined) return res.status(400).json({error:'Enter a supported HTTPS ticket link for this showtime'});
+    }
+    const {data,error}=await supabaseAdmin.rpc('wadup_calendar_save_import',{
+      p_actor:actor,p_venue:venueId,p_event:item.id,p_patch:patch,p_expected:item.expected ?? null,
     });
-    if(error) return res.status({42501:403,P0002:404,'22023':400}[error.code] ?? 500)
-      .json({error:'Could not correct imported event'});
+    if(error) return res.status({42501:403,P0002:404,'22023':400,'40001':409}[error.code] ?? 500)
+      .json({error:error.code==='40001'?'The event changed. Reload before editing.':'Could not correct imported event'});
     return res.json({success:true,item:data});
   }
   if (action === 'list') {
