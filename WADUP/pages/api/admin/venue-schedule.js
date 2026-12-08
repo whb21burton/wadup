@@ -2,7 +2,7 @@ import {isIsolatedSocialDatabase} from '../../../lib/social-development';
 import {scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../../../lib/schedule-publication';
 import {scheduleOccursOn,scheduleOccurrencesOn} from '../../../lib/schedule-occurrences';
 import { businessVenueClock, businessVenueDate, isUpcomingScheduleItem } from '../../../lib/business-dashboard';
-import {canManageVerifiedSchedule} from '../../../lib/business-schedule-access';
+import {canManageVerifiedSchedule,hasLegacyScheduleAccess} from '../../../lib/business-schedule-access';
 import { supabaseAdmin } from '../supabase-admin';
 import { requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
       const {data:{user}}=await supabaseAdmin.auth.getUser(token);
       actor=user?.id ?? null;
       verifiedBusiness=await canManageVerifiedSchedule(supabaseAdmin,user,venueId);
-      authorized=!!user && (venue.owner_id===user.id || verifiedBusiness);
+      authorized=verifiedBusiness || hasLegacyScheduleAccess(user,venue,publicationPolicy);
     }
   }
   if (!authorized) return res.status(403).json({ error: 'Not authorized for this venue' });

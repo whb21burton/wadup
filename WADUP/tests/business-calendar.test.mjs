@@ -1,5 +1,5 @@
 import {calendarMapEvents,scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../lib/schedule-publication.js';
-import {hasBusinessScheduleAccess} from '../lib/business-schedule-access.js';
+import {hasBusinessScheduleAccess,hasLegacyScheduleAccess} from '../lib/business-schedule-access.js';
 import {scheduleOccurrencesOn} from '../lib/schedule-occurrences.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -72,6 +72,14 @@ test('only active owners and managers can manage the matching venue', () => {
   assert.equal(hasBusinessScheduleAccess([{...member,role:'employee'}],'first'),false);
   assert.equal(hasBusinessScheduleAccess([{...member,status:'revoked'}],'first'),false);
   assert.equal(hasBusinessScheduleAccess([{...member,status:'invited'}],'first'),false);
+});
+
+test('a legacy venue owner cannot bypass active membership checks under the publication policy', () => {
+  const venue={owner_id:'owner'};
+  assert.equal(hasLegacyScheduleAccess({id:'owner'},venue,null),true);
+  assert.equal(hasLegacyScheduleAccess({id:'owner'},venue,'2026-12-08'),false);
+  assert.equal(hasLegacyScheduleAccess({id:'other'},venue,null),false);
+  assert.equal(hasLegacyScheduleAccess(null,venue,null),false);
 });
 
 test('publication deadlines use venue-local days through DST and restart on reconfirmation', () => {

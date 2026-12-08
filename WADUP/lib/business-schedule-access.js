@@ -6,6 +6,10 @@ export function hasBusinessScheduleAccess(locations, venueId, roles = ['owner','
     roles.includes(location.role));
 }
 
+export function hasLegacyScheduleAccess(user, venue, publicationPolicy) {
+  return !publicationPolicy && !!user && venue.owner_id === user.id;
+}
+
 export async function canManageVerifiedSchedule(admin, user, venueId, roles) {
   if (!businessDevelopmentEnabled || !user?.email_confirmed_at) return false;
   return hasBusinessScheduleAccess(await loadBusinessLocations(admin,user.id),venueId,roles);
