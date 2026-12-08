@@ -1,3 +1,4 @@
+import {businessDevelopmentEnabled} from '../lib/business-development';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -2147,7 +2148,21 @@ export default function WadUp() {
       .gte('start_time', asNaive(dayStart))
       .lte('start_time', asNaive(rangeEnd));
     if (eventsError) console.error('venue_events load failed:', eventsError.message);
-    venueEventsRef.current = eventRows || [];
+    const published = businessDevelopmentEnabled
+      ? await fetch('/api/calendar-events?date='+encodeURIComponent(localIsoDate(now)))
+          .then(response => response.ok ? response.json() : null).catch(() => null)
+      : null;
+    const originalRows = eventRows || [];
+    const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.slice(0,16),
+      event.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()]);
+    const times = new Set(originalRows.map(venueKey));
+    const extra = (published?.events || []).filter(event => {
+      const key = venueKey(event);
+      if (times.has(key)) return false;
+      times.add(key);
+      return true;
+    });
+    venueEventsRef.current = [...originalRows,...extra];
     setFeedRevision(v => v + 1);
 
     const todayIso = localIsoDate(now);

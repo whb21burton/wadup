@@ -1,14 +1,14 @@
 import {businessDevelopmentEnabled} from './business-development.js';
 
-export function hasBusinessScheduleAccess(locations, venueId) {
+export function hasBusinessScheduleAccess(locations, venueId, roles = ['owner','manager']) {
   return Array.isArray(locations) && locations.some(location =>
     location.venue_id === venueId && location.status === 'active' &&
-    ['owner','manager'].includes(location.role));
+    roles.includes(location.role));
 }
 
-export async function canManageVerifiedSchedule(admin, user, venueId) {
+export async function canManageVerifiedSchedule(admin, user, venueId, roles) {
   if (!businessDevelopmentEnabled || !user?.email_confirmed_at) return false;
-  return hasBusinessScheduleAccess(await loadBusinessLocations(admin,user.id),venueId);
+  return hasBusinessScheduleAccess(await loadBusinessLocations(admin,user.id),venueId,roles);
 }
 
 async function loadBusinessLocations(admin, actor) {

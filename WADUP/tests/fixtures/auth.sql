@@ -40,12 +40,13 @@ create table public.admin_roles (
 );
 create table public.venue_events (
   id uuid primary key default gen_random_uuid(), venue_id uuid, title text, event_type text,
-  start_time timestamp, end_time timestamp, ticket_url text, source text
+  start_time timestamp, end_time timestamp, ticket_url text, source text, description text
 );
 create table public.venue_schedule_items (
   id uuid primary key default gen_random_uuid(), venue_id uuid, title text, kind text, recurrence text,
   weekdays integer[], event_date date, start_time time, starts_on date, ends_on date,
-  occurrence_overrides jsonb, is_active boolean default true
+  occurrence_overrides jsonb, is_active boolean default true, end_time time, description text,
+  source_url text, verified_at timestamptz, created_at timestamptz default now(), updated_at timestamptz
 );
 create table public.venue_schedule (venue_id uuid, day_of_week integer);
 create table public.venue_flames (id uuid default gen_random_uuid(), venue_id uuid, vote_date date, user_id uuid);

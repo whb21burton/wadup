@@ -1,11 +1,13 @@
-import {scheduleOccursOn} from '../../../lib/schedule-occurrences';
-import { businessVenueDate, isUpcomingScheduleItem } from '../../../lib/business-dashboard';
+import {isIsolatedSocialDatabase} from '../../../lib/social-development';
+import {scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../../../lib/schedule-publication';
+import {scheduleOccursOn,scheduleOccurrencesOn} from '../../../lib/schedule-occurrences';
+import { businessVenueClock, businessVenueDate, isUpcomingScheduleItem } from '../../../lib/business-dashboard';
 import {canManageVerifiedSchedule} from '../../../lib/business-schedule-access';
 import { supabaseAdmin } from '../supabase-admin';
 import { requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
 
-const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','food_special','other']);
+const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','food_special','promotion','comedy','watch_party','themed_party','other']);
 const DAYS = new Set([0,1,2,3,4,5,6]);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,31 +22,76 @@ export default async function handler(req, res) {
   if (!UUID.test(venueId || '')) return res.status(400).json({ error: 'Invalid venue' });
   const { data: venue } = await supabaseAdmin.from('venues').select('id,city,owner_id,is_hidden,lat,lng').eq('id', venueId).maybeSingle();
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  const publicationPolicy = isIsolatedSocialDatabase(process.env.NEXT_PUBLIC_SUPABASE_URL)
+    ? schedulePolicyDate(process.env.WADUP_SCHEDULE_POLICY_START) : null;
   if (action === 'public') {
     if (venue.is_hidden) return res.status(404).json({error:'Venue not found'});
     const {data,error} = await supabaseAdmin.from('venue_schedule_items')
-      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides')
+      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides' + (publicationPolicy ? ',calendar_origin' : ''))
       .eq('venue_id',venueId).eq('is_active',true).order('created_at');
     if (error) return res.status(500).json({error:'Unable to load schedule'});
-    const today = businessVenueDate(venue);
-    return res.json({items:(data || []).filter(item => isUpcomingScheduleItem(item,today))});
+    const local = businessVenueClock(venue);
+    const today = local?.date;
+    const items=(data || []).flatMap(item => {
+      if (!publicationPolicy || !today || today < publicationPolicy) return isUpcomingScheduleItem(item,today) ? [item] : [];
+      const confirmed = item.verified_at ? businessVenueDate(venue,new Date(item.verified_at)) : null;
+      const deadline = scheduleReconfirmationDate(item,today,publicationPolicy,confirmed);
+      if (item.recurrence === 'weekly') {
+        return isUpcomingScheduleItem(item,today) && (!deadline || today < deadline)
+          ? [{...item,publication_ends_before:deadline}] : [];
+      }
+      const date = item.occurrence_overrides?.[item.event_date]?.date ?? item.event_date;
+      return scheduleOccurrencesOn(item,date).some(occurrence =>
+        scheduleOccurrenceIsPublic(item,occurrence,local,publicationPolicy,confirmed)) ? [item] : [];
+    });
+    return res.json({items});
   }
   const auth = await requireAdmin(req);
   let authorized = !!auth && canAccessCity(auth.adminRole, venue.city);
   let verifiedBusiness = false;
+  let actor = null;
   if (!authorized) {
     const token=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
     if(token) {
       const {data:{user}}=await supabaseAdmin.auth.getUser(token);
+      actor=user?.id ?? null;
       verifiedBusiness=await canManageVerifiedSchedule(supabaseAdmin,user,venueId);
       authorized=!!user && (venue.owner_id===user.id || verifiedBusiness);
     }
   }
   if (!authorized) return res.status(403).json({ error: 'Not authorized for this venue' });
 
+  const atomic = verifiedBusiness && publicationPolicy;
+  async function writeSchedule(operation,id,patch,expected=null) {
+    const {data,error}=await supabaseAdmin.rpc('wadup_calendar_write',{
+      p_actor:actor,p_venue:venueId,p_item:id,p_action:operation,p_patch:patch,p_expected:expected,
+    });
+    if(error) {
+      const status={42501:403,P0002:404,'40001':409,'22023':400}[error.code] ?? 500;
+      return res.status(status).json({error:status===500?'Could not update schedule':error.message});
+    }
+    return res.json({success:true,item:data});
+  }
+  if (action==='correct_import') {
+    if (!atomic) return res.status(403).json({error:'Verified venue owner required'});
+    if (!UUID.test(item?.id || '')) return res.status(400).json({error:'Invalid imported event ID'});
+    const {data,error}=await supabaseAdmin.rpc('wadup_calendar_correct_import',{
+      p_actor:actor,p_venue:venueId,p_event:item.id,p_title:clean(item.title),p_description:clean(item.description),
+    });
+    if(error) return res.status({42501:403,P0002:404,'22023':400}[error.code] ?? 500)
+      .json({error:'Could not correct imported event'});
+    return res.json({success:true,item:data});
+  }
   if (action === 'list') {
     const { data, error } = await supabaseAdmin.from('venue_schedule_items').select('*').eq('venue_id', venueId).order('created_at');
-    return error ? res.status(500).json({ error: error.message }) : res.json({ items: data });
+    if(error) return res.status(500).json({error:'Could not load schedule'});
+    const today=businessVenueDate(venue);
+    const items=(data || []).map(item=>{
+      const confirmed=item.verified_at ? businessVenueDate(venue,new Date(item.verified_at)) : null;
+      const deadline=today ? scheduleReconfirmationDate(item,today,publicationPolicy,confirmed) : null;
+      return {...item,reconfirm_on:deadline,reminder_days:scheduleReminderDays(deadline,today)};
+    });
+    return res.json({items});
   }
   if (['edit_occurrence','cancel_occurrence','restore_occurrence','delete_occurrence','delete_future','cancel_future'].includes(action)) {
     if (!UUID.test(item?.id || '') || !validDate(item?.date)) return res.status(400).json({error:'Select a valid occurrence'});
@@ -78,6 +125,7 @@ export default async function handler(req, res) {
     if(action==='delete_future'||action==='cancel_future') {
       if(row.recurrence==='one_time') {
         if(action==='delete_future') {
+          if(atomic) return writeSchedule('delete',row.id,{});
           const {error}=await supabaseAdmin.from('venue_schedule_items').delete().eq('id',row.id).eq('venue_id',venueId);
           return error?res.status(500).json({error:error.message}):res.json({success:true});
         }
@@ -86,10 +134,12 @@ export default async function handler(req, res) {
         // Ending a recurring series is non-destructive: history remains.
         const previous=new Date(item.date+'T12:00:00Z');previous.setUTCDate(previous.getUTCDate()-1);
         const endDate=previous.toISOString().slice(0,10);
+        if(atomic) return writeSchedule('end_series',row.id,{ends_on:endDate});
         const {error}=await supabaseAdmin.from('venue_schedule_items').update({ends_on:endDate,updated_at:now}).eq('id',row.id).eq('venue_id',venueId);
         return error?res.status(500).json({error:error.message}):res.json({success:true});
       }
     }
+    if(atomic) return writeSchedule('occurrence',row.id,{occurrence_overrides:overrides},row.updated_at);
     const update=supabaseAdmin.from('venue_schedule_items').update({occurrence_overrides:overrides,updated_at:now})
       .eq('id',row.id).eq('venue_id',venueId);
     const {data,error}=await (row.updated_at ? update.eq('updated_at',row.updated_at) : update.is('updated_at',null))
@@ -100,6 +150,7 @@ export default async function handler(req, res) {
   }
   if (action === 'delete') {
     if (!UUID.test(item?.id || '')) return res.status(400).json({ error: 'Invalid schedule item' });
+    if(atomic) return writeSchedule('delete',item.id,{});
     const { error } = await supabaseAdmin.from('venue_schedule_items').delete().eq('venue_id', venueId).eq('id', item.id);
     return error ? res.status(500).json({ error: error.message }) : res.json({ success: true });
   }
@@ -121,14 +172,18 @@ export default async function handler(req, res) {
       (url && (!url.startsWith('https://') && !url.startsWith('http://') || url.length > 2048))) {
     return res.status(400).json({ error: 'Check title, date, weekdays, times and source URL' });
   }
-  if (verifiedBusiness && recurrence==='weekly' && (!endsOn || !item.verified || endsOn < (businessVenueDate(venue) || ''))) {
-    return res.status(400).json({error:'Confirm the weekly schedule and enter a current or future end date'});
+  if (verifiedBusiness && recurrence==='weekly' && ((!publicationPolicy && !endsOn) || !item.verified || (endsOn && endsOn < (businessVenueDate(venue) || '')))) {
+    return res.status(400).json({error:'Confirm the weekly schedule and check the end date'});
+  }
+  if (publicationPolicy && recurrence==='one_time' &&
+      (kind==='promotion' ? !endsOn || endsOn<date : !start || !end)) {
+    return res.status(400).json({error:'Enter an expiration date for promotions or start and end times for one-time events'});
   }
   const payload = {
     venue_id: venueId, title, kind, recurrence,
     weekdays: recurrence === 'weekly' ? weekdays : [],
     starts_on: recurrence === 'weekly' ? (startsOn || null) : null,
-    ends_on: recurrence === 'weekly' ? (endsOn || null) : null,
+    ends_on: recurrence === 'weekly' || kind==='promotion' ? (endsOn || null) : null,
     event_date: recurrence === 'one_time' ? date : null,
     start_time: start || null, end_time: end || null,
     description: clean(item.description).slice(0,3000),
@@ -139,12 +194,14 @@ export default async function handler(req, res) {
   };
   if (item.id) {
     if (!UUID.test(item.id)) return res.status(400).json({ error: 'Invalid item ID' });
+    if(atomic) return writeSchedule('save',item.id,payload);
     const { data, error } = await supabaseAdmin.from('venue_schedule_items').update(payload)
       .eq('venue_id', venueId).eq('id', item.id).select().maybeSingle();
     if (error) return res.status(500).json({ error: error.message });
     if (!data) return res.status(404).json({ error: 'Schedule item not found' });
     return res.json({ item: data });
   }
+  if(atomic) return writeSchedule('insert',null,payload);
   const { data, error } = await supabaseAdmin.from('venue_schedule_items').insert(payload).select().single();
   return error ? res.status(500).json({ error: error.message }) : res.json({ item: data });
 }

@@ -1,8 +1,9 @@
+import {calendarMapEvents,scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../lib/schedule-publication.js';
 import {hasBusinessScheduleAccess} from '../lib/business-schedule-access.js';
 import {scheduleOccurrencesOn} from '../lib/schedule-occurrences.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildBusinessAgenda,businessVenueDate,isUpcomingScheduleItem} from '../lib/business-dashboard.js';
+import {buildBusinessAgenda,businessVenueClock,businessVenueDate,isUpcomingScheduleItem} from '../lib/business-dashboard.js';
 
 test('the agenda uses the venue day and preserves separate same-title tickets', () => {
   const today = businessVenueDate({lat:35.0456,lng:-85.3096},new Date('2026-12-08T02:00:00Z'));
@@ -71,4 +72,37 @@ test('only active owners and managers can manage the matching venue', () => {
   assert.equal(hasBusinessScheduleAccess([{...member,role:'employee'}],'first'),false);
   assert.equal(hasBusinessScheduleAccess([{...member,status:'revoked'}],'first'),false);
   assert.equal(hasBusinessScheduleAccess([{...member,status:'invited'}],'first'),false);
+});
+
+test('publication deadlines use venue-local days through DST and restart on reconfirmation', () => {
+  const venue={lat:35.0456,lng:-85.3096};
+  assert.deepEqual(businessVenueClock(venue,new Date('2026-03-08T07:30:00Z')),{date:'2026-03-08',time:'03:30'});
+  assert.deepEqual(businessVenueClock(venue,new Date('2026-11-01T06:30:00Z')),{date:'2026-11-01',time:'01:30'});
+  const weekly={recurrence:'weekly'};
+  assert.equal(scheduleReconfirmationDate(weekly,'2026-12-07','2026-12-07',null),'2027-03-07');
+  assert.equal(scheduleReconfirmationDate(weekly,'2026-12-08','2026-12-07','2026-12-08'),'2027-03-08');
+  for (const [day,offset] of [['2027-02-21',14],['2027-02-28',7],['2027-03-06',1]]) {
+    assert.equal(scheduleReminderDays('2027-03-07',day),offset);
+  }
+  assert.equal(scheduleOccurrenceIsPublic(weekly,{date:'2027-03-07'},{date:'2027-03-06'},'2026-12-07'),false);
+  assert.equal(schedulePolicyDate('2027-02-29'),null);
+});
+
+test('one-time events stop at their local ending and promotions require expiration', () => {
+  const event={recurrence:'one_time',kind:'live_music'}, on={date:'2026-12-07',end:'20:00'};
+  assert.equal(scheduleOccurrenceIsPublic(event,on,{date:on.date,time:'19:59'}),true);
+  assert.equal(scheduleOccurrenceIsPublic(event,on,{date:on.date,time:'20:00'}),false);
+  const promotion={recurrence:'one_time',kind:'promotion'};
+  assert.equal(scheduleOccurrenceIsPublic(promotion,on,{date:on.date,time:'19:59'}),false);
+  assert.equal(scheduleOccurrenceIsPublic({...promotion,ends_on:'2026-12-08'},on,{date:'2026-12-08',time:'12:00'}),true);
+});
+
+test('the existing Events feed receives timed organized activities and excludes ordinary specials', () => {
+  const date='2026-12-07';
+  const base={venue_id:'v',recurrence:'one_time',event_date:date,start_time:'19:00',end_time:'20:00'};
+  const fixtures=['trivia','happy_hour','food_special','comedy','promotion','watch_party']
+    .map(kind=>({...base,id:kind,title:kind,kind}));
+  const published=calendarMapEvents(fixtures,[{id:'v'}],date,new Date(),'2026-12-01',()=>({date,time:'10:00'}));
+  assert.deepEqual(published.map(event=>event.event_type),['trivia','comedy','watch_party']);
+  assert.ok(published.every(event=>event.start_time===date+'T19:00:00'));
 });

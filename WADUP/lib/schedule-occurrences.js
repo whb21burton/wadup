@@ -6,7 +6,7 @@ export function scheduleOccursOn(row, date) {
 }
 
 export function scheduleOccurrencesOn(row, date) {
-  if (row.is_active === false) return [];
+  if (row.is_active === false || (row.publication_ends_before && date >= row.publication_ends_before)) return [];
   const overrides = row.occurrence_overrides ?? {};
   const originals = Object.keys(overrides).filter(original =>
     original !== date && overrides[original]?.date === date);
@@ -20,7 +20,7 @@ export function scheduleOccurrencesOn(row, date) {
       start: (override?.start_time ?? row.start_time)?.slice(0,5),
       end: (override?.end_time ?? row.end_time)?.slice(0,5),
       description: override?.description ?? row.description,
-      source: override && typeof override === 'object' ? 'owner_correction' : 'schedule',
+      source: override && typeof override === 'object' ? 'owner_correction' : (row.calendar_origin || 'schedule'),
     }];
   });
 }

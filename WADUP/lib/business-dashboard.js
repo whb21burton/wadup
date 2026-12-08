@@ -1,15 +1,19 @@
 import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import timeZoneAt from '@photostructure/tz-lookup';
 
-export function businessVenueDate(venue, now = new Date()) {
+export function businessVenueClock(venue, now = new Date()) {
   if (!Number.isFinite(venue.lat) || !Number.isFinite(venue.lng) ||
       Math.abs(venue.lat) > 90 || Math.abs(venue.lng) > 180) return null;
   const timeZone = timeZoneAt(venue.lat, venue.lng);
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
   }).formatToParts(now);
   const date = Object.fromEntries(parts.map(({type,value}) => [type,value]));
-  return `${date.year}-${date.month}-${date.day}`;
+  return {date:date.year+'-'+date.month+'-'+date.day,time:date.hour+':'+date.minute};
+}
+
+export function businessVenueDate(venue, now = new Date()) {
+  return businessVenueClock(venue,now)?.date ?? null;
 }
 
 function addDays(date, days) {
