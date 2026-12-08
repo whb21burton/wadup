@@ -1,4 +1,4 @@
-import {socialDevelopmentEnabled} from './social-development';
+import {socialDevelopmentEnabled} from './social-development.js';
 
 const stage = process.env.NEXT_PUBLIC_WADUP_BUSINESS_STAGE;
 export const claimsOnlySignup = process.env.NEXT_PUBLIC_WADUP_CLAIMS_ONLY === '1';

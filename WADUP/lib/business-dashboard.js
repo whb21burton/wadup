@@ -1,3 +1,4 @@
+import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import timeZoneAt from '@photostructure/tz-lookup';
 
 export function businessVenueDate(venue, now = new Date()) {
@@ -17,20 +18,49 @@ function addDays(date, days) {
   return result.toISOString().slice(0,10);
 }
 
-function activitiesForDay(date, rows) {
-  const weekday = new Date(date).getUTCDay();
-  return rows.flatMap(row => {
-    if ((row.starts_on && row.starts_on > date) || (row.ends_on && row.ends_on < date)) return [];
-    const occurs = row.recurrence === 'weekly'
-      ? row.weekdays?.includes(weekday)
-      : row.event_date === date;
-    const override = row.occurrence_overrides?.[date];
-    if (!occurs || override === 'canceled' || override === 'deleted') return [];
-    return [{
-      id: `schedule-${row.id}`, title: override?.title ?? row.title,
-      kind: override?.kind ?? row.kind, start: (override?.start_time ?? row.start_time)?.slice(0,5),
-    }];
-  });
+export function isUpcomingScheduleItem(item, today) {
+  if (!today) return true;
+  if (item.recurrence === 'weekly') return !item.ends_on || item.ends_on >= today;
+  const override = item.occurrence_overrides?.[item.event_date];
+  return (override?.date ?? item.event_date) >= today && override !== 'canceled' && override !== 'deleted' && override?.status !== 'canceled';
+}
+export function buildBusinessAgenda(today, schedule, showtimes) {
+  if (!today) return [];
+  const importedByDate = new Map();
+  for (const event of showtimes) {
+    if (!event.start_time) continue;
+    const date = event.start_time.slice(0,10);
+    const items = importedByDate.get(date) ?? [];
+    let ticketUrl = null;
+    try {
+      const url = new URL(event.ticket_url);
+      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
+        ticketUrl = url.href;
+      }
+    } catch {}
+    items.push({
+      id: `event-${event.id}`, title: event.title, kind: event.event_type,
+      start: event.start_time.slice(11,16), source: 'venue_event', imported: event.source==='scraped', ticketUrl,
+    });
+    importedByDate.set(date,items);
+  }
+  return Array.from({length:30},(_,offset) => {
+    const date = addDays(today,offset);
+    const items = [...(importedByDate.get(date) ?? []),...schedule.flatMap(row => scheduleOccurrencesOn(row,date))];
+    const seen = new Map();
+    const distinct = items.filter(item => {
+      const title = item.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+      if (!item.start || !title) return true;
+      const key = JSON.stringify([item.start,title]);
+      const links = seen.get(key);
+      if (links && (item.source !== 'venue_event' || links.has(item.ticketUrl))) return false;
+      if (links) links.add(item.ticketUrl);
+      else seen.set(key,new Set([item.ticketUrl]));
+      return true;
+    });
+    distinct.sort((a,b) => (a.start ?? '').localeCompare(b.start ?? ''));
+    return {date,items:distinct};
+  }).filter(day => day.items.length > 0);
 }
 
 export async function loadBusinessDashboard(admin, actor, venueId, now = new Date()) {
@@ -65,8 +95,9 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
       .select('id,title,kind,recurrence,weekdays,event_date,start_time,starts_on,ends_on,occurrence_overrides')
       .eq('venue_id',venueId).eq('is_active',true)
       .or(`recurrence.eq.weekly,and(event_date.gte.${today},event_date.lt.${until})`)
+      .or('starts_on.is.null,starts_on.lt.' + until).or('ends_on.is.null,ends_on.gte.' + today)
       .order('id').limit(201),
-    today && admin.from('venue_events').select('id,title,event_type,start_time')
+    today && admin.from('venue_events').select('id,title,event_type,start_time,ticket_url,source')
       .eq('venue_id',venueId).gte('start_time',today).lt('start_time',until)
       .order('start_time').order('id').limit(201),
   ]);
@@ -77,14 +108,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
 
   const activities = schedule?.data ?? [];
   const showtimes = events?.data ?? [];
-  const agenda = today ? Array.from({length:30},(_,offset) => {
-    const date = addDays(today,offset);
-    const listed = showtimes.slice(0,200).filter(event => event.start_time?.startsWith(date))
-      .map(event => ({id:`event-${event.id}`,title:event.title,kind:event.event_type,start:event.start_time.slice(11,16)}));
-    const items = [...listed,...activitiesForDay(date,activities.slice(0,200))]
-      .sort((a,b) => (a.start ?? '').localeCompare(b.start ?? ''));
-    return {date,items};
-  }).filter(day => day.items.length > 0) : [];
+  const agenda = buildBusinessAgenda(today,activities.slice(0,200),showtimes.slice(0,200));
 
   // Use existing WADUP-hosted imagery without triggering Google Places Photos.
   const cover = venue.cover_photo_url;

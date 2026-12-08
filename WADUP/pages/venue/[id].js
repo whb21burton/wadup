@@ -1,3 +1,4 @@
+import {scheduleOccurrencesOn} from '../../lib/schedule-occurrences';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -239,6 +240,8 @@ export default function VenuePage() {
   const [editError,setEditError]=useState('');
   const [editBusy,setEditBusy]=useState(false);
   const [canManage,setCanManage]=useState(false);
+  const [canManageSchedule,setCanManageSchedule]=useState(false);
+  const [managedSchedule,setManagedSchedule]=useState(null);
   const [editRequested,setEditRequested]=useState(false);
   const [editSection,setEditSection]=useState(null);
   const [classificationStep,setClassificationStep]=useState(1);
@@ -249,6 +252,7 @@ export default function VenuePage() {
 
 
   const [profileTab,setProfileTab]=useState('reviews');
+  useEffect(()=>{if(router.isReady&&router.query.tab==='schedule')setProfileTab('schedule');},[router.isReady,router.query.tab]);
   const [businessListing,setBusinessListing]=useState(null);
   useEffect(()=>{
     if (!businessListingEnabled || typeof id!=='string') return;
@@ -286,14 +290,8 @@ export default function VenuePage() {
     const days=new Date(year,month+1,0).getDate();
     const entries=[];
     for(let day=1;day<=days;day++){
-      const date=new Date(year,month,day);
       const key=[year,String(month+1).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
-      for(const item of activitySchedule){
-        if(item.is_active===false)continue;
-        if(item.recurrence==='weekly'?(item.weekdays||[]).map(Number).includes(date.getDay()):item.event_date?.slice(0,10)===key){
-          entries.push({day,key,title:item.title,kind:item.kind,start:item.start_time?.slice(0,5),end:item.end_time?.slice(0,5),description:item.description,id:'activity-'+item.id});
-        }
-      }
+      entries.push(...activitySchedule.flatMap(item=>scheduleOccurrencesOn(item,key)).map(item=>({...item,day,key})));
       for(const ev of events){
         if(ev.start_time?.slice(0,10)===key){
           entries.push({day,key,title:ev.title,kind:ev.event_type,start:ev.start_time?.slice(11,16),end:ev.end_time?.slice(0,10)===key?ev.end_time?.slice(11,16):'',description:ev.description,id:'event-'+ev.id});
@@ -366,9 +364,9 @@ export default function VenuePage() {
   },[venue]);
   // The edit URL grants access to the pencil control; it never opens a full form automatically.
   useEffect(()=>{
-    if(!id||!session?.access_token){setCanManage(false);return;}
+    if(!id||!session?.access_token){setCanManage(false);setCanManageSchedule(false);return;}
     fetch('/api/admin/venue-permissions?venueId='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+session.access_token}})
-      .then(r=>r.ok?r.json():{canManage:false}).then(d=>setCanManage(!!d.canManage)).catch(()=>setCanManage(false));
+      .then(r=>r.ok?r.json():{canManage:false}).then(d=>{setCanManage(!!d.canManage);setCanManageSchedule(!!d.canManageSchedule);}).catch(()=>{setCanManage(false);setCanManageSchedule(false);});
   },[id,session?.access_token]);
   const reloadActivities=useCallback(async()=>{
     if(!id)return;
@@ -382,6 +380,18 @@ export default function VenuePage() {
     if(!r.ok)throw Error(d.error||'Unable to save');
     return d;
   };
+  const reloadManagedSchedule=useCallback(async()=>{
+    if (!id || !canManageSchedule || !session?.access_token || profileTab!=='schedule') return;
+    try {
+      const response=await fetch('/api/admin/venue-schedule',{method:'POST',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+        body:JSON.stringify({venueId:id,action:'list'})});
+      const result=await response.json();
+      setManagedSchedule(response.ok ? {venueId:id,items:result.items} : null);
+    } catch {setManagedSchedule(null);}
+  },[id,canManageSchedule,session?.access_token,profileTab]);
+  useEffect(()=>{setManagedSchedule(null);reloadManagedSchedule();},[reloadManagedSchedule]);
+  const scheduleForEditing=canManageSchedule && managedSchedule?.venueId===id ? managedSchedule.items : activitySchedule;
   const saveInlineProfile=async()=>{
     setEditBusy(true);setEditError('');
     try{
@@ -395,7 +405,7 @@ export default function VenuePage() {
     setEditBusy(true);setEditError('');
     try{
       await sendEdit('/api/admin/venue-schedule',{venueId:id,action,item});
-      setEditingActivity(null);await reloadActivities();
+      setEditingActivity(null);await Promise.all([reloadActivities(),reloadManagedSchedule()]);
     }catch(e){setEditError(e.message);}finally{setEditBusy(false);}
   };
 
@@ -1007,34 +1017,43 @@ export default function VenuePage() {
               {calendarCells.map((day,i)=>day?<button type="button" key={i} className="wu-calendar-day" aria-pressed={calendarDay===day} onClick={()=>setCalendarDay(day)}><strong>{day}</strong>{calendarEntries.some(e=>e.day===day)&&<span className="wu-calendar-dot"/>}</button>:<div key={i}/>)}
             </div>
             <h3>{new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),calendarDay).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>
-            {calendarEntries.filter(e=>e.day===calendarDay).length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:calendarEntries.filter(e=>e.day===calendarDay).map(e=><div className="wu-calendar-entry" key={e.id}><strong>{e.title}</strong><small>{e.kind?.replaceAll('_',' ')}{e.start?' · '+e.start:''}{e.end?' – '+e.end:''}</small>{e.description&&<p>{e.description}</p>}</div>)}
+            {calendarEntries.filter(e=>e.day===calendarDay).length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:calendarEntries.filter(e=>e.day===calendarDay).map(e=><div className="wu-calendar-entry" key={e.id}><strong>{e.title}</strong><small>{e.kind?.replaceAll('_',' ')}{e.start?' · '+e.start:''}{e.end?' – '+e.end:''}</small>{e.description&&<p>{e.description}</p>}
+              {e.source && <small>{e.source==='owner_correction'?'Owner corrected':'Venue schedule'}</small>}
+              {canManageSchedule&&e.itemId&&<div className="inline-edit-actions">
+                <button type="button" onClick={()=>{setEditError('');setEditingActivity({id:e.itemId,date:e.originalDate,new_date:e.key,title:e.title,start_time:e.start||'',end_time:e.end||'',description:e.description||''});}}>Edit this occurrence</button>
+                <button type="button" disabled={editBusy} onClick={()=>{if(window.confirm('Cancel only this occurrence?'))saveActivity('cancel_occurrence',{id:e.itemId,date:e.originalDate});}}>Cancel this occurrence</button>
+              </div>}
+            </div>)}
           </section>}
           {profileTab==='schedule'&&<>
           <section className="venue-section">
             <h2>What&apos;s Happening</h2>
-            {canManage&&<button className="inline-edit-trigger" onClick={()=>{setEditingActivity(blankActivity());setEditError('');}}>+ Add activity or special</button>}
-            {editingActivity&&canManage&&<div className="inline-edit-form">
-              <h3>{editingActivity.id?'Edit':'Add'} schedule item</h3>
+            {canManageSchedule&&<button className="inline-edit-trigger" onClick={()=>{setEditingActivity(blankActivity());setEditError('');}}>+ Add activity or special</button>}
+            {editingActivity&&canManageSchedule&&<div className="inline-edit-form">
+              <h3>{editingActivity.date?'Edit this occurrence':editingActivity.id?'Edit schedule':'Add schedule item'}</h3>
               <label>Activity name<input value={editingActivity.title} onChange={e=>setEditingActivity(d=>({...d,title:e.target.value}))}/></label>
+              {editingActivity.date ? <label>Occurrence date<input type="date" value={editingActivity.new_date} onChange={e=>setEditingActivity(d=>({...d,new_date:e.target.value}))}/></label> : <>
               <label>Type<select value={editingActivity.kind} onChange={e=>setEditingActivity(d=>({...d,kind:e.target.value}))}>{activityTypes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
               <label>Frequency<select value={editingActivity.recurrence} onChange={e=>setEditingActivity(d=>({...d,recurrence:e.target.value}))}><option value="weekly">Every week</option><option value="one_time">One-time event</option></select></label>
-              {editingActivity.recurrence==='weekly'?<div className="inline-days">{scheduleDays.map((day,i)=><label key={day}><input type="checkbox" checked={editingActivity.weekdays.includes(i)} onChange={e=>setEditingActivity(d=>({...d,weekdays:e.target.checked?[...d.weekdays,i]:d.weekdays.filter(x=>x!==i)}))}/>{day}</label>)}</div>:<label>Event date<input type="date" value={editingActivity.event_date||''} onChange={e=>setEditingActivity(d=>({...d,event_date:e.target.value}))}/></label>}
+              {editingActivity.recurrence==='weekly'?<><label>Ends on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label><div className="inline-days">{scheduleDays.map((day,i)=><label key={day}><input type="checkbox" checked={editingActivity.weekdays.includes(i)} onChange={e=>setEditingActivity(d=>({...d,weekdays:e.target.checked?[...d.weekdays,i]:d.weekdays.filter(x=>x!==i)}))}/>{day}</label>)}</div></>:<label>Event date<input type="date" value={editingActivity.event_date||''} onChange={e=>setEditingActivity(d=>({...d,event_date:e.target.value}))}/></label>}
+              </>}
               <div className="inline-time-row"><label>Starts<input type="time" value={editingActivity.start_time||''} onChange={e=>setEditingActivity(d=>({...d,start_time:e.target.value}))}/></label><label>Ends<input type="time" value={editingActivity.end_time||''} onChange={e=>setEditingActivity(d=>({...d,end_time:e.target.value}))}/></label></div>
               <label>Details<textarea value={editingActivity.description||''} onChange={e=>setEditingActivity(d=>({...d,description:e.target.value}))}/></label>
-              <label>Source URL<input value={editingActivity.source_url||''} onChange={e=>setEditingActivity(d=>({...d,source_url:e.target.value}))}/></label>
-              <label className="inline-check"><input type="checkbox" checked={!!editingActivity.verified} onChange={e=>setEditingActivity(d=>({...d,verified:e.target.checked}))}/>Verified against official source</label>
+              {!editingActivity.date&&<><label>Source URL<input value={editingActivity.source_url||''} onChange={e=>setEditingActivity(d=>({...d,source_url:e.target.value}))}/></label>
+              <label className="inline-check"><input type="checkbox" checked={!!editingActivity.verified} onChange={e=>setEditingActivity(d=>({...d,verified:e.target.checked}))}/>Verified against official source</label></>}
               {editError&&<p role="alert">{editError}</p>}
-              <div className="inline-edit-actions"><button disabled={editBusy||!editingActivity.title.trim()} onClick={()=>saveActivity('save',editingActivity)}>Save schedule</button><button onClick={()=>setEditingActivity(null)}>Cancel</button></div>
+              <div className="inline-edit-actions"><button disabled={editBusy||!editingActivity.title.trim()} onClick={()=>saveActivity(editingActivity.date?'edit_occurrence':'save',editingActivity)}>{editingActivity.date?'Save this occurrence':'Save schedule'}</button><button onClick={()=>setEditingActivity(null)}>Cancel</button></div>
             </div>}
-            {activitySchedule.length>0&&<div className="venue-activity-schedule">
+            {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>
-              {activitySchedule.map(item=><div className="venue-activity-item" key={item.id}>
+              {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
                 <div className="venue-activity-symbol">{({trivia:'🧠',game_night:'🎲',karaoke:'🎤',live_music:'🎵',happy_hour:'🍹',food_special:'🍽️',special_event:'🎉'})[item.kind]||'📅'}</div>
                 <div className="venue-activity-info"><strong>{item.title}</strong>
                   <div>{item.recurrence==='weekly'?(item.weekdays||[]).map(d=>scheduleDays[d]).join(' · '):item.event_date}{item.start_time?' · '+item.start_time.slice(0,5):''}{item.end_time?'–'+item.end_time.slice(0,5):''}</div>
                   {item.description&&<p>{item.description}</p>}
+                  {canManageSchedule&&item.ends_on&&<small>Ends {item.ends_on}</small>}
                 </div>
-                {canManage&&<div className="venue-activity-edit"><button onClick={()=>{setEditingActivity({...item,verified:!!item.verified_at,start_time:item.start_time?.slice(0,5)||'',end_time:item.end_time?.slice(0,5)||''});setEditError('');}}>Edit</button><button onClick={()=>{if(window.confirm('Remove this schedule entry?'))saveActivity('delete',{id:item.id});}}>Remove</button></div>}
+                {canManageSchedule&&<div className="venue-activity-edit"><button onClick={()=>{setEditingActivity({...item,verified:!!item.verified_at,start_time:item.start_time?.slice(0,5)||'',end_time:item.end_time?.slice(0,5)||''});setEditError('');}}>Edit</button><button onClick={()=>{if(window.confirm('Remove this schedule entry?'))saveActivity('delete',{id:item.id});}}>Remove</button></div>}
               </div>)}
             </div>}
             {events.length === 0 ? (

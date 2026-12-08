@@ -4,7 +4,9 @@ import {businessListingEnabled,businessMenuEnabled,businessRequest} from '../../
 
 function Schedule({items}) {
   return <ul>{items.map(item=><li key={item.id}>
-    {item.start && <><time>{item.start}</time>{' · '}</>}{item.title}
+    {item.start && <><time>{item.start}</time>{' · '}</>}{item.title}{' · '}
+    <span>{item.source === 'owner_correction' ? 'Owner corrected' : item.source === 'schedule' ? 'Venue schedule' : item.imported ? 'Imported event' : 'Listed event'}</span>
+    {item.ticketUrl && <>{' · '}<a href={item.ticketUrl} target="_blank" rel="noreferrer">Tickets for {item.start}</a></>}
   </li>)}</ul>;
 }
 
@@ -55,6 +57,7 @@ export default function LocationDashboard({locations,session}) {
             <li><Link href={`/business/menu?venue=${venue}`}>Manage permanent menu</Link></li>}
           {dashboard.location.role==='owner' && <li><a href={`#location-${venue}`}>Employee access</a></li>}
           <li><a href="#business-calendar">Business calendar</a></li>
+          {dashboard.location.role!=='employee' && <li><Link href={'/venue/'+venue+'?tab=schedule'}>Manage calendar</Link></li>}
         </ul>
         <p>Billing is currently unavailable.</p>
       </section>
