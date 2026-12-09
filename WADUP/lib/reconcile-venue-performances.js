@@ -1,6 +1,17 @@
 import {matchPerformance} from './venue-schedule.js';
 import {ticketDestination,ticketStatus,ticketQuality,preferredTicketRecord} from './ticket-quality.js';
-import {matchEventVenue} from './event-venues.js';
+import {EVENT_VENUES,matchEventVenue} from './event-venues.js';
+
+export function excludeOwnerCorrectedShowtimes(officialRows, correctedSources) {
+ const sources = correctedSources.map(row => ({
+  venueId: EVENT_VENUES.find(v => v.legacyVenueId === row.venue_id)?.id ||
+    matchEventVenue({...row.venues,venue_name:row.venues?.name})?.id,
+  name: row.title,
+  dateStr: row.start_time?.slice(0,10),
+  timeStr: row.start_time?.slice(11,16),
+ }));
+ return officialRows.filter(show => !sources.some(source => matchPerformance(show,source)));
+}
 function providerPerformance(url){
  const destination=ticketDestination(url);
  if(!destination)return null;

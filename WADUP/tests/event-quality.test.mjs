@@ -213,3 +213,16 @@ test('a nonempty official calendar can retire stale rows, but a rate-limited cal
  assert.equal(blocked.complete===true,false);
  assert.equal(blocked.reason,'HTTP 429');
 });
+
+test('official reads defer only exact original showtimes to owner corrections', async () => {
+ const {excludeOwnerCorrectedShowtimes}=await import('../lib/reconcile-venue-performances.js');
+ const base={venueId:'chattanooga-songbirds',name:'Friday Show',dateStr:'2030-06-01'};
+ const matinee={...base,timeStr:'14:00',officialUrl:'https://example.test/early'};
+ const evening={...base,timeStr:'19:00',officialUrl:'https://example.test/late'};
+ const differentTitle={...matinee,name:'Another Show'};
+ const differentVenue={...matinee,venueId:'chattanooga-the-signal'};
+ const original={venue_id:'4352828a-d448-4e40-9827-94942784e5ff',title:base.name,start_time:'2030-06-01T14:00:00'};
+ const rows=[matinee,evening,differentTitle,differentVenue];
+ assert.deepEqual(excludeOwnerCorrectedShowtimes(rows,[original]),[evening,differentTitle,differentVenue]);
+ assert.deepEqual(excludeOwnerCorrectedShowtimes(rows,[]),rows);
+});
