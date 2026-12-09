@@ -244,6 +244,17 @@ A single activity glyph adorns the existing marker. Scheduled activity indicator
 
 No payment, subscription, provider call, discovery, production release or production migration belongs to this slice.
 
+### Owner-approved DEV activity marker baseline
+
+The owner approved the live DEV map on December 9, 2026. The approved reference is integration commit `9c4d804` and protected DEV deployment `dpl_GdAVD4NRhJLex9hCQWz1WKz6P223`. Preserve this visual and interaction baseline in future work. Obtain explicit owner approval before changing any item below.
+
+- Keep the venue’s original emoji on its marker, including any approved custom emoji. Standalone event pins retain their own event emoji. Use the shared activity mapping, with 🎤 for karaoke and 😂 for comedy.
+- Preserve the WADUP map base emoji sizes of 16 px at far zoom, 19 px at mid zoom and 22 px at near zoom. Keep the existing category marker sizes and name visibility rules. The scheduled-activity glyph stays at the upper-right of the visible venue emoji or name bubble. On the emoji it scales at 0.55 em, bounded to 7–12 px. On the name bubble it is 12 px, or 10 px at far zoom.
+- Keep the Hot Deal exception. The approved flame surrounds the stationary venue emoji when its name is hidden, moves to the upper-right of the name bubble when visible, and pulses without bouncing. Reduced-motion mode disables the pulse. Activity indicators add no separate hit target, circle, badge background, border or glow.
+- Preserve ranking numbers and medals, marker stacking and staggering, hover enlargement, mobile taps, bubble arrows, popup anchoring and positioning, and selection behavior. Activity indicators remain cross-category in the existing WADUP view and venue categories.
+
+For changes that touch marker rendering, compare desktop and mobile against this reference before shipping. Use Southside Social and Farm to Fork karaoke, Local Goat Ooltewah trivia, and Backstage Bar live music as repeatable DEV cases. Check the flame in both name states with reduced motion on and off. Keep live Maps checks within an explicitly approved budget.
+
 ### Chattanooga venue research pilot
 
 Read the official venue or organizer source for a small, explicitly approved venue batch. Record the canonical venue UUID, factual schedule and terms, item-specific prices when published, source URL, local verification date, and recheck deadline. Leave unknown fields empty. Confirm reuse and attribution at each source. Store paraphrased facts and links, with no provider payloads, images, login-only sources or copied marketing text. Use the existing schedule table for calendar entries. Put potential Hot Deals in the private research section of the moderation queue. A super admin can independently verify an official offer and approve the research lead with evidence, complete pricing and terms, venue-local active times, and expiration. The approval audit records the reviewer. Published research and business submissions carry different labels.
