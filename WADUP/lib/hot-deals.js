@@ -17,8 +17,7 @@ export function isActiveHotDeal(deal, local, confirmedDate) {
 
 export const activityGlyphs = {deal:'🔥',trivia:'🧠',live_music:'🎵',karaoke:'🎤',comedy:'🎙️',game_night:'🎲'};
 
-export function chooseActivityIndicator({dealsFilter,hasDeal,events,local}) {
-  if (dealsFilter) return hasDeal ? 'deal' : null;
+export function chooseActivityIndicator({hasDeal,events,local}) {
   if (hasDeal) return 'deal';
   if (!local) return null;
   const now=local.date+'T'+local.time;

@@ -43,9 +43,9 @@ test('simultaneous activities respect Hot Deals and then the soonest active endi
   {event_type:'comedy',start_time:date+'T17:30',end_time:date+'T18:00'},
  ];
  const input={events,local:{date,time:'18:00'}};
- assert.equal(chooseActivityIndicator({...input,dealsFilter:true,hasDeal:true}),'deal');
- assert.equal(chooseActivityIndicator({...input,dealsFilter:true,hasDeal:false}),null);
  assert.equal(chooseActivityIndicator({...input,hasDeal:true}),'deal');
+ assert.equal(chooseActivityIndicator({events:[],hasDeal:true,local:null}),'deal');
+ assert.equal(chooseActivityIndicator({events:[],hasDeal:false,local:null}),null);
  assert.equal(chooseActivityIndicator(input),'trivia');
  assert.equal(chooseActivityIndicator({...input,local:{date,time:'19:10'}}),'karaoke');
 });

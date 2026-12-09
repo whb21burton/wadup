@@ -351,13 +351,15 @@ export default function WadUp() {
   const activeSubcategoryRef = useRef({});
   const [subcategoryByChip, setSubcategoryByChip] = useState({});
   const hotDealVenues = useRef(new Set());
+  function hasActiveDeal(id) {
+    return hotDealsEnabled && hotDealVenues.current.has(id);
+  }
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
-    const hasDeal=hotDealVenues.current.has(id);
-    const dealsFilter=activeCategoryRef.current==='hot-deals';
-    const events=hasDeal||dealsFilter ? [] : venueEventsRef.current.filter(event=>event.venue_id===id);
+    const hasDeal=hasActiveDeal(id);
+    const events=hasDeal ? [] : venueEventsRef.current.filter(event=>event.venue_id===id);
     const venue=events.length ? venuesRef.current.find(row=>row.id===id) : null;
-    return chooseActivityIndicator({dealsFilter,hasDeal,events,local:venue?businessVenueClock(venue):null});
+    return chooseActivityIndicator({hasDeal,events,local:venue?businessVenueClock(venue):null});
   }
   useEffect(()=>{
     if (!hotDealsEnabled) return;
@@ -381,9 +383,8 @@ export default function WadUp() {
   },[]);
   const matchesSelectedVenue = (venue, date) => {
     const chip = activeCategoryRef.current;
-    if(hotDealsEnabled&&chip==='hot-deals')return hotDealVenues.current.has(venue.id);
     return chip === 'wadup'
-      ? venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
+      ? (date === localIsoDate() && hasActiveDeal(venue.id)) || venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
       : venueMatchesChip(chip, venue, chip === 'events' ? [] : (activeSubcategoryRef.current[chip] || [])) &&
         (chip !== 'events' || (() => { const event = getVenueEventForDay(venue.id, date); return !!event && matchesEventSubcategories({ ...event, name: event.name || event.title || venue.name }, activeSubcategoryRef.current.events || []); })());
   };
@@ -683,7 +684,6 @@ export default function WadUp() {
     setHasMustSeeInView(prev => prev === mustSeeVisible ? prev : mustSeeVisible);
     const chip = activeCategoryRef.current;
     const selected = [chip];
-    const dealsOnly = hotDealsEnabled && chip === 'hot-deals';
 
     const dayIso = activeDateRef.current || todayIsoStr();
 
@@ -692,7 +692,7 @@ export default function WadUp() {
     // whichever day is selected (see getVenueEventForDay). Every other chip
     // keeps the plain category match it always had.
     const eligible = venuesRef.current.filter(v =>
-      v.live && !v.is_hidden && isVenueEligible(v) && (dealsOnly || matchesSelectedVenue(v, dayIso))
+      v.live && !v.is_hidden && isVenueEligible(v) && matchesSelectedVenue(v, dayIso)
     );
     const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
@@ -702,7 +702,7 @@ export default function WadUp() {
       const count = v[ratingScope+'_rater_count'];
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
-    const viewportIds = new Set(inViewport.filter(v=>!dealsOnly || hotDealVenues.current.has(v.id)).map(venue => venue.id));
+    const viewportIds = new Set(inViewport.map(venue => venue.id));
     const outsideViewport = eligible.filter(venue => !viewportIds.has(venue.id));
 
     // Events chip ranks live-right-now venues first, then the rest by the
@@ -743,7 +743,6 @@ export default function WadUp() {
     });
 
     ranked.forEach(v => {
-      if (dealsOnly && !hotDealVenues.current.has(v.id)) return;
       // Recreating the anchor marker closes its Google InfoWindow, especially
       // after the InfoWindow itself pans the map. Keep that marker intact.
       if (map.__wadupSelectedVenueId === v.id && pinRegistry.current.has(v.id)) return;
@@ -1198,7 +1197,10 @@ export default function WadUp() {
     const cats = venueCategories(v);
     const isParkPin = cats.includes('outdoors') && /park/i.test(v.name || '');
     const isGolfPin = cats.includes('activities') && (/golf/i.test(v.name || '') || /golf/i.test(v.subcategory || ''));
-    const specialIcon = activeCategoryRef.current === 'wadup' ? (EVENT_TYPE_ICON[getVenueEventForDay(v.id, activeDateRef.current)?.event_type] || '🎉') : isParkPin ? '🌳' : isGolfPin ? '⛳' : null;
+    const wadupEvent = activeCategoryRef.current === 'wadup' ? getVenueEventForDay(v.id, dayIsoForPin) : null;
+    const specialIcon = activeCategoryRef.current === 'wadup'
+      ? (wadupEvent ? EVENT_TYPE_ICON[wadupEvent.event_type] || '🎉' : hasActiveDeal(v.id) ? venueEmoji(v) : '🎉')
+      : isParkPin ? '🌳' : isGolfPin ? '⛳' : null;
     const tier = specialIcon ? null : getVenueTier(areaRank);
     const rankStyle = tier === 'top10' ? getRankStyle(areaRank) : null;
 
@@ -2476,8 +2478,9 @@ export default function WadUp() {
           map.setZoom(state.zoom);
           if (state.chip) {
             const restored = Array.isArray(state.chip) ? (state.chip[0] || 'events') : state.chip;
-            activeCategoryRef.current = restored;
-            setActiveChip(restored);
+            const category = restored === 'hot-deals' ? 'wadup' : restored;
+            activeCategoryRef.current = category;
+            setActiveChip(category);
           }
           if (state.date) {
             activeDateRef.current = state.date;
@@ -2841,12 +2844,8 @@ export default function WadUp() {
     </button>
   );
 
-  const hotDealsChip = className => hotDealsEnabled && <button type="button"
-    className={className+(activeChip==='hot-deals'?' active':'')}
-    aria-pressed={activeChip==='hot-deals'} onClick={()=>onChipClick('hot-deals')}>🔥 Hot Deals</button>;
   const renderChips = (containerClass) => (
     <div className={containerClass}>
-      {hotDealsChip('chip')}
       {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => (
         <button
           key={c.id}
@@ -2865,7 +2864,6 @@ export default function WadUp() {
   const renderDesktopCategoryList = () => (
     <div className="sidebar-categories">
       <div className="cat-list">
-        {hotDealsChip('cat-item')}
         {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => {
           const hasSubcats = c.subcategories?.length > 0;
           const isActive = activeChip === c.id;
