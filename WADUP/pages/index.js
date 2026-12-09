@@ -1,3 +1,4 @@
+import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -348,8 +349,38 @@ export default function WadUp() {
   const [activeSubcategory, setActiveSubcategory] = useState([]);
   const activeSubcategoryRef = useRef({});
   const [subcategoryByChip, setSubcategoryByChip] = useState({});
+  const hotDealVenues = useRef(new Set());
+  function activityForVenue(id) {
+    if (!hotDealsEnabled) return null;
+    const deal = hotDealVenues.current.has(id);
+    const trivia = venueEventsRef.current.some(event=>event.venue_id===id&&event.event_type==='trivia'&&
+      event.end_time&&isEventLive(event));
+    if (deal && trivia) return null;
+    return deal ? 'deal' : trivia ? 'trivia' : null;
+  }
+  useEffect(()=>{
+    if (!hotDealsEnabled) return;
+    let alive=true;
+    async function loadDeals(){
+      let deals=[];
+      try {
+        const response=await fetch('/api/business/hot-deals',{cache:'no-store'});
+        if(response.ok)deals=(await response.json()).deals??[];
+      }catch{}
+      if(!alive)return;
+      hotDealVenues.current=new Set(deals.map(deal=>deal.venue_id));
+      for(const entry of pinRegistry.current.values()){
+        if(entry.type==='venue')applyActivityIndicator(entry.el,activityForVenue(entry.id));
+      }
+      filterPinsRef.current?.();
+    }
+    loadDeals();
+    const timer=setInterval(loadDeals,30000);
+    return ()=>{alive=false;clearInterval(timer);};
+  },[]);
   const matchesSelectedVenue = (venue, date) => {
     const chip = activeCategoryRef.current;
+    if(hotDealsEnabled&&chip==='hot-deals')return hotDealVenues.current.has(venue.id);
     return chip === 'wadup'
       ? venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
       : venueMatchesChip(chip, venue, chip === 'events' ? [] : (activeSubcategoryRef.current[chip] || [])) &&
@@ -651,6 +682,7 @@ export default function WadUp() {
     setHasMustSeeInView(prev => prev === mustSeeVisible ? prev : mustSeeVisible);
     const chip = activeCategoryRef.current;
     const selected = [chip];
+    const dealsOnly = hotDealsEnabled && chip === 'hot-deals';
 
     const dayIso = activeDateRef.current || todayIsoStr();
 
@@ -659,7 +691,7 @@ export default function WadUp() {
     // whichever day is selected (see getVenueEventForDay). Every other chip
     // keeps the plain category match it always had.
     const eligible = venuesRef.current.filter(v =>
-      v.live && !v.is_hidden && isVenueEligible(v) && matchesSelectedVenue(v, dayIso)
+      v.live && !v.is_hidden && isVenueEligible(v) && (dealsOnly || matchesSelectedVenue(v, dayIso))
     );
     const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
@@ -669,7 +701,7 @@ export default function WadUp() {
       const count = v[ratingScope+'_rater_count'];
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
-    const viewportIds = new Set(inViewport.map(venue => venue.id));
+    const viewportIds = new Set(inViewport.filter(v=>!dealsOnly || hotDealVenues.current.has(v.id)).map(venue => venue.id));
     const outsideViewport = eligible.filter(venue => !viewportIds.has(venue.id));
 
     // Events chip ranks live-right-now venues first, then the rest by the
@@ -710,6 +742,7 @@ export default function WadUp() {
     });
 
     ranked.forEach(v => {
+      if (dealsOnly && !hotDealVenues.current.has(v.id)) return;
       // Recreating the anchor marker closes its Google InfoWindow, especially
       // after the InfoWindow itself pans the map. Keep that marker intact.
       if (map.__wadupSelectedVenueId === v.id && pinRegistry.current.has(v.id)) return;
@@ -1097,7 +1130,7 @@ export default function WadUp() {
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
     const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, 11), activeCategoryRef.current, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
-      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom()]);
+      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id)]);
     const previous = pinRegistry.current.get(v.id);
     if (previous?.renderSignature === signature && previous.overlay?.getMap() === map) return;
     if (venueCategories(v).includes('nightlife') && !venueCategories(v).includes('restaurant')) {
@@ -1106,7 +1139,10 @@ export default function WadUp() {
       dropVenuePinRef.current?.(v, areaRank);
     }
     const created = pinRegistry.current.get(v.id);
-    if (created) created.renderSignature = signature;
+    if (created) {
+      created.renderSignature = signature;
+      applyActivityIndicator(created.el,activityForVenue(v.id));
+    }
   }
 
   // Smooth, zoom-aware discovery markers: small at regional scale, gradually
@@ -1186,7 +1222,7 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible';
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
 
-      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || null);
+      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (activityForVenue(v.id) ? venueEmoji(v) : null));
       const dot = document.createElement(chosenEmoji ? 'span' : 'div');
       dot.className = chosenEmoji ? 'wu-bar-discovery-emoji' : 'wu-discovery-dot';
       if (chosenEmoji) {
@@ -1323,7 +1359,7 @@ export default function WadUp() {
     });
     const overlayAnchor = specialIcon ? 'center' : tier === 'discovery' ? 'top' : 'bottom';
     const overlay = makeOverlay(pos, el, map, overlayAnchor);
-    if (tier === 'top10' && cats.includes('restaurant') && !eventsChipActive) {
+    if (tier === 'top10' && (cats.includes('restaurant') || activityForVenue(v.id)) && !eventsChipActive) {
       overlay.__fixedEmojiLabel = true;
       el.classList.add('wu-ranked-emoji-label');
     }
@@ -1364,7 +1400,7 @@ export default function WadUp() {
       handlePinInteraction(v.id);
     });
     mapMarkers.current[v.id] = { marker };
-    if (tier === 'top10' && cats.includes('restaurant') && !eventsChipActive) {
+    if (tier === 'top10' && (cats.includes('restaurant') || activityForVenue(v.id)) && !eventsChipActive) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
       // The emoji is a child of the same wrapper, not a separate OverlayView.
       const emojiShell = document.createElement('div');
@@ -1374,7 +1410,7 @@ export default function WadUp() {
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
       el.style.transformOrigin = 'center bottom';
-      const glyph = foodIconElement(restaurantFoodIcon(v));
+      const glyph = foodIconElement(cats.includes('restaurant') ? restaurantFoodIcon(v) : venueEmoji(v));
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
@@ -2804,8 +2840,12 @@ export default function WadUp() {
     </button>
   );
 
+  const hotDealsChip = className => hotDealsEnabled && <button type="button"
+    className={className+(activeChip==='hot-deals'?' active':'')}
+    aria-pressed={activeChip==='hot-deals'} onClick={()=>onChipClick('hot-deals')}>🔥 Hot Deals</button>;
   const renderChips = (containerClass) => (
     <div className={containerClass}>
+      {hotDealsChip('chip')}
       {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => (
         <button
           key={c.id}
@@ -2824,6 +2864,7 @@ export default function WadUp() {
   const renderDesktopCategoryList = () => (
     <div className="sidebar-categories">
       <div className="cat-list">
+        {hotDealsChip('cat-item')}
         {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => {
           const hasSubcats = c.subcategories?.length > 0;
           const isActive = activeChip === c.id;

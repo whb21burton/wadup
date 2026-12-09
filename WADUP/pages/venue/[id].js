@@ -1,3 +1,4 @@
+import {PublicHotDeals} from '../../components/business/HotDeals';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
 import {scheduleOccurrencesOn} from '../../lib/schedule-occurrences';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
@@ -1007,6 +1008,7 @@ export default function VenuePage() {
             </div>}
           </section>
 
+          <PublicHotDeals venue={id} session={session}/>
           {restaurantMenuAvailable && businessMenuData?.id===id && <PublicMenu menu={businessMenuData.result}/>}
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
             <button type="button" aria-selected={profileTab==='reviews'} onClick={()=>setProfileTab('reviews')}>⭐ Reviews &amp; Rankings</button>

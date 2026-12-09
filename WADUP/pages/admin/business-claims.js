@@ -1,3 +1,5 @@
+import {HotDealModeration} from '../../components/business/HotDeals';
+import {hotDealsEnabled} from '../../lib/hot-deals';
 import {useEffect,useState} from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -76,6 +78,7 @@ export default function BusinessClaims() {
         <AdminSidebar adminRole={account.role}/>
         <main className="admin-main">
           <h1 className="admin-page-title">Business Claims</h1>
+          {hotDealsEnabled&&<HotDealModeration session={account.session}/>}
           <label>Claim status <select value={status} disabled={busy} onChange={event=>setStatus(event.target.value)}>
             {Object.entries(claimStatuses).map(([id,label])=><option key={id} value={id}>{label}</option>)}
           </select></label>

@@ -3955,3 +3955,34 @@ html, body {
 .wu-map-photo-actions button {border:1px solid #3a5a68;background:#17303e;color:white;border-radius:9px;padding:10px 16px;cursor:pointer;}
 .wu-map-photo-actions button:last-child {background:#fff000;color:black;font-weight:800;border-color:#fff000;}
 @media(max-width:600px){.venue-cover .wu-cover-edit-trigger {display:none!important;}}
+
+/* A single glyph overlays the existing marker; it never owns a hit target. */
+.wu-pin-wrapper [data-activity-position]::after {
+  content: attr(data-activity-glyph);
+  position: absolute;
+  pointer-events: none;
+  line-height: 1;
+}
+.wu-pin-wrapper [data-activity-position="behind"] { position: relative; isolation: isolate; }
+.wu-pin-wrapper [data-activity-position="behind"]::after {
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  translate: -50% -50%;
+  font-size: 1.85em;
+}
+.wu-pin-wrapper [data-activity-position="corner"]::after {
+  top: 0;
+  right: 0;
+  translate: 38% -45%;
+  z-index: 1;
+  font-size: 15px;
+}
+.wu-pin-wrapper [data-activity="deal"]::after { animation: wadup-deal-pulse 2.8s ease-in-out infinite; }
+@keyframes wadup-deal-pulse {
+  0%, 100% { scale: 1; opacity: .86; }
+  50% { scale: 1.10; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wu-pin-wrapper [data-activity="deal"]::after { animation: none; }
+}

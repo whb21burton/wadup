@@ -1,3 +1,5 @@
+import {ManageHotDeals} from './HotDeals';
+import {hotDealsEnabled} from '../../lib/hot-deals';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {businessListingEnabled,businessMenuEnabled,businessRequest} from '../../lib/business-development';
@@ -73,6 +75,8 @@ export default function LocationDashboard({locations,session}) {
         </ul>
         <p>Billing is currently unavailable.</p>
       </section>
+      {hotDealsEnabled&&['owner','manager'].includes(dashboard.location.role)&&
+        <ManageHotDeals key={venue} venue={venue} session={session} role={dashboard.location.role}/>}
       <section className="browse-card">
         <h3>Activity in the last 30 days</h3>
         <dl>
