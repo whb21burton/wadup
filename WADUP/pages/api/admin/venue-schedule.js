@@ -9,6 +9,7 @@ import { requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
 
 const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','food_special','promotion','comedy','watch_party','themed_party','other']);
+const MONTH_ORDINALS = new Set([-1,1,2,3,4]);
 const DAYS = new Set([0,1,2,3,4,5,6]);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,7 +29,7 @@ export default async function handler(req, res) {
   if (action === 'public') {
     if (venue.is_hidden) return res.status(404).json({error:'Venue not found'});
     const {data,error} = await supabaseAdmin.from('venue_schedule_items')
-      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides' + (publicationPolicy ? ',calendar_origin' : ''))
+      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides' + (publicationPolicy ? ',calendar_origin,week_interval,month_ordinals' : ''))
       .eq('venue_id',venueId).eq('is_active',true).order('created_at');
     if (error) return res.status(500).json({error:'Unable to load schedule'});
     const local = businessVenueClock(venue);
@@ -178,13 +179,20 @@ export default async function handler(req, res) {
   const kind = item?.kind;
   const recurrence = item?.recurrence;
   const weekdays = Array.isArray(item?.weekdays) ? [...new Set(item.weekdays)] : [];
+  const interval = item?.week_interval ?? 1;
+  const ordinals = item?.month_ordinals ?? [];
+  if (![1,2].includes(interval) || !Array.isArray(ordinals) || ordinals.length>5 ||
+      !ordinals.every(n=>MONTH_ORDINALS.has(n)) || (interval===2 && ordinals.length) ||
+      ((!publicationPolicy || recurrence!=='weekly') && (interval!==1 || ordinals.length))) {
+    return res.status(400).json({error:'Choose a valid repeat pattern'});
+  }
   const date = clean(item?.event_date);
   const start = clean(item?.start_time);
   const end = clean(item?.end_time);
   const url = clean(item?.source_url);
   const startsOn = clean(item?.starts_on);
   const endsOn = clean(item?.ends_on);
-  if ((startsOn && !validDate(startsOn)) || (endsOn && !validDate(endsOn)) || (startsOn && endsOn && endsOn < startsOn) || (start && end && end <= start) || !title || title.length > 160 || !KINDS.has(kind) || !['weekly','one_time'].includes(recurrence) ||
+  if ((interval===2 && !startsOn) || (startsOn && !validDate(startsOn)) || (endsOn && !validDate(endsOn)) || (startsOn && endsOn && endsOn < startsOn) || (start && end && end <= start) || !title || title.length > 160 || !KINDS.has(kind) || !['weekly','one_time'].includes(recurrence) ||
       (recurrence === 'weekly' && (!weekdays.length || !weekdays.every(x => DAYS.has(x)))) ||
       (recurrence === 'one_time' && !validDate(date)) ||
       (start && !TIME.test(start)) || (end && (!TIME.test(end) || !start)) ||
@@ -200,6 +208,7 @@ export default async function handler(req, res) {
   }
   const payload = {
     venue_id: venueId, title, kind, recurrence,
+    ...(publicationPolicy ? {week_interval:interval,month_ordinals:[...new Set(ordinals)]} : {}),
     weekdays: recurrence === 'weekly' ? weekdays : [],
     starts_on: recurrence === 'weekly' ? (startsOn || null) : null,
     ends_on: recurrence === 'weekly' || kind==='promotion' ? (endsOn || null) : null,

@@ -1,8 +1,23 @@
 export function scheduleOccursOn(row, date) {
   if (row.starts_on && row.starts_on > date || row.ends_on && row.ends_on < date) return false;
-  return row.recurrence === 'weekly'
-    ? Boolean(row.weekdays?.includes(new Date(date + 'T12:00:00Z').getUTCDay()))
-    : row.event_date === date;
+  if (row.recurrence !== 'weekly') return row.event_date === date;
+  const day = new Date(date + 'T12:00:00Z');
+  const weekday = day.getUTCDay();
+  if (!row.weekdays?.includes(weekday)) return false;
+  if (row.month_ordinals?.length) {
+    const ordinal = Math.ceil(day.getUTCDate() / 7);
+    const nextWeek = new Date(day);
+    nextWeek.setUTCDate(day.getUTCDate() + 7);
+    return row.month_ordinals.includes(ordinal) ||
+      (row.month_ordinals.includes(-1) && nextWeek.getUTCMonth() !== day.getUTCMonth());
+  }
+  if (row.week_interval === 2) {
+    if (!row.starts_on) return false;
+    const anchor = new Date(row.starts_on + 'T12:00:00Z');
+    const days = (day - anchor) / 86400000;
+    return Math.floor((days + anchor.getUTCDay()) / 7) % 2 === 0;
+  }
+  return true;
 }
 
 export function scheduleOccurrencesOn(row, date) {

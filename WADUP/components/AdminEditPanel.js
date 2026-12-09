@@ -1,3 +1,6 @@
+import {scheduleOccursOn} from '../lib/schedule-occurrences';
+import {businessDevelopmentEnabled} from '../lib/business-development';
+import ScheduleRepeatPattern from './ScheduleRepeatPattern';
 // components/AdminEditPanel.js — full-field venue editor that slides in from
 // the right side of the map when an admin clicks a pin in Edit Mode (see
 // pages/index.js). Distinct from pages/admin/venues.js's EditVenueModal: that
@@ -99,12 +102,7 @@ export default function AdminEditPanel({
   const [scheduleConfirm,setScheduleConfirm]=useState(null);
   const iso=(year,month,day)=>year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
   const occurrenceDate=iso(calendarYear,calendarMonth,calendarDay);
-  const eventOn=(item,date)=>{
-    if(item.is_active===false)return false;
-    if(item.recurrence==='one_time')return item.event_date===date;
-    return (!item.starts_on||date>=item.starts_on)&&(!item.ends_on||date<=item.ends_on)&&
-      (item.weekdays||[]).includes(new Date(date+'T12:00:00Z').getUTCDay());
-  };
+  const eventOn=(item,date)=>item.is_active!==false&&scheduleOccursOn(item,date);
   const occurrencesFor=(date)=>items.filter(item=>eventOn(item,date)&&item.occurrence_overrides?.[date]!=='deleted');
   const shiftMonth=(delta)=>{const d=new Date(calendarYear,calendarMonth+delta,1);setCalendarYear(d.getFullYear());setCalendarMonth(d.getMonth());setCalendarDay(1);setSelectedOccurrence(null);};
   const executeOccurrenceAction=async()=>{
@@ -507,8 +505,8 @@ export default function AdminEditPanel({
               <h3>{draft.id?'Edit event':'New event'}</h3>
               <label>Event category<select value={draft.kind} onChange={e=>setDraft(d=>({...d,kind:e.target.value}))}>{kinds.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
               <label>Event name<input value={draft.title} placeholder="e.g. American History Trivia" onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
-              <label>Repeats<select value={draft.recurrence} onChange={e=>setDraft(d=>({...d,recurrence:e.target.value}))}><option value="one_time">Does not repeat</option><option value="weekly">Every week</option></select></label>
-              {draft.recurrence==='weekly'?<><div><label>Repeat on</label><div className="calendar-actions">{days.map((d,i)=><label key={d}><input type="checkbox" checked={(draft.weekdays||[]).includes(i)} onChange={e=>setDraft(v=>({...v,weekdays:e.target.checked?[...v.weekdays,i]:v.weekdays.filter(x=>x!==i)}))}/>{d}</label>)}</div></div><label>Starts on<input type="date" value={draft.starts_on||''} onChange={e=>setDraft(v=>({...v,starts_on:e.target.value}))}/></label><label>Ends on (optional)<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label></>:<label>Event date<input type="date" value={draft.event_date||''} onChange={e=>setDraft(v=>({...v,event_date:e.target.value}))}/></label>}
+              <label>Repeats<select value={draft.recurrence} onChange={e=>setDraft(d=>({...d,recurrence:e.target.value,week_interval:1,month_ordinals:[]}))}><option value="one_time">Does not repeat</option><option value="weekly">Every week</option></select></label>
+              {draft.recurrence==='weekly'?<>{businessDevelopmentEnabled&&<ScheduleRepeatPattern item={draft} update={setDraft}/>}<div><label>Repeat on</label><div className="calendar-actions">{days.map((d,i)=><label key={d}><input type="checkbox" checked={(draft.weekdays||[]).includes(i)} onChange={e=>setDraft(v=>({...v,weekdays:e.target.checked?[...v.weekdays,i]:v.weekdays.filter(x=>x!==i)}))}/>{d}</label>)}</div></div><label>Starts on<input type="date" value={draft.starts_on||''} onChange={e=>setDraft(v=>({...v,starts_on:e.target.value}))}/></label><label>Ends on (optional)<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label></>:<label>Event date<input type="date" value={draft.event_date||''} onChange={e=>setDraft(v=>({...v,event_date:e.target.value}))}/></label>}
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}><label>Start time<input type="time" value={draft.start_time||''} onChange={e=>setDraft(v=>({...v,start_time:e.target.value}))}/></label><label>End time<input type="time" value={draft.end_time||''} onChange={e=>setDraft(v=>({...v,end_time:e.target.value}))}/></label></div>
               <label>Details<textarea value={draft.description||''} onChange={e=>setDraft(v=>({...v,description:e.target.value}))}/></label>
               <label>Official source URL<input value={draft.source_url||''} onChange={e=>setDraft(v=>({...v,source_url:e.target.value}))}/></label>

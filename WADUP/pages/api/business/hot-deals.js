@@ -9,7 +9,7 @@ const uuid=z.uuid();
 const revision=z.number().int().positive();
 const note=z.string().trim().min(10).max(1000);
 const clock=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
-const offer=z.object({
+const offerFields=z.object({
   title:z.string().trim().min(2).max(120),
   terms:z.string().trim().min(10).max(1500),
   evidence:z.string().trim().min(10).max(2000),
@@ -18,11 +18,20 @@ const offer=z.object({
   starts_on:z.iso.date(),ends_on:z.iso.date(),
   weekdays:z.array(z.number().int().min(0).max(6)).max(7).refine(list=>new Set(list).size===list.length),
   start_time:clock,end_time:clock,
-}).strict().refine(x=>x.offer_cents<x.regular_cents&&x.starts_on<=x.ends_on&&x.start_time<x.end_time&&
-  (x.weekdays.length>0||x.starts_on===x.ends_on),'Check the prices, dates, and times.');
+}).strict();
+const validOffer=x=>x.offer_cents<x.regular_cents&&x.starts_on<=x.ends_on&&x.start_time<x.end_time&&
+  (x.weekdays.length>0||x.starts_on===x.ends_on);
+const offer=offerFields.refine(validOffer,'Check the prices, dates, and times.');
+const researchedOffer=offerFields.extend({
+  evidence:z.string().trim().min(10).max(1400),
+  evidence_url:z.url().max(500).regex(/^https:\/\/[a-z0-9.-]+(?:\/[^\s]*)?$/i),
+  verified:z.literal(true),
+}).refine(validOffer,'Check the prices, dates, and times.');
 const selection={venue:uuid,deal:uuid,revision};
 const input=z.discriminatedUnion('action',[
   z.object({action:z.literal('queue')}).strict(),
+  z.object({action:z.literal('research_progress')}).strict(),
+  z.object({action:z.literal('approve_research'),lead:uuid,offer:researchedOffer,note}).strict(),
   z.object({action:z.literal('list'),venue:uuid}).strict(),
   z.object({action:z.literal('submit'),venue:uuid,offer}).strict(),
   z.object({action:z.literal('revise'),...selection,offer}).strict(),
@@ -44,8 +53,8 @@ export default async function handler(req,res) {
       const local=businessVenueClock(row,now);
       const confirmed=businessVenueClock(row,new Date(row.confirmed_at))?.date;
       if(!isActiveHotDeal(row,local,confirmed))return [];
-      const {id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on}=row;
-      return [{id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on}];
+      const {id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on,origin}=row;
+      return [{id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on,origin}];
     });
     return res.json({deals});
   }
@@ -55,7 +64,13 @@ export default async function handler(req,res) {
   const parsed=input.safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:'Check the offer details and try again.'});
   const v=parsed.data;
-  const {data,error}=await auth.supabaseAdmin.rpc('wadup_hot_deal_command',{
+  const {data,error}=v.action==='approve_research'
+    ? await auth.supabaseAdmin.rpc('wadup_approve_researched_hot_deal',{
+      p_actor:auth.user.id,p_lead:v.lead,p_offer:v.offer,p_note:v.note,
+    })
+    : v.action==='research_progress'
+      ? await auth.supabaseAdmin.rpc('wadup_venue_research_progress',{p_actor:auth.user.id})
+      : await auth.supabaseAdmin.rpc('wadup_hot_deal_command',{
     p_actor:auth.user.id,p_action:v.action,p_venue:v.venue??null,p_deal:v.deal??null,
     p_revision:v.revision??null,p_input:v.offer??{},p_note:v.note??null,
   });

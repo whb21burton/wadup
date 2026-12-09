@@ -16,7 +16,7 @@ export default async function handler(req,res) {
   }
   if (date < policy) return res.json({events:[]});
   const {data:items,error} = await supabaseAdmin.from('venue_schedule_items')
-    .select('id,venue_id,kind,title,recurrence,weekdays,event_date,start_time,end_time,starts_on,ends_on,verified_at,occurrence_overrides')
+    .select('id,venue_id,kind,title,recurrence,weekdays,event_date,start_time,end_time,starts_on,ends_on,week_interval,month_ordinals,verified_at,occurrence_overrides')
     .eq('is_active',true).in('kind',SCHEDULED_EVENT_KINDS).order('id').limit(1000);
   if (error || !items || items.length===1000) return res.status(503).json({error:'Schedule feed unavailable'});
   const ids = [...new Set(items.map(item => item.venue_id))];

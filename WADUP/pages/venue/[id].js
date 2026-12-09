@@ -1,3 +1,4 @@
+import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
 import {scheduleOccurrencesOn} from '../../lib/schedule-occurrences';
@@ -1048,8 +1049,8 @@ export default function VenuePage() {
                 <label className="inline-check"><input type="checkbox" checked={editingActivity.patch.canceled ?? editingActivity.importCanceled} onChange={e=>updateImportedField('canceled',e.target.checked)}/>Cancel this showtime</label>
               </> : editingActivity.date ? <label>Occurrence date<input type="date" value={editingActivity.new_date} onChange={e=>setEditingActivity(d=>({...d,new_date:e.target.value}))}/></label> : <>
               <label>Type<select value={editingActivity.kind} onChange={e=>setEditingActivity(d=>({...d,kind:e.target.value}))}>{activityTypes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-              <label>Frequency<select value={editingActivity.recurrence} onChange={e=>setEditingActivity(d=>({...d,recurrence:e.target.value}))}><option value="weekly">Every week</option><option value="one_time">One-time event</option></select></label>
-              {editingActivity.recurrence==='weekly'?<><label>Ends on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label><div className="inline-days">{scheduleDays.map((day,i)=><label key={day}><input type="checkbox" checked={editingActivity.weekdays.includes(i)} onChange={e=>setEditingActivity(d=>({...d,weekdays:e.target.checked?[...d.weekdays,i]:d.weekdays.filter(x=>x!==i)}))}/>{day}</label>)}</div></>:<label>Event date<input type="date" value={editingActivity.event_date||''} onChange={e=>setEditingActivity(d=>({...d,event_date:e.target.value}))}/></label>}
+              <label>Frequency<select value={editingActivity.recurrence} onChange={e=>setEditingActivity(d=>({...d,recurrence:e.target.value,week_interval:1,month_ordinals:[]}))}><option value="weekly">Every week</option><option value="one_time">One-time event</option></select></label>
+              {editingActivity.recurrence==='weekly'?<>{canManageSchedule&&<ScheduleRepeatPattern item={editingActivity} update={setEditingActivity} anchorInput/>}<label>Ends on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label><div className="inline-days">{scheduleDays.map((day,i)=><label key={day}><input type="checkbox" checked={editingActivity.weekdays.includes(i)} onChange={e=>setEditingActivity(d=>({...d,weekdays:e.target.checked?[...d.weekdays,i]:d.weekdays.filter(x=>x!==i)}))}/>{day}</label>)}</div></>:<label>Event date<input type="date" value={editingActivity.event_date||''} onChange={e=>setEditingActivity(d=>({...d,event_date:e.target.value}))}/></label>}
               {editingActivity.kind==='promotion'&&editingActivity.recurrence==='one_time'&&<label>Expires on<input type="date" value={editingActivity.ends_on||''} onChange={e=>setEditingActivity(d=>({...d,ends_on:e.target.value}))}/></label>}
               </>}
               {!editingActivity.imported&&<div className="inline-time-row"><label>Starts<input type="time" value={editingActivity.start_time||''} onChange={e=>setEditingActivity(d=>({...d,start_time:e.target.value}))}/></label><label>Ends<input type="time" value={editingActivity.end_time||''} onChange={e=>setEditingActivity(d=>({...d,end_time:e.target.value}))}/></label></div>}
@@ -1064,7 +1065,7 @@ export default function VenuePage() {
               {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
                 <div className="venue-activity-symbol">{({trivia:'🧠',game_night:'🎲',karaoke:'🎤',live_music:'🎵',happy_hour:'🍹',food_special:'🍽️',special_event:'🎉'})[item.kind]||'📅'}</div>
                 <div className="venue-activity-info"><strong>{item.title}</strong>
-                  <div>{item.recurrence==='weekly'?(item.weekdays||[]).map(d=>scheduleDays[d]).join(' · '):item.event_date}{item.start_time?' · '+item.start_time.slice(0,5):''}{item.end_time?'–'+item.end_time.slice(0,5):''}</div>
+                  <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+item.start_time.slice(0,5):''}{item.end_time?'–'+item.end_time.slice(0,5):''}</div>
                   {item.description&&<p>{item.description}</p>}
                   {canManageSchedule&&item.ends_on&&<small>Ends {item.ends_on}</small>}
                   {canManageSchedule&&item.reconfirm_on&&<small>Reconfirm by {item.reconfirm_on}{item.reminder_days ? ' · '+item.reminder_days+' days remaining' : ''}</small>}

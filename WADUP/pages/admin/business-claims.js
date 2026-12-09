@@ -1,5 +1,5 @@
 import {HotDealModeration} from '../../components/business/HotDeals';
-import {hotDealsEnabled} from '../../lib/hot-deals';
+import {hotDealCommand,hotDealsEnabled} from '../../lib/hot-deals';
 import {useEffect,useState} from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -10,6 +10,30 @@ import {supabase} from '../../lib/supabase';
 
 export function getServerSideProps() {
   return businessDevelopmentEnabled ? {props:{}} : {notFound:true};
+}
+
+function VenueResearchProgress({session}) {
+  const [checks,setChecks]=useState(null);
+  const [error,setError]=useState('');
+  async function load(){
+    setError('');
+    try {setChecks(await hotDealCommand(session,{action:'research_progress'}));}
+    catch(failure){setError(failure.message);}
+  }
+  return <section className="venue-section">
+    <h2>Venue research progress</h2>
+    <button type="button" onClick={load}>{checks?'Refresh research progress':'Load research progress'}</button>
+    {error&&<p role="alert">{error}</p>}
+    {checks&&<p>{checks.length} venues checked</p>}
+    {checks?.map(check=><details key={check.venue_id}>
+      <summary>{check.venue_name} · recheck {check.recheck_on}</summary>
+      <p>Checked {check.checked_on} · {check.calendar_count} calendar entries · {check.hot_deal_count} Hot Deal leads</p>
+      <p>{check.findings}</p>
+      <ul>{check.sources.map(source=><li key={source.url}>
+        <a href={source.url} target="_blank" rel="noreferrer">{source.url}</a> · {source.outcome}
+      </li>)}</ul>
+    </details>)}
+  </section>;
 }
 
 const decisions={pending:['approve','reject'],verified:['suspend','revoke'],suspended:['revoke']};
@@ -78,7 +102,7 @@ export default function BusinessClaims() {
         <AdminSidebar adminRole={account.role}/>
         <main className="admin-main">
           <h1 className="admin-page-title">Business Claims</h1>
-          {hotDealsEnabled&&<HotDealModeration session={account.session}/>}
+          {hotDealsEnabled&&<><HotDealModeration session={account.session}/><VenueResearchProgress session={account.session}/></>}
           <label>Claim status <select value={status} disabled={busy} onChange={event=>setStatus(event.target.value)}>
             {Object.entries(claimStatuses).map(([id,label])=><option key={id} value={id}>{label}</option>)}
           </select></label>

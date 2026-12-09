@@ -14,6 +14,33 @@ function DealTerms({deal}) {
   </>;
 }
 
+function OfferFields({deal,research=false}) {
+  return <>
+      <label>Offer name<input name="title" defaultValue={deal?.title} required minLength={2} maxLength={120}/></label>
+      <label>Regular price ($)<input name="regular_cents" type="number" min="0.01" max="10000" step="0.01" required defaultValue={deal?.regular_cents!=null?deal.regular_cents/100:undefined}/></label>
+      <label>Offer price ($)<input name="offer_cents" type="number" min="0" max="10000" step="0.01" required defaultValue={deal?.offer_cents!=null?deal.offer_cents/100:undefined}/></label>
+      <label>Redemption terms<textarea name="terms" defaultValue={deal?.terms} required minLength={10} maxLength={1500}/></label>
+      <label>Evidence of regular pricing (private)<textarea name="evidence" defaultValue={deal?.evidence} required minLength={10} maxLength={research?1400:2000}/></label>
+      <label>First date<input name="starts_on" type="date" required defaultValue={deal?.starts_on}/></label>
+      <label>Expiration date<input name="ends_on" type="date" required defaultValue={deal?.ends_on}/></label>
+      <label>Starts (venue-local)<input name="start_time" type="time" defaultValue={time(deal?.start_time)} required/></label>
+      <label>Ends (venue-local)<input name="end_time" type="time" defaultValue={time(deal?.end_time)} required/></label>
+      <fieldset><legend>Repeat on (leave blank for a one-day offer)</legend>
+        {days.map((day,i)=><label key={day}><input name="weekdays" type="checkbox" value={i} defaultChecked={deal?.weekdays.includes(i)}/>{day}</label>)}
+      </fieldset>
+  </>;
+}
+
+function readOffer(form) {
+  const cents=value=>{
+    const [whole,fraction='']=String(value).split('.');
+    return Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  };
+  const names=['title','terms','evidence','starts_on','ends_on','start_time','end_time'];
+  const fields=Object.fromEntries(names.map(name=>[name,form.get(name)]));
+  return {...fields,regular_cents:cents(form.get('regular_cents')),offer_cents:cents(form.get('offer_cents')),weekdays:form.getAll('weekdays').map(Number)};
+}
+
 export function ManageHotDeals({session,venue,role}) {
   const [deals,setDeals]=useState([]);
   const [editing,setEditing]=useState(null);
@@ -40,13 +67,7 @@ export function ManageHotDeals({session,venue,role}) {
   function save(event){
     event.preventDefault();
     const form=new FormData(event.currentTarget);
-    const cents=value=>{
-      const [whole,fraction='']=String(value).split('.');
-      return Number(whole)*100+Number(fraction.padEnd(2,'0'));
-    };
-    const fields=Object.fromEntries(form);
-    delete fields.weekdays;
-    const offer={...fields,regular_cents:cents(fields.regular_cents),offer_cents:cents(fields.offer_cents),weekdays:form.getAll('weekdays').map(Number)};
+    const offer=readOffer(form);
     command({action:editing?'revise':'submit',...(editing?{deal:editing.id,revision:editing.revision}:{}),offer});
   }
   return <section className="browse-card">
@@ -57,7 +78,8 @@ export function ManageHotDeals({session,venue,role}) {
       <h4>{deal.title}</h4>
       <p>Status: {deal.status}</p>
       <DealTerms deal={deal}/>
-      {deal.status!=='withdrawn'&&<button type="button" disabled={busy} onClick={()=>setEditing(deal)}>Edit and resubmit</button>}
+      {deal.research_id&&<p>WADUP-researched offer</p>}
+      {!deal.research_id&&deal.status!=='withdrawn'&&<button type="button" disabled={busy} onClick={()=>setEditing(deal)}>Edit and resubmit</button>}
       {deal.status==='approved'&&deal.weekdays.length>0&&<button type="button" disabled={busy}
         onClick={()=>command({action:'reconfirm',deal:deal.id,revision:deal.revision})}>Reconfirm</button>}
       {role==='owner'&&deal.status!=='withdrawn'&&<button type="button" disabled={busy}
@@ -65,18 +87,7 @@ export function ManageHotDeals({session,venue,role}) {
     </article>)}
     <form className="auth-form profile-edit-form" onSubmit={save} key={editing?.id??'new'}>
       <h4>{editing?'Revise offer':'Submit an offer'}</h4>
-      <label>Offer name<input name="title" defaultValue={editing?.title} required minLength={2} maxLength={120}/></label>
-      <label>Regular price ($)<input name="regular_cents" type="number" min="0.01" max="10000" step="0.01" required defaultValue={editing?editing.regular_cents/100:undefined}/></label>
-      <label>Offer price ($)<input name="offer_cents" type="number" min="0" max="10000" step="0.01" required defaultValue={editing?editing.offer_cents/100:undefined}/></label>
-      <label>Redemption terms<textarea name="terms" defaultValue={editing?.terms} required minLength={10} maxLength={1500}/></label>
-      <label>Evidence of regular pricing (private)<textarea name="evidence" defaultValue={editing?.evidence} required minLength={10} maxLength={2000}/></label>
-      <label>First date<input name="starts_on" type="date" required defaultValue={editing?.starts_on}/></label>
-      <label>Expiration date<input name="ends_on" type="date" required defaultValue={editing?.ends_on}/></label>
-      <label>Starts (venue-local)<input name="start_time" type="time" defaultValue={time(editing?.start_time)} required/></label>
-      <label>Ends (venue-local)<input name="end_time" type="time" defaultValue={time(editing?.end_time)} required/></label>
-      <fieldset><legend>Repeat on (leave blank for a one-day offer)</legend>
-        {days.map((day,i)=><label key={day}><input name="weekdays" type="checkbox" value={i} defaultChecked={editing?.weekdays.includes(i)}/>{day}</label>)}
-      </fieldset>
+      <OfferFields deal={editing}/>
       <p>Offers of 50% off or more qualify for review. A super administrator can approve an exceptional offer below 50%.</p>
       <button type="submit" disabled={busy}>Submit for review</button>
       {editing&&<button type="button" onClick={()=>setEditing(null)}>Cancel editing</button>}
@@ -103,23 +114,45 @@ export function HotDealModeration({session}) {
     }catch(failure){setError(failure.message);}
     finally{setBusy(false);}
   }
+  async function approveResearch(event,lead) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    const form=new FormData(event.currentTarget);
+    try {
+      await hotDealCommand(session,{action:'approve_research',lead:lead.id,note:form.get('note'),
+        offer:{...readOffer(form),evidence_url:form.get('evidence_url'),verified:form.has('verified')}});
+      setDeals(await hotDealCommand(session,{action:'queue'}));
+    } catch(failure){setError(failure.message);}
+    finally{setBusy(false);}
+  }
   return <section className="venue-section">
     <h2>Hot Deals moderation</h2>
     {error&&<p role="alert">{error}</p>}
     {deals.filter(deal=>deal.source_url).map(lead=><article key={lead.id}>
       <h3>{lead.venue_name} · {lead.title}</h3>
-      <p>Research lead · awaiting venue confirmation</p>
+      <p>WADUP research · awaiting independent approval</p>
       <p>{lead.details}</p>
       <p>{weekdays(lead)}{lead.start_time&&' · '+time(lead.start_time)}{lead.end_time&&'–'+time(lead.end_time)}</p>
       {lead.regular_cents!=null&&<p>Regular price {money(lead.regular_cents)}</p>}
       {lead.offer_cents!=null&&<p>Offer price {money(lead.offer_cents)}</p>}
       <p>Verified {lead.verified_on} · recheck by {lead.recheck_on}</p>
       <p><a href={lead.source_url} target="_blank" rel="noreferrer">Published offer</a></p>
-      <p>A verified owner or manager can submit confirmed pricing, terms, times and expiration for independent approval.</p>
+      <details>
+        <summary>Verify and approve offer</summary>
+        <form className="auth-form profile-edit-form" onSubmit={event=>approveResearch(event,lead)}>
+          <OfferFields deal={lead} research/>
+          <label>Official evidence URL<input type="url" name="evidence_url" maxLength={500} defaultValue={lead.source_url} required/></label>
+          <label>Decision reason<textarea name="note" minLength={10} maxLength={1000} required/></label>
+          <label><input type="checkbox" name="verified" required/>I independently verified both prices, the terms, venue-local schedule, and expiration with an official source.</label>
+          <button type="submit" disabled={busy}>Approve researched offer</button>
+        </form>
+      </details>
     </article>)}
     {deals.filter(deal=>!deal.source_url).map(deal=><article key={deal.id}>
       <h3>{deal.venue_name} · {deal.title}</h3>
       <DealTerms deal={deal}/>
+      <p>{deal.research_id?'WADUP-researched offer':'Business-submitted offer'}</p>
       <p>Price evidence: {deal.evidence}</p>
       <p>{deal.status} · {deal.report_count} reports</p>
       {deal.reports?.map((report,i)=><p key={i}>{report}</p>)}
@@ -167,7 +200,7 @@ export function PublicHotDeals({venue,session}) {
   return <section className="venue-section">
     <h2>Hot Deals</h2>
     {deals.map(deal=><article key={deal.id}>
-      <h3>{deal.title}</h3><DealTerms deal={deal}/>
+      <h3>{deal.title}</h3><p>{deal.origin==='research'?'WADUP-researched offer':'Business-submitted offer'}</p><DealTerms deal={deal}/>
       <p>Ends at {time(deal.end_time)} venue-local time today. Offer expires {deal.ends_on}.</p>
       {session&&<button type="button" onClick={()=>setReporting(deal.id)}>Report inaccurate offer</button>}
       {reporting===deal.id&&session&&<form onSubmit={event=>submit(event,deal)}>

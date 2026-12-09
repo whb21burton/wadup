@@ -1,3 +1,4 @@
+import {scheduleOccursOn} from '../lib/schedule-occurrences.js';
 import {calendarMapEvents,scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../lib/schedule-publication.js';
 import {hasBusinessScheduleAccess,hasLegacyScheduleAccess} from '../lib/business-schedule-access.js';
 import {scheduleOccurrencesOn} from '../lib/schedule-occurrences.js';
@@ -113,4 +114,17 @@ test('the existing Events feed receives timed organized activities and excludes 
   const published=calendarMapEvents(fixtures,[{id:'v'}],date,new Date(),'2026-12-01',()=>({date,time:'10:00'}));
   assert.deepEqual(published.map(event=>event.event_type),['trivia','comedy','watch_party']);
   assert.ok(published.every(event=>event.start_time===date+'T19:00:00'));
+});
+
+test('monthly and alternating recurrences honor local dates, multiple weekdays and stored overrides',()=>{
+  const monthly={id:'monthly',recurrence:'weekly',weekdays:[1,6],month_ordinals:[1,3,-1],occurrence_overrides:{
+    '2027-01-16':'canceled','2027-01-30':{date:'2027-01-31',start_time:'19:00'}
+  }};
+  for(const date of ['2027-01-02','2027-01-04','2027-01-16','2027-01-30']) assert.equal(scheduleOccursOn(monthly,date),true);
+  assert.equal(scheduleOccursOn(monthly,'2027-01-09'),false);
+  assert.equal(scheduleOccurrencesOn(monthly,'2027-01-16').length,0);
+  assert.equal(scheduleOccurrencesOn(monthly,'2027-01-31')[0].originalDate,'2027-01-30');
+  const alternating={recurrence:'weekly',weekdays:[0,4],week_interval:2,starts_on:'2027-03-07',ends_on:'2027-04-04'};
+  for(const date of ['2027-03-07','2027-03-11','2027-03-21','2027-04-04']) assert.equal(scheduleOccursOn(alternating,date),true);
+  for(const date of ['2027-03-04','2027-03-14','2027-04-08']) assert.equal(scheduleOccursOn(alternating,date),false);
 });

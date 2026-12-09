@@ -99,7 +99,7 @@ export async function loadBusinessDashboard(admin, actor, venueId, now = new Dat
     count('reviews','created_at').not('content','is',null).neq('content',''),
     count('rating_visits','created_at').eq('imported',false).not('content','is',null).neq('content',''),
     today && admin.from('venue_schedule_items')
-      .select('id,title,kind,recurrence,weekdays,event_date,start_time,starts_on,ends_on,occurrence_overrides')
+      .select('id,title,kind,recurrence,weekdays,event_date,start_time,starts_on,ends_on,week_interval,month_ordinals,occurrence_overrides')
       .eq('venue_id',venueId).eq('is_active',true)
       .or(`recurrence.eq.weekly,and(event_date.gte.${today},event_date.lt.${until})`)
       .or('starts_on.is.null,starts_on.lt.' + until).or('ends_on.is.null,ends_on.gte.' + today)
