@@ -1,3 +1,4 @@
+import {readSchedulePrices} from '../../../lib/schedule-prices';
 import {correctedTicketDestination,importedCorrectionsEnabled,IMPORT_EVENT_TYPES} from '../../../lib/imported-calendar';
 import {isIsolatedSocialDatabase} from '../../../lib/social-development';
 import {scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../../../lib/schedule-publication';
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
   if (action === 'public') {
     if (venue.is_hidden) return res.status(404).json({error:'Venue not found'});
     const {data,error} = await supabaseAdmin.from('venue_schedule_items')
-      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides' + (publicationPolicy ? ',calendar_origin,week_interval,month_ordinals' : ''))
+      .select('id,title,kind,recurrence,weekdays,event_date,start_time,end_time,description,source_url,verified_at,starts_on,ends_on,occurrence_overrides' + (publicationPolicy ? ',calendar_origin,week_interval,month_ordinals,offer_price_cents,regular_price_cents,discount_cents,discount_percent' : ''))
       .eq('venue_id',venueId).eq('is_active',true).order('created_at');
     if (error) return res.status(500).json({error:'Unable to load schedule'});
     const local = businessVenueClock(venue);
@@ -206,8 +207,10 @@ export default async function handler(req, res) {
       (kind==='promotion' ? !endsOn || endsOn<date : !start || !end)) {
     return res.status(400).json({error:'Enter an expiration date for promotions or start and end times for one-time events'});
   }
+  const prices=publicationPolicy ? readSchedulePrices(item.price_draft,kind) : {};
+  if (!prices) return res.status(400).json({error:'Enter one offer price or discount. A regular price must be higher than its offer price.'});
   const payload = {
-    venue_id: venueId, title, kind, recurrence,
+    venue_id: venueId, title, kind, recurrence, ...prices,
     ...(publicationPolicy ? {week_interval:interval,month_ordinals:[...new Set(ordinals)]} : {}),
     weekdays: recurrence === 'weekly' ? weekdays : [],
     starts_on: recurrence === 'weekly' ? (startsOn || null) : null,

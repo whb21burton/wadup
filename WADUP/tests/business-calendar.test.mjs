@@ -1,3 +1,4 @@
+import {readSchedulePrices,formatSchedulePrice} from '../lib/schedule-prices.js';
 import {scheduleOccursOn} from '../lib/schedule-occurrences.js';
 import {calendarMapEvents,scheduleOccurrenceIsPublic,schedulePolicyDate,scheduleReconfirmationDate,scheduleReminderDays} from '../lib/schedule-publication.js';
 import {hasBusinessScheduleAccess,hasLegacyScheduleAccess} from '../lib/business-schedule-access.js';
@@ -127,4 +128,14 @@ test('monthly and alternating recurrences honor local dates, multiple weekdays a
   const alternating={recurrence:'weekly',weekdays:[0,4],week_interval:2,starts_on:'2027-03-07',ends_on:'2027-04-04'};
   for(const date of ['2027-03-07','2027-03-11','2027-03-21','2027-04-04']) assert.equal(scheduleOccursOn(alternating,date),true);
   for(const date of ['2027-03-04','2027-03-14','2027-04-08']) assert.equal(scheduleOccursOn(alternating,date),false);
+});
+
+test('ordinary specials support documented prices and discounts without inferring a regular price',()=>{
+  const prices=readSchedulePrices({offer_price_cents:'6.50',regular_price_cents:''},'food_special');
+  assert.equal(prices.offer_price_cents,650);
+  assert.equal(prices.regular_price_cents,null);
+  assert.equal(formatSchedulePrice(prices),'$6.50');
+  assert.equal(formatSchedulePrice(readSchedulePrices({discount_percent:'50'},'happy_hour')),'50% off');
+  assert.equal(readSchedulePrices({discount_cents:'1',discount_percent:'50'},'happy_hour'),null);
+  assert.equal(readSchedulePrices({regular_price_cents:'5',offer_price_cents:'6'},'food_special'),null);
 });

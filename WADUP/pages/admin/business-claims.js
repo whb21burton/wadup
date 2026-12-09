@@ -27,7 +27,10 @@ function VenueResearchProgress({session}) {
     {checks&&<p>{checks.length} venues checked</p>}
     {checks?.map(check=><details key={check.venue_id}>
       <summary>{check.venue_name} · recheck {check.recheck_on}</summary>
+      <p>{check.coverage_level==='comprehensive'?'Comprehensive research':'Preliminary research'}{check.evidence_flags?.map(flag=>' · '+({conflicting:'Conflicting information',restricted:'Restricted sources',verified:'Verified information'}[flag]||flag)).join('')}</p>
       <p>Checked {check.checked_on} · {check.calendar_count} calendar entries · {check.hot_deal_count} Hot Deal leads</p>
+      {Object.keys(check.coverage??{}).length>0&&<ul>{Object.entries(check.coverage).map(([channel,outcome])=><li key={channel}>{channel.replaceAll('_',' ')} · {outcome.replaceAll('_',' ')}</li>)}</ul>}
+      {check.private_leads?.map(lead=><p key={lead.lead_key}><strong>{lead.title}</strong> · {lead.evidence}</p>)}
       <p>{check.findings}</p>
       <ul>{check.sources.map(source=><li key={source.url}>
         <a href={source.url} target="_blank" rel="noreferrer">{source.url}</a> · {source.outcome}

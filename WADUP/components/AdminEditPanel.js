@@ -1,3 +1,4 @@
+import SchedulePriceFields from './SchedulePriceFields';
 import {scheduleOccursOn} from '../lib/schedule-occurrences';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import ScheduleRepeatPattern from './ScheduleRepeatPattern';
@@ -509,6 +510,7 @@ export default function AdminEditPanel({
               {draft.recurrence==='weekly'?<>{businessDevelopmentEnabled&&<ScheduleRepeatPattern item={draft} update={setDraft}/>}<div><label>Repeat on</label><div className="calendar-actions">{days.map((d,i)=><label key={d}><input type="checkbox" checked={(draft.weekdays||[]).includes(i)} onChange={e=>setDraft(v=>({...v,weekdays:e.target.checked?[...v.weekdays,i]:v.weekdays.filter(x=>x!==i)}))}/>{d}</label>)}</div></div><label>Starts on<input type="date" value={draft.starts_on||''} onChange={e=>setDraft(v=>({...v,starts_on:e.target.value}))}/></label><label>Ends on (optional)<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label></>:<label>Event date<input type="date" value={draft.event_date||''} onChange={e=>setDraft(v=>({...v,event_date:e.target.value}))}/></label>}
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}><label>Start time<input type="time" value={draft.start_time||''} onChange={e=>setDraft(v=>({...v,start_time:e.target.value}))}/></label><label>End time<input type="time" value={draft.end_time||''} onChange={e=>setDraft(v=>({...v,end_time:e.target.value}))}/></label></div>
               <label>Details<textarea value={draft.description||''} onChange={e=>setDraft(v=>({...v,description:e.target.value}))}/></label>
+              {businessDevelopmentEnabled&&<SchedulePriceFields item={draft} update={price_draft=>setDraft(v=>({...v,price_draft}))}/>}
               <label>Official source URL<input value={draft.source_url||''} onChange={e=>setDraft(v=>({...v,source_url:e.target.value}))}/></label>
               <label><input type="checkbox" checked={!!draft.verified} onChange={e=>setDraft(v=>({...v,verified:e.target.checked}))}/> Verified</label>
               <div className="calendar-actions"><button type="button" disabled={busy||!draft.title?.trim()||!draft.start_time||!draft.end_time||draft.end_time<=draft.start_time} onClick={()=>scheduleRequest('save',draft)}>Save event</button><button type="button" onClick={()=>setDraft(null)}>Discard</button></div>
