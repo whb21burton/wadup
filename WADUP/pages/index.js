@@ -1,5 +1,6 @@
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
+import {markerActivityKinds} from '../lib/event-icons';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -356,14 +357,14 @@ export default function WadUp() {
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
     if (hasActiveDeal(id)) return 'deal';
-    const events=venueEventsRef.current.filter(event=>event.venue_id===id);
+    const events=venueEventsRef.current.filter(event=>
+      event.venue_id===id && markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
     if (!events.length) return null;
+    const day=activeDateRef.current || todayIsoStr();
     const venue=venuesRef.current.find(row=>row.id===id);
     const local=venue ? businessVenueClock(venue) : null;
-    const chip=activeCategoryRef.current;
-    const day=chip==='wadup'||chip==='events' ? (activeDateRef.current||todayIsoStr()) : null;
-    const scheduledKind=day ? getVenueEventForDay(id,day,events)?.event_type : null;
-    return chooseActivityIndicator({events:day&&day!==local?.date?[]:events,scheduledKind,local});
+    const scheduledKind=getVenueEventForDay(id,day,events)?.event_type;
+    return chooseActivityIndicator({events,scheduledKind,local,selectedDate:day});
   }
   useEffect(()=>{
     if (!hotDealsEnabled) return;
@@ -376,9 +377,6 @@ export default function WadUp() {
       }catch{}
       if(!alive)return;
       hotDealVenues.current=new Set(deals.map(deal=>deal.venue_id));
-      for(const entry of pinRegistry.current.values()){
-        if(entry.type==='venue')applyActivityIndicator(entry.el,activityForVenue(entry.id));
-      }
       filterPinsRef.current?.();
     }
     loadDeals();
@@ -629,6 +627,8 @@ export default function WadUp() {
       // RE-DROPS ones that pass its own (correct) eligibility check —
       // nothing reconciled the two for a pin this loop was leaving shown.
       const show = matchesSelectedVenue(venue, date || todayIsoStr());
+      const pin = pinRegistry.current.get(id);
+      if (show && pin) applyActivityIndicator(pin.el,activityForVenue(id));
       entry.marker.setMap(show ? map : null);
       // Venue pins track their overlay in the separate `overlays` ref, not on
       // this mapMarkers entry (unlike TM pins below, whose entry bundles

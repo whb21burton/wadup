@@ -16,10 +16,10 @@ export function isActiveHotDeal(deal, local, confirmedDate) {
   return local.time >= deal.start_time.slice(0,5) && local.time < deal.end_time.slice(0,5);
 }
 
-export function chooseActivityIndicator({hasDeal,events,local,scheduledKind}) {
+export function chooseActivityIndicator({hasDeal,events,local,scheduledKind,selectedDate}) {
   if (hasDeal) return 'deal';
   const scheduled = markerActivityKinds.has(scheduledKind) ? scheduledKind : null;
-  if (!local) return scheduled;
+  if (!local || (selectedDate && selectedDate!==local.date)) return scheduled;
   const now=local.date+'T'+local.time;
   const active=events.filter(event=>markerActivityKinds.has(event.event_type) &&
     event.start_time && event.start_time.slice(0,16)<=now &&

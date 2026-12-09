@@ -58,4 +58,8 @@ test('scheduled venue markers share activity glyphs and respect an unpublished e
  assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-09',time:'19:00'},scheduledKind:'karaoke'}),'karaoke');
  assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-09',time:'20:15'}}),'karaoke');
  assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-10',time:'00:01'}}),null);
+ const wednesday={date:'2026-12-09',time:'20:15'};
+ assert.equal(chooseActivityIndicator({events:[event],local:wednesday,selectedDate:'2026-12-10',scheduledKind:'trivia'}),'trivia');
+ assert.equal(chooseActivityIndicator({events:[event],local:wednesday,selectedDate:'2026-12-10'}),null);
+ assert.equal(chooseActivityIndicator({events:[event],local:wednesday,selectedDate:'2026-12-10',hasDeal:true}),'deal');
 });
