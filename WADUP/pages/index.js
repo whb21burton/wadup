@@ -1,4 +1,5 @@
-import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
+import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
+import {businessVenueClock} from '../lib/business-dashboard';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -352,11 +353,11 @@ export default function WadUp() {
   const hotDealVenues = useRef(new Set());
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
-    const deal = hotDealVenues.current.has(id);
-    const trivia = venueEventsRef.current.some(event=>event.venue_id===id&&event.event_type==='trivia'&&
-      event.end_time&&isEventLive(event));
-    if (deal && trivia) return null;
-    return deal ? 'deal' : trivia ? 'trivia' : null;
+    const hasDeal=hotDealVenues.current.has(id);
+    const dealsFilter=activeCategoryRef.current==='hot-deals';
+    const events=hasDeal||dealsFilter ? [] : venueEventsRef.current.filter(event=>event.venue_id===id);
+    const venue=events.length ? venuesRef.current.find(row=>row.id===id) : null;
+    return chooseActivityIndicator({dealsFilter,hasDeal,events,local:venue?businessVenueClock(venue):null});
   }
   useEffect(()=>{
     if (!hotDealsEnabled) return;

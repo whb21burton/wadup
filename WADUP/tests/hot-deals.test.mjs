@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyActivityIndicator,isActiveHotDeal} from '../lib/hot-deals.js';
+import {applyActivityIndicator,chooseActivityIndicator,isActiveHotDeal} from '../lib/hot-deals.js';
 
 test('activity switches between the existing marker glyph and visible label without an overlay element',()=>{
  const glyph={dataset:{}}, pill={dataset:{}};
@@ -32,4 +32,20 @@ test('weekly deals honor location weekday, start/end, expiry and the 90-day reco
  assert.equal(active('2027-03-10','14:00'),false);
  assert.equal(active('2027-03-10','14:00','2027-03-10'),true);
  assert.equal(active('2027-05-05','14:00','2027-05-05'),false);
+});
+
+test('simultaneous activities respect Hot Deals and then the soonest active ending',()=>{
+ const date='2026-12-09';
+ const events=[
+  {event_type:'live_music',start_time:date+'T17:00',end_time:date+'T20:00'},
+  {event_type:'trivia',start_time:date+'T17:30',end_time:date+'T19:00'},
+  {event_type:'karaoke',start_time:date+'T19:00',end_time:date+'T19:30'},
+  {event_type:'comedy',start_time:date+'T17:30',end_time:date+'T18:00'},
+ ];
+ const input={events,local:{date,time:'18:00'}};
+ assert.equal(chooseActivityIndicator({...input,dealsFilter:true,hasDeal:true}),'deal');
+ assert.equal(chooseActivityIndicator({...input,dealsFilter:true,hasDeal:false}),null);
+ assert.equal(chooseActivityIndicator({...input,hasDeal:true}),'deal');
+ assert.equal(chooseActivityIndicator(input),'trivia');
+ assert.equal(chooseActivityIndicator({...input,local:{date,time:'19:10'}}),'karaoke');
 });

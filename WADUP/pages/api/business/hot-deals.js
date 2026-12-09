@@ -63,5 +63,10 @@ export default async function handler(req,res) {
     const status={42501:403,P0002:404,'40001':409,'22023':400,'23514':400,'23502':400}[error.code]??500;
     return res.status(status).json({error:status===500?'Hot Deals are temporarily unavailable.':error.message});
   }
+  if(v.action==='queue'){
+    const research=await auth.supabaseAdmin.rpc('wadup_hot_deal_research_queue',{p_actor:auth.user.id});
+    if(research.error)return res.status(503).json({error:'Research leads are temporarily unavailable.'});
+    return res.json({result:[...(data??[]),...(research.data??[])]});
+  }
   return res.json({result:data});
 }

@@ -106,7 +106,18 @@ export function HotDealModeration({session}) {
   return <section className="venue-section">
     <h2>Hot Deals moderation</h2>
     {error&&<p role="alert">{error}</p>}
-    {deals.map(deal=><article key={deal.id}>
+    {deals.filter(deal=>deal.source_url).map(lead=><article key={lead.id}>
+      <h3>{lead.venue_name} · {lead.title}</h3>
+      <p>Research lead · awaiting venue confirmation</p>
+      <p>{lead.details}</p>
+      <p>{weekdays(lead)}{lead.start_time&&' · '+time(lead.start_time)}{lead.end_time&&'–'+time(lead.end_time)}</p>
+      {lead.regular_cents!=null&&<p>Regular price {money(lead.regular_cents)}</p>}
+      {lead.offer_cents!=null&&<p>Offer price {money(lead.offer_cents)}</p>}
+      <p>Verified {lead.verified_on} · recheck by {lead.recheck_on}</p>
+      <p><a href={lead.source_url} target="_blank" rel="noreferrer">Published offer</a></p>
+      <p>A verified owner or manager can submit confirmed pricing, terms, times and expiration for independent approval.</p>
+    </article>)}
+    {deals.filter(deal=>!deal.source_url).map(deal=><article key={deal.id}>
       <h3>{deal.venue_name} · {deal.title}</h3>
       <DealTerms deal={deal}/>
       <p>Price evidence: {deal.evidence}</p>
