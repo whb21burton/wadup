@@ -154,7 +154,7 @@ function specificEventEmoji(ev) {
     [/rodeo/, '🤠'], [/pickleball/, '🏓'],
     [/farmers.market|farmers market/, '🥕'], [/food festival|food.truck/, '🍔'],
     [/art festival|art fair|craft fair/, '🎨'], [/holiday market|christmas market/, '🎄'],
-    [/comedy|comedian|stand.up|improv/, '😂'], [/karaoke/, '🎤'],
+    [/comedy|comedian|stand.up|improv/, getEventIcon('comedy')], [/karaoke/, getEventIcon('karaoke')],
     [/opera/, '🎼'], [/ballet/, '🩰'], [/theat|theater|theatre|broadway|musical|stage play/, '🎭'],
     // Consistent music pins: genre-specific microphones/instruments looked
     // like unrelated categories. Every Ticketmaster music event uses 🎵.
@@ -230,7 +230,6 @@ function getRankStyle(rank) {
   return { bg: '#fff', color: '#171717', shadow: '0 2px 8px rgba(0,0,0,0.18)', prefix: `#${rank}` };
 }
 
-const EVENT_TYPE_ICON  = { live_music: '🎵', trivia: '🧠', happy_hour: '⏰', specials: '🏷️', activities: '🎳', sports_game: '🏟️', event: '🎫', dj: '🎧', comedy: '🎤', karaoke: '🎙️', other: '🎉' };
 const EVENT_TYPE_LABEL = { live_music: 'Live Music', trivia: 'Trivia', happy_hour: 'Happy Hour', specials: 'Specials', activities: 'Activities', sports_game: 'Game', event: 'Event', dj: 'DJ', comedy: 'Comedy', karaoke: 'Karaoke', other: 'Event' };
 
 function timeToMinsLocal(t) {
@@ -241,7 +240,7 @@ function timeToMinsLocal(t) {
 function trendingReasonBadge(v) {
   const s = v._scheduleEntry;
   if (!s) return null;
-  const icon  = EVENT_TYPE_ICON[s.event_type] || '🔥';
+  const icon  = getEventIcon(s.event_type,'🔥');
   const label = EVENT_TYPE_LABEL[s.event_type] || 'Event';
   const now = new Date();
   const diff = timeToMinsLocal(s.start_time) - (now.getHours() * 60 + now.getMinutes());
@@ -356,10 +355,15 @@ export default function WadUp() {
   }
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
-    const hasDeal=hasActiveDeal(id);
-    const events=hasDeal ? [] : venueEventsRef.current.filter(event=>event.venue_id===id);
-    const venue=events.length ? venuesRef.current.find(row=>row.id===id) : null;
-    return chooseActivityIndicator({hasDeal,events,local:venue?businessVenueClock(venue):null});
+    if (hasActiveDeal(id)) return 'deal';
+    const events=venueEventsRef.current.filter(event=>event.venue_id===id);
+    if (!events.length) return null;
+    const venue=venuesRef.current.find(row=>row.id===id);
+    const local=venue ? businessVenueClock(venue) : null;
+    const chip=activeCategoryRef.current;
+    const day=chip==='wadup'||chip==='events' ? (activeDateRef.current||todayIsoStr()) : null;
+    const scheduledKind=day ? getVenueEventForDay(id,day,events)?.event_type : null;
+    return chooseActivityIndicator({events:day&&day!==local?.date?[]:events,scheduledKind,local});
   }
   useEffect(()=>{
     if (!hotDealsEnabled) return;
@@ -1019,8 +1023,8 @@ export default function WadUp() {
   // dropped once it's over (end_time in the past) — a past/future day being
   // browsed via the day-strip isn't evaluated against "right now" at all.
   // Prefers whichever entry is live right now; otherwise the day's earliest.
-  function getVenueEventForDay(venueId, dayIso) {
-    const rows = venueEventsRef.current.filter(
+  function getVenueEventForDay(venueId, dayIso, events=venueEventsRef.current) {
+    const rows = events.filter(
       e => e.venue_id === venueId && (e.start_time || '').slice(0, 10) === dayIso && !isReplacedLegacyEvent(e)
     );
     if (!rows.length) return null;
@@ -1197,10 +1201,12 @@ export default function WadUp() {
     const cats = venueCategories(v);
     const isParkPin = cats.includes('outdoors') && /park/i.test(v.name || '');
     const isGolfPin = cats.includes('activities') && (/golf/i.test(v.name || '') || /golf/i.test(v.subcategory || ''));
-    const wadupEvent = activeCategoryRef.current === 'wadup' ? getVenueEventForDay(v.id, dayIsoForPin) : null;
-    const specialIcon = activeCategoryRef.current === 'wadup'
-      ? (wadupEvent ? EVENT_TYPE_ICON[wadupEvent.event_type] || '🎉' : hasActiveDeal(v.id) ? venueEmoji(v) : '🎉')
+    const wadupView = activeCategoryRef.current === 'wadup';
+    const wadupEvent = wadupView && !hotDealsEnabled ? getVenueEventForDay(v.id, dayIsoForPin) : null;
+    const specialIcon = wadupView
+      ? (hotDealsEnabled ? venueEmoji(v) : getEventIcon(wadupEvent?.event_type,'🎉'))
       : isParkPin ? '🌳' : isGolfPin ? '⛳' : null;
+    const activity = activityForVenue(v.id);
     const tier = specialIcon ? null : getVenueTier(areaRank);
     const rankStyle = tier === 'top10' ? getRankStyle(areaRank) : null;
 
@@ -1214,9 +1220,8 @@ export default function WadUp() {
 
     if (specialIcon) {
       contentEl.className = `wu-pin ${zoomClass} wu-pin-emoji`;
-      const iconSpan = document.createElement('span');
-      iconSpan.className = 'wu-emoji-icon';
-      iconSpan.textContent = specialIcon;
+      const iconSpan = foodIconElement(specialIcon);
+      iconSpan.className = wadupView && hotDealsEnabled ? 'wu-emoji-icon wu-map-venue-glyph' : 'wu-emoji-icon';
       contentEl.appendChild(iconSpan);
     } else if (tier === 'discovery') {
 
@@ -1225,7 +1230,7 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible';
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
 
-      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (activityForVenue(v.id) ? venueEmoji(v) : null));
+      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (activity ? venueEmoji(v) : null));
       const dot = document.createElement(chosenEmoji ? 'span' : 'div');
       dot.className = chosenEmoji ? 'wu-bar-discovery-emoji' : 'wu-discovery-dot';
       if (chosenEmoji) {
@@ -1237,13 +1242,13 @@ export default function WadUp() {
       contentEl.appendChild(dot);
     } else {
       contentEl.className = `wu-pin ${zoomClass}`;
-      if (isLiveEvent) contentEl.classList.add('wu-pin-live');
+      if (isLiveEvent && !hotDealsEnabled) contentEl.classList.add('wu-pin-live');
       const pill = document.createElement('div');
       pill.className = 'wu-pill';
       pill.style.background = rankStyle.bg;
       pill.style.boxShadow = rankStyle.shadow;
 
-      if (eventsChipActive && todayEvent) {
+      if (!hotDealsEnabled && eventsChipActive && todayEvent) {
         const badgeEl = document.createElement('span');
         if (isLiveEvent) {
           badgeEl.className = 'wu-live-music-note';
@@ -1253,7 +1258,8 @@ export default function WadUp() {
           badgeEl.textContent = getEventIcon(todayEvent.event_type);
         }
         pill.appendChild(badgeEl);
-      } else if (topBadge && !cats.includes('restaurant')) {
+      } else if (!(eventsChipActive && todayEvent) && topBadge && !cats.includes('restaurant') &&
+                 !(activity && ['live','event_today'].includes(topBadge.id))) {
         const badgeEl = document.createElement('span');
         badgeEl.className = topBadge.id === 'live' ? 'wu-badge wu-badge-live' : 'wu-badge';
         badgeEl.textContent = topBadge.icon;
@@ -1319,7 +1325,7 @@ export default function WadUp() {
     // the selected day (see getVenueEventForDay above) — venue_events has no
     // NOT NULL on performer (most scraped rows never get one), hence the guard.
     const eventPopupHtml = (eventsChipActive && todayEvent) ? `
-        ${todayEvent.performer ? `<div class="popup-performer">${isLiveEvent ? '<span class="wu-live-music-note">🎵</span>' : getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
+        ${todayEvent.performer ? `<div class="popup-performer">${getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
@@ -1362,7 +1368,7 @@ export default function WadUp() {
     });
     const overlayAnchor = specialIcon ? 'center' : tier === 'discovery' ? 'top' : 'bottom';
     const overlay = makeOverlay(pos, el, map, overlayAnchor);
-    if (tier === 'top10' && (cats.includes('restaurant') || activityForVenue(v.id)) && !eventsChipActive) {
+    if (tier === 'top10' && (cats.includes('restaurant') || activity) && !eventsChipActive) {
       overlay.__fixedEmojiLabel = true;
       el.classList.add('wu-ranked-emoji-label');
     }
@@ -1403,7 +1409,7 @@ export default function WadUp() {
       handlePinInteraction(v.id);
     });
     mapMarkers.current[v.id] = { marker };
-    if (tier === 'top10' && (cats.includes('restaurant') || activityForVenue(v.id)) && !eventsChipActive) {
+    if (tier === 'top10' && ((!eventsChipActive && (cats.includes('restaurant') || activity)) || (hotDealsEnabled && todayEvent))) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
       // The emoji is a child of the same wrapper, not a separate OverlayView.
       const emojiShell = document.createElement('div');
@@ -1417,7 +1423,7 @@ export default function WadUp() {
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
-      overlay.__attachedEmojiShell = emojiShell;
+      if (!eventsChipActive) overlay.__attachedEmojiShell = emojiShell;
     }
     overlays.current[v.id] = overlay;
 
@@ -1576,13 +1582,13 @@ export default function WadUp() {
 
     if (showName) {
       contentEl.className = `wu-pin ${zoomClass}`;
-      if (isLiveEvent) contentEl.classList.add('wu-pin-live');
+      if (isLiveEvent && !hotDealsEnabled) contentEl.classList.add('wu-pin-live');
       const pill = document.createElement('div');
       pill.className = 'wu-pill';
       pill.style.background = rankStyle.bg;
       pill.style.boxShadow = rankStyle.shadow;
 
-      if (eventsChipActive && todayEvent) {
+      if (!hotDealsEnabled && eventsChipActive && todayEvent) {
         const badgeEl = document.createElement('span');
         if (isLiveEvent) {
           badgeEl.className = 'wu-live-music-note';
@@ -1592,7 +1598,7 @@ export default function WadUp() {
           badgeEl.textContent = getEventIcon(todayEvent.event_type);
         }
         pill.appendChild(badgeEl);
-      } else if (flameEmoji) {
+      } else if (!(eventsChipActive && todayEvent) && flameEmoji) {
         const badgeEl = document.createElement('span');
         badgeEl.className = 'wu-badge';
         badgeEl.textContent = flameEmoji;
@@ -1628,14 +1634,13 @@ export default function WadUp() {
     } else {
       // Same discovery tier, zoom scaling and label rules as restaurants;
       // the only visual difference is an emoji instead of a blue dot.
-      contentEl.className = 'wu-pin-discovery visible wu-bar-discovery';
+      const wadupVenue = hotDealsEnabled && activeCategoryRef.current === 'wadup';
+      contentEl.className = 'wu-pin-discovery visible wu-bar-discovery' + (wadupVenue ? ' '+zoomClass : '');
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
-      const emoji = document.createElement('span');
-      emoji.className = 'wu-bar-discovery-emoji';
-      const selectedBarEmoji = venueMapEmoji(v, '🍺');
-      if (selectedBarEmoji === 'winged-burger') emoji.appendChild(foodIconElement(selectedBarEmoji));
-      else emoji.textContent = selectedBarEmoji;
-      emoji.style.cssText = 'font-size:calc(var(--wu-dot-size, 8px) * 1.5);line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));';
+      const emoji = foodIconElement(venueMapEmoji(v, '🍺'));
+      emoji.className = wadupVenue ? 'wu-bar-discovery-emoji wu-map-venue-glyph' : 'wu-bar-discovery-emoji';
+      if (!wadupVenue) emoji.style.fontSize = 'calc(var(--wu-dot-size, 8px) * 1.5)';
+      emoji.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,.25))';
       contentEl.appendChild(emoji);
     }
 
@@ -1662,7 +1667,7 @@ export default function WadUp() {
 
     // Same performer/event-time block as dropVenuePin — see its comment.
     const eventPopupHtml = (eventsChipActive && todayEvent) ? `
-        ${todayEvent.performer ? `<div class="popup-performer">${isLiveEvent ? '<span class="wu-live-music-note">🎵</span>' : getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
+        ${todayEvent.performer ? `<div class="popup-performer">${getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
@@ -1701,9 +1706,11 @@ export default function WadUp() {
     });
     // Ranked nightlife pins use ONE overlay for name, arrow, and emoji.
     // No independent emoji overlay: it can drift and paint above the label.
-    if (showName && !eventsChipActive) {
-      el.classList.add('wu-ranked-emoji-label');
-      overlay.__fixedEmojiLabel = true;
+    if (showName && (!eventsChipActive || (hotDealsEnabled && todayEvent))) {
+      if (!eventsChipActive) {
+        el.classList.add('wu-ranked-emoji-label');
+        overlay.__fixedEmojiLabel = true;
+      }
       const emojiShell = document.createElement('div');
       emojiShell.className = 'wu-ranked-attached-emoji';
       emojiShell.style.cssText = 'position:relative;align-self:center;margin-top:3px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;pointer-events:auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));';
@@ -2939,7 +2946,7 @@ export default function WadUp() {
       const end = start == null ? null : start + 3 * 60 * 60 * 1000;
       if (activeDate === today && end != null && end < now) continue;
       items.push({ id: ev.id, name: ev.name, venue: ev.city || ev.address || 'Ticketmaster', lat: ev.lat, lng: ev.lng,
-        start, end, icon: ev.cat === 'sports' ? (ev.sportEmoji || '🏟️') : '🎟️', url: ev.url, live: start != null && end != null && start <= now && now <= end && activeDate === today });
+        start, end, icon: ev.cat === 'sports' && ev.sportEmoji ? ev.sportEmoji : specificEventEmoji(ev), url: ev.url, live: start != null && end != null && start <= now && now <= end && activeDate === today });
     }
     for (const ev of venueEventsRef.current) {
       if ((ev.start_time || '').slice(0, 10) !== activeDate) continue;
@@ -2952,7 +2959,7 @@ export default function WadUp() {
       items.push({ id: 'venue_' + ev.venue_id + '_' + ev.start_time + '_' + ev.title,
         name: ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event', venue: venue.name,
         lat: venue.lat, lng: venue.lng, start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null,
-        icon: EVENT_TYPE_ICON[ev.event_type] || '🎉', live: activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
+        icon: getEventIcon(ev.event_type,'🎉'), live: activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
     }
     return items.sort((a, b) => Number(b.live) - Number(a.live) ||
       (a.live && b.live ? (a.end ?? Infinity) - (b.end ?? Infinity) : (a.start ?? Infinity) - (b.start ?? Infinity)) ||

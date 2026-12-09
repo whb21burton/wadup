@@ -1,3 +1,4 @@
+import {getEventIcon} from '../lib/event-icons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyActivityIndicator,chooseActivityIndicator,isActiveHotDeal} from '../lib/hot-deals.js';
@@ -18,7 +19,7 @@ test('activity switches between the existing marker glyph and visible label with
  showName=false;
  applyActivityIndicator(marker,'trivia');
  assert.deepEqual(pill.dataset,{});
- assert.deepEqual(glyph.dataset,{activity:'trivia',activityGlyph:'🧠',activityPosition:'behind'});
+ assert.deepEqual(glyph.dataset,{activity:'trivia',activityGlyph:'🧠',activityPosition:'emoji-corner'});
  applyActivityIndicator(marker,null);
  assert.deepEqual(glyph.dataset,{});
 });
@@ -48,4 +49,13 @@ test('simultaneous activities respect Hot Deals and then the soonest active endi
  assert.equal(chooseActivityIndicator({events:[],hasDeal:false,local:null}),null);
  assert.equal(chooseActivityIndicator(input),'trivia');
  assert.equal(chooseActivityIndicator({...input,local:{date,time:'19:10'}}),'karaoke');
+});
+
+test('scheduled venue markers share activity glyphs and respect an unpublished end',()=>{
+ const event={event_type:'karaoke',start_time:'2026-12-09T20:00:00',end_time:null};
+ assert.equal(getEventIcon('karaoke'),'🎤');
+ assert.equal(getEventIcon('comedy'),'😂');
+ assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-09',time:'19:00'},scheduledKind:'karaoke'}),'karaoke');
+ assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-09',time:'20:15'}}),'karaoke');
+ assert.equal(chooseActivityIndicator({events:[event],local:{date:'2026-12-10',time:'00:01'}}),null);
 });

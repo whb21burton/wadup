@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime } from '../../lib/data';
+import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
@@ -71,16 +71,6 @@ const profileCategoryEmoji = (venue, category) => {
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const EVENT_TYPE_ICONS = {
-  live_music: '🎵',
-  trivia:     '🧠',
-  specials:   '🏷️',
-  happy_hour: '⏰',
-  dj:         '🎧',
-  comedy:     '🎤',
-  karaoke:    '🎙️',
-  other:      '🎉',
-};
 const EVENT_TYPE_LABELS = {
   live_music: 'Live Music',
   trivia:     'Trivia',
@@ -1063,7 +1053,7 @@ export default function VenuePage() {
             {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>
               {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
-                <div className="venue-activity-symbol">{({trivia:'🧠',game_night:'🎲',karaoke:'🎤',live_music:'🎵',happy_hour:'🍹',food_special:'🍽️',special_event:'🎉'})[item.kind]||'📅'}</div>
+                <div className="venue-activity-symbol">{getEventIcon(item.kind,'📅')}</div>
                 <div className="venue-activity-info"><strong>{item.title}</strong>
                   <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+item.start_time.slice(0,5):''}{item.end_time?'–'+item.end_time.slice(0,5):''}</div>
                   {item.description&&<p>{item.description}</p>}
@@ -1079,7 +1069,7 @@ export default function VenuePage() {
               <div className="venue-events-list">
                 {events.filter(ev=>!ev.canceled || canCorrectImportedEvent).map(ev => (
                   <div key={ev.id} className="venue-event-row">
-                    <span className="venue-event-icon">{EVENT_TYPE_ICONS[ev.event_type] || '🎉'}</span>
+                    <span className="venue-event-icon">{getEventIcon(ev.event_type,'🎉')}</span>
                     <div className="venue-event-info">
                       <div className="venue-event-title">
                         {ev.title}

@@ -3956,28 +3956,38 @@ html, body {
 .wu-map-photo-actions button:last-child {background:#fff000;color:black;font-weight:800;border-color:#fff000;}
 @media(max-width:600px){.venue-cover .wu-cover-edit-trigger {display:none!important;}}
 
-/* A single glyph overlays the existing marker; it never owns a hit target. */
+/* The WADUP view gives venue glyphs the same zoom scale across venue types. */
+.wu-pin-wrapper .wu-map-venue-glyph { font-size: 22px; }
+.wu-pin-wrapper .zoom-mid .wu-map-venue-glyph { font-size: 19px; }
+.wu-pin-wrapper .zoom-far .wu-map-venue-glyph { font-size: 16px; }
+.wu-map-venue-glyph > img { max-width: 1.25em; max-height: 1em; }
+
+/* One bare activity glyph on the visible marker; it has no separate hit area. */
 .wu-pin-wrapper [data-activity-position]::after {
   content: attr(data-activity-glyph);
   position: absolute;
   pointer-events: none;
   line-height: 1;
 }
-.wu-pin-wrapper [data-activity-position="behind"] { position: relative; isolation: isolate; }
+.wu-pin-wrapper [data-activity-position="behind"],
+.wu-pin-wrapper [data-activity-position="emoji-corner"] { position: relative; isolation: isolate; }
 .wu-pin-wrapper [data-activity-position="behind"]::after {
   top: 50%;
   left: 50%;
   z-index: -1;
   translate: -50% -50%;
-  font-size: 1.85em;
+  font-size: min(1.75em, 38px);
 }
-.wu-pin-wrapper [data-activity-position="corner"]::after {
+.wu-pin-wrapper [data-activity-position="corner"]::after,
+.wu-pin-wrapper [data-activity-position="emoji-corner"]::after {
   top: 0;
   right: 0;
   translate: 38% -45%;
   z-index: 1;
-  font-size: 15px;
+  font-size: 12px;
 }
+.wu-pin-wrapper [data-activity-position="emoji-corner"]::after { font-size: clamp(7px, .55em, 12px); }
+.wu-pin-wrapper .zoom-far [data-activity-position="corner"]::after { font-size: 10px; }
 .wu-pin-wrapper [data-activity="deal"]::after { animation: wadup-deal-pulse 2.8s ease-in-out infinite; }
 @keyframes wadup-deal-pulse {
   0%, 100% { scale: 1; opacity: .86; }
