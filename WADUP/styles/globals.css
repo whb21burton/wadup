@@ -3988,11 +3988,38 @@ html, body {
 }
 .wu-pin-wrapper [data-activity-position="emoji-corner"]::after { font-size: clamp(7px, .55em, 12px); }
 .wu-pin-wrapper .zoom-far [data-activity-position="corner"]::after { font-size: 10px; }
+/* Both glyphs share the corner box. Only the flame scales and pulses. */
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"]::after {
+  inline-size: 1em;
+  block-size: 1em;
+  display: grid;
+  place-content: center;
+}
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before {
+  content: '🔥';
+  position: absolute;
+  top: 0;
+  right: 0;
+  translate: 38% -45%;
+  transform: scale(1.65);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+}
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"][data-activity-position="emoji-corner"]::before {
+  font-size: clamp(7px, .55em, 12px);
+}
+.wu-pin-wrapper .zoom-far [data-activity="exceptional_happy_hour"][data-activity-position="corner"]::before { font-size: 10px; }
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"]::after { z-index: 2; }
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
 .wu-pin-wrapper [data-activity="deal"]::after { animation: wadup-deal-pulse 2.8s ease-in-out infinite; }
 @keyframes wadup-deal-pulse {
   0%, 100% { scale: 1; opacity: .86; }
   50% { scale: 1.10; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
   .wu-pin-wrapper [data-activity="deal"]::after { animation: none; }
 }

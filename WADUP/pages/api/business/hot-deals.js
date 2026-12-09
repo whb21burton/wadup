@@ -10,6 +10,7 @@ const revision=z.number().int().positive();
 const note=z.string().trim().min(10).max(1000);
 const clock=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const offerFields=z.object({
+  kind:z.enum(['general','happy_hour']).optional(),
   title:z.string().trim().min(2).max(120),
   terms:z.string().trim().min(10).max(1500),
   evidence:z.string().trim().min(10).max(2000),
@@ -53,8 +54,8 @@ export default async function handler(req,res) {
       const local=businessVenueClock(row,now);
       const confirmed=businessVenueClock(row,new Date(row.confirmed_at))?.date;
       if(!isActiveHotDeal(row,local,confirmed))return [];
-      const {id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on,origin}=row;
-      return [{id,venue_id,title,terms,regular_cents,offer_cents,weekdays,end_time,ends_on,origin}];
+      const {id,venue_id,title,terms,regular_cents,offer_cents,weekdays,start_time,end_time,ends_on,origin,kind}=row;
+      return [{id,venue_id,title,terms,regular_cents,offer_cents,weekdays,start_time,end_time,ends_on,origin,kind,local_date:local.date}];
     });
     return res.json({deals});
   }

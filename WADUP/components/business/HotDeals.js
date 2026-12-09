@@ -9,6 +9,7 @@ const time=value=>value?.slice(0,5);
 function DealTerms({deal}) {
   return <>
     <p><strong>{money(deal.offer_cents)}</strong> <del>{money(deal.regular_cents)}</del> · {discount(deal)}% off</p>
+    {deal.kind==='happy_hour'&&<p>Happy hour</p>}
     <p>{deal.terms}</p>
     {deal.starts_on&&<p>{deal.starts_on} through {deal.ends_on}{deal.weekdays.length>0&&' · '+weekdays(deal)} · {time(deal.start_time)}–{time(deal.end_time)} local time</p>}
   </>;
@@ -16,6 +17,10 @@ function DealTerms({deal}) {
 
 function OfferFields({deal,research=false}) {
   return <>
+      <label>Offer type<select name="kind" defaultValue={deal?.kind ?? 'general'}>
+        <option value="general">General offer</option>
+        <option value="happy_hour">Happy hour</option>
+      </select></label>
       <label>Offer name<input name="title" defaultValue={deal?.title} required minLength={2} maxLength={120}/></label>
       <label>Regular price ($)<input name="regular_cents" type="number" min="0.01" max="10000" step="0.01" required defaultValue={deal?.regular_cents!=null?deal.regular_cents/100:undefined}/></label>
       <label>Offer price ($)<input name="offer_cents" type="number" min="0" max="10000" step="0.01" required defaultValue={deal?.offer_cents!=null?deal.offer_cents/100:undefined}/></label>
@@ -36,7 +41,7 @@ function readOffer(form) {
     const [whole,fraction='']=String(value).split('.');
     return Number(whole)*100+Number(fraction.padEnd(2,'0'));
   };
-  const names=['title','terms','evidence','starts_on','ends_on','start_time','end_time'];
+  const names=['kind','title','terms','evidence','starts_on','ends_on','start_time','end_time'];
   const fields=Object.fromEntries(names.map(name=>[name,form.get(name)]));
   return {...fields,regular_cents:cents(form.get('regular_cents')),offer_cents:cents(form.get('offer_cents')),weekdays:form.getAll('weekdays').map(Number)};
 }

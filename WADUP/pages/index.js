@@ -305,6 +305,7 @@ export default function WadUp() {
   // the day-strip (activeDateRef), the same "load once, filter per day"
   // pattern fetchTM already uses for tm_events_cache below.
   const venueEventsRef = useRef([]);
+  const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
   const filterPinsRef = useRef(null);
   // updateAreaRanks (defined earlier in this component than dropVenuePin)
@@ -350,21 +351,30 @@ export default function WadUp() {
   const [activeSubcategory, setActiveSubcategory] = useState([]);
   const activeSubcategoryRef = useRef({});
   const [subcategoryByChip, setSubcategoryByChip] = useState({});
-  const hotDealVenues = useRef(new Set());
-  function hasActiveDeal(id) {
-    return hotDealsEnabled && hotDealVenues.current.has(id);
+  const activeOffersRef = useRef(new Map());
+  function hasActiveDeal(id, date) {
+    const offers = activeOffersRef.current.get(id) || [];
+    return hotDealsEnabled && offers.some(offer => offer.kind !== 'happy_hour'
+      ? date === localIsoDate()
+      : date === offer.local_date);
   }
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
-    if (hasActiveDeal(id)) return 'deal';
     const events=venueEventsRef.current.filter(event=>
       event.venue_id===id && markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
-    if (!events.length) return null;
+    const offers = activeOffersRef.current.get(id) || [];
+    const chip = activeCategoryRef.current;
+    const happyHours = chip === 'wadup' || chip === 'events' ? [] : happyHoursRef.current.get(id) || [];
+    if (!events.length && !offers.length && !happyHours.length) return null;
     const day=activeDateRef.current || todayIsoStr();
     const venue=venuesRef.current.find(row=>row.id===id);
     const local=venue ? businessVenueClock(venue) : null;
     const scheduledKind=getVenueEventForDay(id,day,events)?.event_type;
-    return chooseActivityIndicator({events,scheduledKind,local,selectedDate:day});
+    return chooseActivityIndicator({
+      events,scheduledKind,local,selectedDate:day,happyHours,
+      hasDeal:offers.some(offer => offer.kind !== 'happy_hour'),
+      hasExceptionalHappyHour:offers.some(offer => offer.kind === 'happy_hour' && offer.local_date === day),
+    });
   }
   useEffect(()=>{
     if (!hotDealsEnabled) return;
@@ -376,7 +386,13 @@ export default function WadUp() {
         if(response.ok)deals=(await response.json()).deals??[];
       }catch{}
       if(!alive)return;
-      hotDealVenues.current=new Set(deals.map(deal=>deal.venue_id));
+      const byVenue = new Map();
+      for (const deal of deals) {
+        if (!byVenue.has(deal.venue_id)) byVenue.set(deal.venue_id,[]);
+        byVenue.get(deal.venue_id).push(deal);
+      }
+      activeOffersRef.current = byVenue;
+      setFeedNow(Date.now());
       filterPinsRef.current?.();
     }
     loadDeals();
@@ -386,7 +402,7 @@ export default function WadUp() {
   const matchesSelectedVenue = (venue, date) => {
     const chip = activeCategoryRef.current;
     return chip === 'wadup'
-      ? (date === localIsoDate() && hasActiveDeal(venue.id)) || venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
+      ? hasActiveDeal(venue.id, date) || venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
       : venueMatchesChip(chip, venue, chip === 'events' ? [] : (activeSubcategoryRef.current[chip] || [])) &&
         (chip !== 'events' || (() => { const event = getVenueEventForDay(venue.id, date); return !!event && matchesEventSubcategories({ ...event, name: event.name || event.title || venue.name }, activeSubcategoryRef.current.events || []); })());
   };
@@ -1206,7 +1222,8 @@ export default function WadUp() {
     const specialIcon = wadupView
       ? (hotDealsEnabled ? venueEmoji(v) : getEventIcon(wadupEvent?.event_type,'🎉'))
       : isParkPin ? '🌳' : isGolfPin ? '⛳' : null;
-    const activity = activityForVenue(v.id);
+    const indicator = activityForVenue(v.id);
+    const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
     const tier = specialIcon ? null : getVenueTier(areaRank);
     const rankStyle = tier === 'top10' ? getRankStyle(areaRank) : null;
 
@@ -1230,7 +1247,7 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible';
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
 
-      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (activity ? venueEmoji(v) : null));
+      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (indicator ? venueEmoji(v) : null));
       const dot = document.createElement(chosenEmoji ? 'span' : 'div');
       dot.className = chosenEmoji ? 'wu-bar-discovery-emoji' : 'wu-discovery-dot';
       if (chosenEmoji) {
@@ -2226,6 +2243,12 @@ export default function WadUp() {
       return true;
     });
     venueEventsRef.current = [...originalRows,...extra];
+    const happyHours = new Map();
+    for (const occurrence of published?.happyHours || []) {
+      if (!happyHours.has(occurrence.venue_id)) happyHours.set(occurrence.venue_id,[]);
+      happyHours.get(occurrence.venue_id).push(occurrence);
+    }
+    happyHoursRef.current = happyHours;
     setFeedRevision(v => v + 1);
 
     const todayIso = localIsoDate(now);
@@ -2960,6 +2983,16 @@ export default function WadUp() {
         name: ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event', venue: venue.name,
         lat: venue.lat, lng: venue.lng, start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null,
         icon: getEventIcon(ev.event_type,'🎉'), live: activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
+    }
+    for (const venue of venuesRef.current) {
+      const offers = activeOffersRef.current.get(venue.id);
+      if (!offers || venue.is_hidden || !venue.live || !inside(venue.lat, venue.lng)) continue;
+      for (const offer of offers) {
+        if (offer.kind !== 'happy_hour' || offer.local_date !== activeDate) continue;
+        items.push({id:'happy_hour_'+offer.id,name:offer.title,venue:venue.name,lat:venue.lat,lng:venue.lng,
+          start:new Date(offer.local_date+'T'+offer.start_time).getTime(),
+          end:new Date(offer.local_date+'T'+offer.end_time).getTime(),icon:getEventIcon('happy_hour'),live:true});
+      }
     }
     return items.sort((a, b) => Number(b.live) - Number(a.live) ||
       (a.live && b.live ? (a.end ?? Infinity) - (b.end ?? Infinity) : (a.start ?? Infinity) - (b.start ?? Infinity)) ||

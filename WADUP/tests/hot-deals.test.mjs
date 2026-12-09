@@ -63,3 +63,39 @@ test('scheduled venue markers share activity glyphs and respect an unpublished e
  assert.equal(chooseActivityIndicator({events:[event],local:wednesday,selectedDate:'2026-12-10'}),null);
  assert.equal(chooseActivityIndicator({events:[event],local:wednesday,selectedDate:'2026-12-10',hasDeal:true}),'deal');
 });
+
+test('happy-hour clock and flame follow both approved anchors without changing the venue glyph',()=>{
+  const glyph={dataset:{},textContent:'🍔'}, pill={dataset:{},textContent:'🥈 Acropolis Grill'};
+  let showName=false;
+  const marker={querySelector(selector){
+    if(selector==='[data-activity-position]')return [glyph,pill].find(x=>x.dataset.activityPosition);
+    return selector==='.wu-pill' ? showName?pill:null : glyph;
+  }};
+  applyActivityIndicator(marker,'happy_hour');
+  assert.deepEqual(glyph.dataset,{activity:'happy_hour',activityGlyph:'🕒',activityPosition:'emoji-corner'});
+  showName=true;
+  applyActivityIndicator(marker,'happy_hour');
+  assert.deepEqual(pill.dataset,{activity:'happy_hour',activityGlyph:'🕒',activityPosition:'corner'});
+  applyActivityIndicator(marker,'exceptional_happy_hour');
+  assert.deepEqual(pill.dataset,{activity:'exceptional_happy_hour',activityGlyph:'🕒',activityPosition:'corner'});
+  showName=false;
+  applyActivityIndicator(marker,'exceptional_happy_hour');
+  assert.deepEqual(glyph.dataset,{activity:'exceptional_happy_hour',activityGlyph:'🕒',activityPosition:'emoji-corner'});
+  assert.deepEqual(pill.dataset,{});
+  assert.equal(glyph.textContent,'🍔');
+  assert.equal(pill.textContent,'🥈 Acropolis Grill');
+});
+
+test('happy hours honor the selected date, closing time and existing activity priority',()=>{
+  // Acropolis Grill weekday happy hour and Southside Social Wednesday karaoke hours in WADUP-DEV.
+  const date='2026-12-09';
+  const happyHours=[{start_time:date+'T14:00:00',end_time:date+'T18:00:00'}];
+  const select=(time,other={})=>chooseActivityIndicator({events:[],happyHours,selectedDate:date,local:{date,time},...other});
+  assert.equal(select('13:59'),'happy_hour');
+  assert.equal(select('15:00',{scheduledKind:'karaoke'}),'happy_hour');
+  assert.equal(select('18:00'),null);
+  assert.equal(select('15:00',{events:[{event_type:'trivia',start_time:date+'T14:00',end_time:date+'T19:00'}]}),'trivia');
+  assert.equal(select('20:00',{scheduledKind:'karaoke'}),'karaoke');
+  assert.equal(select('15:00',{hasExceptionalHappyHour:true,hasDeal:true}),'exceptional_happy_hour');
+  assert.equal(select('15:00',{hasExceptionalHappyHour:true,selectedDate:'2026-12-10'}),null);
+});

@@ -389,7 +389,7 @@ export function isVenueOpenNow(hours) {
 export function getVenueBadges(v, isTrending, isBestRated, hasEventToday) {
   const badges = [];
   if (v.has_live_music_today) badges.push({ id: 'live',       icon: '🔴', label: 'Live Now' });
-  if (v.has_happy_hour_today) badges.push({ id: 'happy_hour', icon: '⏰', label: 'Happy Hour' });
+  if (v.has_happy_hour_today) badges.push({ id: 'happy_hour', icon: '🕒', label: 'Happy Hour' });
   if (v.has_specials_today)   badges.push({ id: 'specials',   icon: '🏷️', label: 'Specials' });
   if (hasEventToday)          badges.push({ id: 'event_today',icon: '🎫', label: 'Event Today' });
   if (isVenueOpenNow(v.hours))badges.push({ id: 'open_now',   icon: '🟢', label: 'Open Now' });

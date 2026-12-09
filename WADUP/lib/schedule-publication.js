@@ -39,11 +39,11 @@ export function scheduleOccurrenceIsPublic(item, occurrence, local, activation, 
   return !occurrence.end || local.time < occurrence.end;
 }
 
-export function calendarMapEvents(items, venues, firstDate, now, activation, venueClock) {
+export function calendarMapEvents(items, venues, firstDate, now, activation, venueClock, acceptsKind = isScheduledEventKind) {
   const byVenue = new Map(venues.map(venue => [venue.id,venue]));
   return items.flatMap(item => {
     const venue = byVenue.get(item.venue_id);
-    if (!venue || !isScheduledEventKind(item.kind)) return [];
+    if (!venue || !acceptsKind(item.kind)) return [];
     const local = venueClock(venue,now);
     const confirmed = item.verified_at ? venueClock(venue,new Date(item.verified_at))?.date : null;
     return Array.from({length:7},(_,offset) => shiftScheduleDate(firstDate,offset))

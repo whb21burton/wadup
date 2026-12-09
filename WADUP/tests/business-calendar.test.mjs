@@ -115,6 +115,8 @@ test('the existing Events feed receives timed organized activities and excludes 
   const published=calendarMapEvents(fixtures,[{id:'v'}],date,new Date(),'2026-12-01',()=>({date,time:'10:00'}));
   assert.deepEqual(published.map(event=>event.event_type),['trivia','comedy','watch_party']);
   assert.ok(published.every(event=>event.start_time===date+'T19:00:00'));
+  const hours = calendarMapEvents(fixtures,[{id:'v'}],date,new Date(),'2026-12-01',()=>({date,time:'10:00'}),kind=>kind==='happy_hour');
+  assert.deepEqual(hours.map(event=>event.event_type),['happy_hour']);
 });
 
 test('monthly and alternating recurrences honor local dates, multiple weekdays and stored overrides',()=>{

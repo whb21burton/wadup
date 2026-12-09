@@ -1,6 +1,6 @@
 const icons = {
   live_music:'🎵', trivia:'🧠', karaoke:'🎤', comedy:'😂', game_night:'🎲',
-  dj:'🎧', happy_hour:'🍹', food_special:'🍽️', specials:'🏷️', activities:'🎳',
+  dj:'🎧', happy_hour:'🕒', food_special:'🍽️', specials:'🏷️', activities:'🎳',
   sports_game:'🏟️', sports:'🏆', watch_party:'📺', event:'🎫', special_event:'🎉',
   themed_party:'🎉', other:'🎉', farmers_market:'🧑‍🌾', festival:'🎪', art:'🎨',
 };
