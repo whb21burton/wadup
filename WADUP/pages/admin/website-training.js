@@ -91,13 +91,13 @@ export default function WebsiteAgentTraining(){
           <summary>{check.label} · {check.status==='matched'?'Matched':'Needs review'}</summary>
           <p><strong>Found</strong> {check.found}</p>
           <p><strong>Expected</strong> {check.expected}</p>
-          <p><strong>Evidence</strong> <a href={run.path.at(-1).url} target="_blank" rel="noreferrer">{check.section}</a></p>
+          <p><strong>Evidence</strong> <a href={check.url??run.path.at(-1).url} target="_blank" rel="noreferrer">{check.section}</a></p>
           {check.handoff&&<p><strong>Specialist handoff</strong> {check.handoff}</p>}
         </details>)}
         <p>{run.review} {run.repeatedMentions} repeat schedule mentions suppressed.</p>
         <h2>Proposed reusable lesson</h2>
         <p>{run.lesson}</p>
-        <button type="button" disabled={busy} onClick={()=>{setKind('lesson');setStrategy('exact_branch');setNote(run.lesson);}}>Review this lesson</button>
+        {run.strategy&&<button type="button" disabled={busy} onClick={()=>{setKind('lesson');setStrategy(run.strategy);setNote(run.lesson);}}>Review this lesson</button>}
       </>}
       {venue&&!run&&<p>Awaiting a supervised training run.</p>}
       {venue&&<section>
