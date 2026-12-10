@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {collectVenueResearch} from '../lib/fresh-website-research.js';
+import {navigateVenueWebsite} from '../lib/website-navigation.js';
+
+const root='https://venue.example';
+const schedule='https://calendar.example/venue/live';
+const venue={id:'pilot',timeZone:'America/New_York',officialHosts:['venue.example'],aliases:['Pilot']};
+const embedded={
+  access:'permitted',format:'ical',channel:'embedded',
+  body:['BEGIN:VCALENDAR','BEGIN:VEVENT','SUMMARY:Test jazz','DTSTART;TZID=America/New_York:20261211T193000',
+    'DTEND;TZID=America/New_York:20261211T210000','END:VEVENT','END:VCALENDAR'].join('\r\n'),
+};
+const directory={
+  [root+'/']:{status:'permitted',links:[{label:'Cleveland',href:'/cleveland'},{label:'Dunlap',href:'/dunlap'}]},
+  [root+'/cleveland']:{status:'permitted',branchVerified:true,links:[
+    {label:'Reservations',href:'/book'},{label:'Calendar widget',href:schedule,channel:'embedded'},
+    {label:'FAQ',href:'/faq'},{label:'External Event',href:'https://external.example/events'}]},
+  [root+'/faq']:{status:'permitted',document:{access:'permitted',format:'notes',channel:'site',observations:[]}},
+  [schedule]:{status:'permitted',document:embedded},
+};
+const nav={homepage:root+'/',location:'Cleveland',allowedOrigins:[root,'https://calendar.example'],visit:async url=>directory[url],
+  lessons:[{strategy:'check_embeds'},{strategy:'check_faq'}],maxPages:4};
+
+test('baseline identifies a branch within the existing behavior',async()=>{
+ const result=await navigateVenueWebsite(nav);
+ assert.equal(result.branch,root+'/cleveland');
+ assert.equal(result.paths.length,2);
+ assert.deepEqual(result.documents,[]);
+});
+test('fresh supervised acquisition follows an approved calendar after branch verification',async()=>{
+ const result=await collectVenueResearch({...nav,venue,checkedOn:'2026-12-09'});
+ assert.equal(result.branch,root+'/cleveland');
+ assert.ok(result.paths.some(page=>page.url===schedule));
+ assert.ok(!result.paths.some(page=>page.url.includes('external')||page.url.endsWith('dunlap')));
+ assert.deepEqual(result.findings.events.map(event=>[event.title,event.date,event.time]),[['Test jazz','2026-12-11','19:30']]);
+});
+test('unapproved documents never enter the normalizer when collected after identity',async()=>{
+ const result=await collectVenueResearch({...nav,venue,checkedOn:'2026-12-09',visit:async url=>
+  url===schedule?{status:'permitted',document:{...embedded,access:'restricted'}}:directory[url]});
+ assert.equal(result.findings.events.length,0);
+});

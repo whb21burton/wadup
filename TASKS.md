@@ -39,6 +39,13 @@ The original production experience at `f068691` is the historical design baselin
 - [x] Rehearsed 11 role receipts with sourced facts from Chattanooga, Cleveland and Dunlap. One interrupted receipt recovered and two schedules remained held. Exercised all six roles, coverage, retries and emergency stop using local simulation and rolled-back DEV transactions. The current DEV cap was already below the shared ledger's 100 attempts. The production and DEV public venue counts and worker controls were not changed by the rehearsal.
 - [ ] Connect scheduled planning to fresh licensed source acquisition. Rehearse the hosted worker under its configured limit, a physical restart, and signed-in desktop/mobile admin flows. Audit all privileged event and discovery feeds for chain exclusions and measure independent web recall across embedded calendars, image-only events and other formats. No unattended or next-territory activation.
 
+## Chattanooga real-world acceptance increment
+
+- [x] Discovered four private venue candidates in Chattanooga, Cleveland and Dunlap, sourced the Dunlap Cruise-In from its organizer, verified a Cleveland deli opening, and recorded the Chattanooga Ruth's Chris closure as a date exception to daily happy hour. No listings or approvals were published.
+- [x] Changed the supervised researcher to continue from a verified branch into approved calendar, specials and document links. The Puckett's Chattanooga holdout went from zero complete showtimes in two calls to two verified showtimes in four calls for its Dec 11–12 window. Added adapter tests for approved embedded calendars and denied inputs.
+- [x] Closed three direct event-feed visibility gaps in DEV and added exact-match suppression to the DEV provider proxy. Anonymous rollback probes verified exclusion, a same-name control and restoration that preserves independent hides.
+- [ ] Hosted dispatch remains gated by the shared ledger (100 used of 12 allowed). Do not clear or increase it. Follow the [acceptance and onboarding runbook](WADUP/docs/chattanooga-acceptance.md) to verify actual restart, scheduled source execution, signed-in admin flows and wider source recall before enabling unattended operation.
+
 ## Integration readiness and release approval
 
 ### Production approval gates

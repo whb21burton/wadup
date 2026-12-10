@@ -1,5 +1,24 @@
 import {performance} from 'node:perf_hooks';
 import {rehearseRegionalRole} from '../lib/regional-agent-rules.js';
+import {collectVenueResearch} from '../lib/fresh-website-research.js';
+
+function websiteReceipt(outcome){
+  const findings=outcome.holds.slice(0,12);
+  const sourceChecked=outcome.coverage.some(source=>source.status==='checked');
+  const needsSchedule=findings.some(item=>item.route==='schedule_and_deals');
+  return {reason:'source_evidence',status:sourceChecked?'completed':'held',sourceChecked,needsSchedule,
+    findings,events:outcome.events.length,series:outcome.series.length,duplicates:outcome.suppressedDuplicates,
+    reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),cancellations:outcome.cancellations.slice(0,8)}};
+}
+
+async function acquireRegionalReceipt(job,visitReviewedPage){
+  if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);
+  if(!visitReviewedPage)return {status:'held',reason:'reviewed_acquisition_transport_required'};
+  const {visit:_ignored,...options}=job.input.acquisition;
+  const trace=await collectVenueResearch({...options,visit:(url,context)=>visitReviewedPage(job,url,context)});
+  const result=websiteReceipt(trace.findings);
+  return {...result,path:trace.paths,browseMs:trace.elapsedMs};
+}
 
 export function prepareRegionalReceipt(job){
   const input=job.input;
@@ -9,14 +28,8 @@ export function prepareRegionalReceipt(job){
   const outcome=rehearseRegionalRole(job.role,input);
   const result={status:outcome.result==='held'?'held':'completed',reason:outcome.reason};
   switch(job.role){
-    case 'website_research': {
-      const findings=outcome.holds.slice(0,12);
-      const sourceChecked=outcome.coverage.some(source=>source.status==='checked');
-      const needsSchedule=findings.some(item=>item.route==='schedule_and_deals');
-      return {...result,status:sourceChecked?'completed':'held',sourceChecked,needsSchedule,
-        findings,events:outcome.events.length,series:outcome.series.length,duplicates:outcome.suppressedDuplicates,
-        reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),cancellations:outcome.cancellations.slice(0,8)}};
-    }
+    case 'website_research':
+      return websiteReceipt(outcome);
     case 'venue_discovery':
     case 'maintenance':
       return {...result,sourceChecked:input.permissionVerified===true,keepHidden:outcome.keepHidden??false};
@@ -32,7 +45,7 @@ export function prepareRegionalReceipt(job){
   }
 }
 
-export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,report=async()=>{}}){
+export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,report=async()=>{}}){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Choose a supervised regional limit from 1 to 100');
   const elapsed=performance.now(),cpu=process.cpuUsage();
   const metrics={processed:0,expired:0,recovered:0,failed:0,held:0,externalRequests:0};
@@ -62,7 +75,7 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
     if(stopped)return {stopped:true,metrics};
     if(!job)break;
     let receipt;
-    try{receipt=prepareRegionalReceipt(job);}
+    try{receipt=await acquireRegionalReceipt(job,visitReviewedPage);}
     catch{receipt={status:'failed',reason:'evidence_processing_failed'};}
     if(Buffer.byteLength(JSON.stringify(receipt))>28000)receipt={status:'held',reason:'receipt_requires_smaller_evidence_packet'};
     const item={lease:job.lease,receipt};
