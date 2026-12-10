@@ -13,6 +13,10 @@ WADUP is an existing application. The owner's existing design decisions take pre
 - Maintain `TASKS.md` with outstanding tasks and completed work. Record verification for completed development work.
 - Continue through authorized tasks without repeatedly requesting permission.
 
+## Approved mobile map baseline
+
+The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. Preserve the glowing WADUP header, category positions and original white and yellow styling, attached dropdown arrows and dropdown styling, bottom safe-area date placement, colors, typography, and overall mobile layout. Changes to any of these require the owner's explicit approval. Keep Food Raters in Account and keep Happening Today conditional on having content.
+
 ## WADUP deployment and owner review
 
 - wadup.app is production. Changes to production require separate owner authorization.
