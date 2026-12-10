@@ -30,9 +30,7 @@ No candidates were imported. No chain status was inferred from a park or event l
 ## Tests at the participation boundary
 
 1. After a new Eastern-day bucket has headroom, open dev.wadup.app on the mini PC. Sign in with the existing DEV super-admin account through the usual flow, then open Admin → Agent Command Center. Navigate to Training Center and return to Chain Management. On iPhone, sign into the same DEV account and review those same pages. No privilege change is needed.
-2. Use the existing approved supervised device workflow and short expiration window. Resume only Chattanooga and the two pilot assignments for the duration of the test. From the WADUP folder, run `node scripts/venue-research-worker.mjs --regional-supervised PRIVATE_STATE_DIR 12` in the existing protected current-user worker directory.
-3. With the rehearsal operator, interrupt a job after its receipt is staged. Save your work and choose Windows Start → Power → Restart. After signing back into Windows, rerun the same command with the same protected state directory and a still-valid supervised credential.
-4. Verify the receipt is replayed once, its handoff is not duplicated, and the staged receipt clears only after acknowledgement. Record actual CPU and memory. Use Emergency Stop, verify the next claim or source reservation is denied, then return worker and territory to OFF/paused. Existing verified visuals, rankings and production remain unchanged.
+2. Use the supervised dispatch and checkpoint procedure below once a new Eastern ledger bucket has headroom.
 
 ## Knoxville proposal
 
@@ -76,3 +74,33 @@ Record one row per day and territory area with the following fields.
 - The [Headliner embed](https://headliner.guide/chattanooga/feeds) rendered six showtimes. Three of the [Chattanooga Ballet's four Nutcracker performances](https://www.chaballet.org/tickets) matched the embed, including separate December 12 matinee and evening shows. The December 13 matinee was outside the six-row preview. Bounded recall for this production was 3/4 with zero duplicate or incorrect Nutcracker rows observed. Use the organizer and each showtime's official booking link for completeness. Other rows in the embed were outside this comparison.
 - The [City of Dunlap flyer](https://dunlaptn.gov/wp-content/uploads/2026/11/arthur-christmas.png) identified Arthur Christmas, Harris Park, December 5, 2026 and the sequence after the parade. The [municipal page](https://dunlaptn.gov/) provides 4:30 p.m. for the parade only. Leave screening start time, pricing and ticket link unset. The event has passed. Retain this as an evaluation case without copying the flyer into WADUP.
 - These were supervised browser observations. The packaged worker still needs separate live evaluation for autonomous rendering, image-text acquisition and calendar completeness.
+
+## First hosted dispatch and Windows restart checkpoint
+
+Before opening a window, confirm the new Eastern bucket has headroom, DEV remains on the 12-claim tier, automatic public fact publication is off, and there is no other worker running. Use Venue Research → Mini-PC worker for the existing two-hour supervised window and 24-hour device credential. Keep the credential in the protected current-user context. The same device ID, token and state directory are needed across the restart. A replacement device cannot replay the prior device's receipt.
+
+- Resume the scoped Chattanooga roles for this run. Let the Manager plan its due daily Dunlap Chamber calendar and weekly Church Street Deli maintenance sources. Use the Command Center's evidence queue to add a private Puckett's job with the payload below. Verify the role and proof sources before opening the supervised session.
+- The first live launch from the repository's WADUP directory uses `node scripts/venue-research-worker.mjs --regional-supervised "<private state directory>" 1 --restart-checkpoint`.
+- Request the physical restart only when the process has exited, its JSON result shows `restartCheckpoint: true`, and DEV has recorded the lease exactly once while `regional-unsent-receipt.json` still exists locally. Save other work, choose Windows Start → Power → Restart, and sign in to the same Windows account. Resume promptly within the existing supervised window. Restore the same credential through the local protected setup, never through chat or source URLs.
+- Replay with `node scripts/venue-research-worker.mjs --regional-supervised "<private state directory>" 1`. Confirm `metrics.recovered=1`, the acknowledgement says `replayed: true` in the private observations file, and the pending spool clears. Comparing before and after, expect zero new claims, zero new site requests and no duplicate handoff for the replay. A restarted process gets its own CPU, elapsed and peak RSS measurements.
+- Run the remaining roles with the available daily claims. Use Emergency stop in Venue Research and verify a subsequent supervised launch stops at heartbeat without a new claim or website reservation. Restore roles to paused, verify worker OFF and revoke the test credential.
+
+Private website job
+
+```json
+{
+  "area": "chattanooga",
+  "subject": "Puckett’s Chattanooga live music",
+  "sourceUrl": "https://www.puckettsrestaurant.com/chattanooga",
+  "role": "website_research",
+  "inputs": {
+    "website_research": { "sourceScope": "pucketts-chattanooga" }
+  }
+}
+```
+
+Preflight confirmed three configured fresh-source scopes. Venue Discovery does not yet have a packaged live scope. Categorization needs a supported evidence input and Manager-created calendar jobs currently place those handoffs on hold if their inputs are absent. Church Street Deli's live maintenance path checks an already-known opening, so that result is a freshness check rather than a new business discovery. Keep these limitations explicit in the role-by-role scorecard. The [Dunlap Chamber directory](https://www.sequatchie.com/directory/) offers rural leads to reconcile against DEV and official business sources. Directory membership alone cannot confirm eligibility, operating status, chain status or permission to republish.
+
+For the Website Research Agent, use [Puckett’s Chattanooga branch](https://www.puckettsrestaurant.com/chattanooga) as the starting point and its [full music calendar](https://www.puckettsrestaurant.com/chattanooga/music) as the held-out reference. The December 11–27 reference includes Jason Lyles Duo, Justin & Tab, The Briars, Jessamyn Rains, and Josh Driver. Compare the five individual dates and the shown 7:30–9 p.m. Eastern time windows. A branch summary and full calendar may repeat the same performer and showtime. Capture a proposed reusable lesson to prefer the date and time in the event block over a heading suffix and collapse duplicate showtimes across the summary and calendar. Flag contradictions and distinguish a dining reservation link from a ticket link. Score the deployed worker output before attributing results to a lesson.
+
+For the seven-day pilot, prioritize incomplete existing venues and actionable schedules, then current community events and rural venue leads. Record each distinct, independently verified new or materially revised fact, recurring series, dated showtime, or eligible venue once. Record checks without new information, incomplete holds, failures and replays separately. Calculate useful items per elapsed hour, per new lease and per actual website request. Report unavailable denominators as unavailable and reconcile request attempts with reservations and accepted reads. Compare tier options only after reviewing actual yield, limiting resource and handoff demand. An increase in job claims changes neither provider nor inference budgets.

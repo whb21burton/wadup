@@ -97,10 +97,13 @@ export async function workOnce({mode,limit,client,readPending,recordPending,clea
 }
 
 async function main(){
-  const [flag,workDir,maximum]=process.argv.slice(2);
+  const [flag,workDir,maximum,checkpoint,...extra]=process.argv.slice(2);
   const mode={'--supervised':'supervised','--scheduled':'scheduled','--regional-supervised':'supervised'}[flag];
   const pipeline=flag==='--regional-supervised'?'regional':'venue';
-  if(!mode||!workDir)throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled|--regional-supervised PRIVATE_STATE_DIR [limit]');
+  const restartCheckpoint=checkpoint==='--restart-checkpoint'&&pipeline==='regional';
+  if(!mode||!workDir||extra.length||(checkpoint&&!restartCheckpoint)){
+    throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled|--regional-supervised PRIVATE_STATE_DIR [limit] [--restart-checkpoint (regional only)]');
+  }
   const folder=resolve(workDir);
   const prefix=pipeline==='regional'?'regional-':'';
   const pending=resolve(folder,prefix+'unsent-receipt.json');
@@ -117,7 +120,7 @@ async function main(){
   const client=createWorkerClient({...secret,pipeline});
   const transport=pipeline==='regional'?createReviewedTransport({client}):null;
   const result=await execute({
-    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client,transport,
+    mode,restartCheckpoint,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client,transport,
     readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
     clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
     // Durable evidence is stored server-side. The supervised audit also keeps a local copy.

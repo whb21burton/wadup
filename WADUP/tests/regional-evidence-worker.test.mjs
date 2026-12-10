@@ -55,3 +55,24 @@ test('website conflicts become bounded Schedule and Deals handoffs, with no appr
   const held=prepareRegionalReceipt({role:'schedule_and_deals',input:{},handoff:{needsSchedule:true,findings:[{reason:'conflicting_happy_hour_terms'}]}});
   assert.deepEqual(held,{status:'held',reason:'website_schedule_conflict',findings:[{reason:'conflicting_happy_hour_terms'}]});
 });
+
+test('restart checkpoint keeps the first acknowledged receipt on disk and exits before another claim',async()=>{
+  const calls=[];
+  let staged;
+  const result=await workRegionalOnce({limit:12,restartCheckpoint:true,readPending:async()=>null,
+    client:async(action,data)=>{
+      calls.push(action);
+      if(action==='heartbeat')return ready;
+      if(action==='claim')return {job:{lease:id,role:'local_events',input:{events:[event]}}};
+      if(action==='finish'){
+        assert.deepEqual(data,staged);
+        return {recorded:true};
+      }
+      assert.fail(action);
+    },
+    recordPending:async data=>{staged=data;},clearPending:async()=>assert.fail('Retain the acknowledged receipt')});
+  assert.deepEqual(calls,['heartbeat','claim','finish','heartbeat']);
+  assert.equal(result.restartCheckpoint,true);
+  assert.equal(result.metrics.processed,1);
+  assert.ok(result.metrics.peakRssBytes>0);
+});

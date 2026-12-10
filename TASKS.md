@@ -475,3 +475,11 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Inspected the live Headliner six-row calendar embed and Dunlap image-only flyer. The embed showed three of four organizer-listed Nutcracker showtimes; both Saturday times remained distinct. The flyer identifies the December 5 screening of Arthur Christmas at Harris Park after the parade, with no exact screening time. This is supervised source evidence. Packaged-worker rendered calendar and image extraction remain unverified.
 - [x] Prepared the seven-day pilot measurements and final activation checklist in [the Chattanooga runbook](WADUP/docs/chattanooga-activation.md).
 - [ ] After genuine Eastern rollover, run one scoped hosted rehearsal, stage a receipt, restart the physical mini PC, verify recovery and emergency stop, and record actual CPU/RSS and source usage. Complete signed-in Edge and physical iPhone acceptance. No activation or Knoxville work pending those checks and explicit approval.
+
+
+### First supervised hosted dispatch preparation
+
+- [x] Confirmed the December 10 Eastern bucket still has 100 legacy and zero regional claims against the active 12. Worker OFF, publication OFF, regional queue empty, no live device. The next bucket starts December 11 at midnight Eastern.
+- [x] Added a supervised CLI checkpoint that exits after one real receipt is acknowledged and preserves the spool for same-device replay after Windows restart. Added peak process RSS and a regression test. The full Node suite passed 114 tests.
+- [x] Prepared the private Puckett's scoped packet, five-show reference, exact Windows restart gate, and pilot yield measures in the Chattanooga runbook. Confirmed the Manager can plan the two configured cadence sources. Independent Discovery acquisition and live evidence handoffs still need acceptance.
+- [ ] Run the live rehearsal after rollover. Complete the physical restart, replay, emergency stop, signed-in desktop and iPhone acceptance and real measurements before recommending a capacity increase.

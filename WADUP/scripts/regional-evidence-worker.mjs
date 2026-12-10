@@ -61,14 +61,14 @@ export function prepareRegionalReceipt(job){
   }
 }
 
-export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,report=async()=>{}}){
+export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,restartCheckpoint=false,report=async()=>{}}){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Choose a supervised regional limit from 1 to 100');
   const elapsed=performance.now(),cpu=process.cpuUsage();
   const metrics={processed:0,expired:0,recovered:0,failed:0,held:0,externalRequests:0};
   function finishMetrics(){
     const usage=process.cpuUsage(cpu);
     if(transport)Object.assign(metrics,{externalRequests:transport.metrics.requests,acceptedBodyBytes:transport.metrics.bytes});
-    Object.assign(metrics,{elapsedMs:Math.round(performance.now()-elapsed),cpuMs:(usage.user+usage.system)/1000,rssBytes:process.memoryUsage().rss});
+    Object.assign(metrics,{elapsedMs:Math.round(performance.now()-elapsed),cpuMs:(usage.user+usage.system)/1000,rssBytes:process.memoryUsage().rss,peakRssBytes:process.resourceUsage().maxRSS*1024});
     return metrics;
   }
   const ready=await client('heartbeat',{metrics});
@@ -86,8 +86,9 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
       if(item.receipt.status==='held')metrics.held++;
     }
     await report({item,answer,recovered});
-    await clearPending();
-    return true;
+    const checkpoint=restartCheckpoint&&!recovered&&answer.recorded===true;
+    if(!checkpoint)await clearPending();
+    return {checkpoint};
   }
 
   const pending=await readPending();
@@ -103,7 +104,13 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
     if(Buffer.byteLength(JSON.stringify(receipt))>28000)receipt={status:'held',reason:'receipt_requires_smaller_evidence_packet'};
     const item={lease:job.lease,receipt};
     await recordPending(item);
-    if(!await submit(item,false))return {stopped:true,metrics:finishMetrics()};
+    const submitted=await submit(item,false);
+    if(!submitted)return {stopped:true,metrics:finishMetrics()};
+    if(submitted.checkpoint){
+      finishMetrics();
+      await client('heartbeat',{metrics});
+      return {stopped:true,restartCheckpoint:true,metrics};
+    }
   }
 
   finishMetrics();
