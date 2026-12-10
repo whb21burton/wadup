@@ -47,8 +47,18 @@ export default async function handler(req,res){
   cursor={p_after_venue:last.venue_id,p_after_key:last.performance_key};
  }
  const venues=new Map(EVENT_VENUES.map(v=>[v.id,v]));
+ const excludedIds=new Set();
+ if(devReadEnabled&&rows.length){
+  const {data:excluded,error}=await supabaseAdmin.from('venues')
+   .select('id,name,city,state').eq('regional_excluded',true).limit(1000);
+  if(error||!Array.isArray(excluded)||excluded.length===1000)return res.status(503).json({error:'Schedule unavailable',performances:[]});
+  for(const listing of excluded){
+   const mapped=EVENT_VENUES.find(venue=>venue.legacyVenueId===listing.id)||matchEventVenue({...listing,venue_name:listing.name});
+   if(mapped)excludedIds.add(mapped.id);
+  }
+ }
  let performances=rows.flatMap(r=>{
- const v=venues.get(r.venue_id);if(!v)return [];
+ const v=venues.get(r.venue_id);if(!v||excludedIds.has(v.id))return [];
  return [{venueId:v.id,venueName:v.name,venueType:v.type,venueWebsite:v.website,location:v.location||null,city:v.city,state:v.state,name:r.name,dateStr:r.local_date,timeStr:r.local_time,officialUrl:r.official_url,lastVerifiedAt:r.last_seen_at}];
  });
  if (devReadEnabled && importedCorrectionsEnabled && performances.length) {

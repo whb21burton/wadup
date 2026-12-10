@@ -4,16 +4,18 @@ import {pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {performance} from 'node:perf_hooks';
 import {runManual} from './venue-research.mjs';
+import {workRegionalOnce} from './regional-evidence-worker.mjs';
 
 const project='abershsbvasnmexgaeje';
 const host='https://'+project+'.supabase.co';
-const workerEndpoint=host+'/rest/v1/rpc/wadup_research_worker';
+const workerEndpoints={venue:host+'/rest/v1/rpc/wadup_research_worker',regional:host+'/rest/v1/rpc/wadup_regional_worker'};
 const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const minimum={requests:0,acceptedBodyBytes:0,cpuMilliseconds:0,milliseconds:0,rssPeakSampleBytes:0};
 const parse=async path=>JSON.parse((await readFile(path,'utf8')).replace(/^\uFEFF/,''));
 const optional=async path=>parse(path).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
 
-export function createWorkerClient({id,token,publishableKey,fetcher=fetch}){
+export function createWorkerClient({id,token,publishableKey,pipeline='venue',fetcher=fetch}){
+  if(!Object.hasOwn(workerEndpoints,pipeline))throw Error('Choose a supported DEV worker pipeline');
   if(!idPattern.test(id||'')||!/^[A-Za-z0-9_-]{43}$/.test(token||'')||typeof publishableKey!=='string'||
      !/^(sb_publishable_|eyJ)/.test(publishableKey))throw Error('Missing narrowly scoped DEV worker configuration');
   if(!publishableKey.startsWith('sb_publishable_')){
@@ -22,7 +24,7 @@ export function createWorkerClient({id,token,publishableKey,fetcher=fetch}){
     if(role!=='anon')throw Error('Use only the public DEV project key');
   }
   return async(action,data={})=>{
-    const response=await fetcher(workerEndpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+    const response=await fetcher(workerEndpoints[pipeline],{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json',apikey:publishableKey,'x-wadup-worker-token':token},
       body:JSON.stringify({p_device:id,p_action:action,p_data:data}),
     });
@@ -92,12 +94,14 @@ export async function workOnce({mode,limit,client,readPending,recordPending,clea
 
 async function main(){
   const [flag,workDir,maximum]=process.argv.slice(2);
-  const mode={'--supervised':'supervised','--scheduled':'scheduled'}[flag];
-  if(!mode||!workDir)throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled PRIVATE_STATE_DIR [limit]');
+  const mode={'--supervised':'supervised','--scheduled':'scheduled','--regional-supervised':'supervised'}[flag];
+  const pipeline=flag==='--regional-supervised'?'regional':'venue';
+  if(!mode||!workDir)throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled|--regional-supervised PRIVATE_STATE_DIR [limit]');
   const folder=resolve(workDir);
-  const pending=resolve(folder,'unsent-receipt.json');
-  const latest=resolve(folder,'last-worker-run.json');
-  const archive=resolve(folder,'supervised-observations.jsonl');
+  const prefix=pipeline==='regional'?'regional-':'';
+  const pending=resolve(folder,prefix+'unsent-receipt.json');
+  const latest=resolve(folder,prefix+'last-worker-run.json');
+  const archive=resolve(folder,prefix+'supervised-observations.jsonl');
   const secret={id:process.env.WADUP_RESEARCH_WORKER_ID,token:process.env.WADUP_RESEARCH_WORKER_TOKEN,
     publishableKey:process.env.WADUP_RESEARCH_PUBLIC_KEY};
   async function atomic(path,value){
@@ -105,8 +109,9 @@ async function main(){
     await writeFile(temporary,JSON.stringify(value,null,2)+'\n');
     await rename(temporary,path);
   }
-  const result=await workOnce({
-    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client:createWorkerClient(secret),
+  const execute=pipeline==='regional'?workRegionalOnce:workOnce;
+  const result=await execute({
+    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client:createWorkerClient({...secret,pipeline}),
     readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
     clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
     // Durable evidence is stored server-side. The supervised audit also keeps a local copy.

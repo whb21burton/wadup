@@ -60,7 +60,7 @@ export function rehearseRegionalRole(role,input){
   }
   if(role==='maintenance'){
     const {change,verifiedOpen,permissionVerified,sourceUrl}=input;
-    if(!permissionVerified||!siteUrl(sourceUrl)||!['opening','closure','temporary_closure','relocation','name_change','opening_cancelled'].includes(change)){
+    if(!permissionVerified||!siteUrl(sourceUrl)||!['opening','closure','temporary_closure','relocation','name_change','opening_cancelled','availability_check'].includes(change)){
       return planned('held','source_or_change_unverified');
     }
     return planned('review',change,{keepHidden:change==='opening_cancelled'||change==='opening'&&!verifiedOpen,retainHistory:true});

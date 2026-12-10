@@ -32,6 +32,13 @@ The original production experience at `f068691` is the historical design baselin
 - [ ] Connect the six supervised role handlers to real acquisition and private receipt ingestion on the scoped mini-PC worker. The existing worker and research queue stay off. The manager currently plans due work on request; no autonomous scheduling, metered request routing or platform quota activation.
 - [ ] Implement and verify reversible venue-level exclusions through every public read path; make category proposals and coverage/discovery histories first-class admin records. Test desktop/mobile signed-in workflows, image/embedded recall, full calendar recall and improvement across multiple independent holdouts before runtime activation. Keep next-city bulk discovery disabled.
 
+## Scoped regional evidence, coverage and chain visibility
+
+- [x] DEV migrations `20261210205011` and `20261210205428` added a scoped supervised mini-PC evidence pipeline, persistent cross-role handoffs and a searchable operations panel. The worker uses the existing short-lived device credential, emergency stop, shared Eastern-day claim cap and independent restart spool. Routine vetted facts are retained privately; schedule conflicts route directly to Schedule and Deals. Category decisions are auditable without inventing a public taxonomy.
+- [x] Added town coverage records for Chattanooga, Cleveland, Benton, Charleston, Dayton, Dunlap, Jasper and Soddy-Daisy. Added explicit chain-to-venue links, individual overrides and reversible visibility. A venue's independent hide and its review, rating and photo data are preserved. Map search, direct venue reads and mapped official showtimes use the exclusion controls.
+- [x] Rehearsed 11 role receipts with sourced facts from Chattanooga, Cleveland and Dunlap. One interrupted receipt recovered and two schedules remained held. Exercised all six roles, coverage, retries and emergency stop using local simulation and rolled-back DEV transactions. The current DEV cap was already below the shared ledger's 100 attempts. The production and DEV public venue counts and worker controls were not changed by the rehearsal.
+- [ ] Connect scheduled planning to fresh licensed source acquisition. Rehearse the hosted worker under its configured limit, a physical restart, and signed-in desktop/mobile admin flows. Audit all privileged event and discovery feeds for chain exclusions and measure independent web recall across embedded calendars, image-only events and other formats. No unattended or next-territory activation.
+
 ## Integration readiness and release approval
 
 ### Production approval gates

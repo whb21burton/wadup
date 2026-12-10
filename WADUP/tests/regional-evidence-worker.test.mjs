@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createWorkerClient} from '../scripts/venue-research-worker.mjs';
+import {prepareRegionalReceipt,workRegionalOnce} from '../scripts/regional-evidence-worker.mjs';
+
+const id='00000000-0000-0000-0000-000000000001';
+const keep={lease:id,receipt:{status:'completed',reason:'community_event_evidence'}};
+const ready={enabled:true,mode:'supervised'};
+const event={venue:'Chattanooga Convention Center',title:'Holiday Market',date:'2026-12-12',start:'10:00',
+  public:true,permissionVerified:true,sourceUrl:'https://www.chattanoogamarket.com/event/holiday-market-dec12'};
+
+test('scoped worker client pins regional RPC to DEV and refuses redirects',async()=>{
+  const client=createWorkerClient({id,token:'a'.repeat(43),publishableKey:'sb_publishable_demo',pipeline:'regional',
+    fetcher:async(url,options)=>{
+      assert.equal(url,'https://abershsbvasnmexgaeje.supabase.co/rest/v1/rpc/wadup_regional_worker');
+      assert.equal(options.redirect,'error');
+      assert.equal(JSON.parse(options.body).p_action,'heartbeat');
+      return new Response(JSON.stringify(ready));
+    }});
+  assert.deepEqual(await client('heartbeat'),ready);
+});
+
+test('saved regional receipt is replayed before a new claim after restart',async()=>{
+  const calls=[];
+  const result=await workRegionalOnce({limit:2,readPending:async()=>keep,
+    client:async(action,data)=>{
+      calls.push(action);
+      if(action==='heartbeat')return ready;
+      if(action==='finish'){assert.deepEqual(data,keep);return {recorded:true,replayed:true};}
+      return {job:null};
+    },
+    recordPending:async()=>assert.fail('No new job'),clearPending:async()=>calls.push('clear')});
+  assert.deepEqual(calls,['heartbeat','finish','clear','claim','heartbeat']);
+  assert.equal(result.metrics.recovered,1);
+  assert.equal(result.metrics.externalRequests,0);
+});
+
+test('emergency stop retains any staged regional receipt and blocks further claim',async()=>{
+  let staged;
+  const actions=[];
+  const result=await workRegionalOnce({limit:3,readPending:async()=>null,
+    client:async action=>{
+      actions.push(action);
+      if(action==='heartbeat')return ready;
+      if(action==='claim')return {job:{lease:id,role:'local_events',input:{events:[event]}}};
+      if(action==='finish')return {stopped:true};
+    },
+    recordPending:async data=>{staged=data;},clearPending:async()=>assert.fail('Should retain the receipt')});
+  assert.equal(result.stopped,true);
+  assert.equal(staged.receipt.events,1);
+  assert.deepEqual(actions,['heartbeat','claim','finish']);
+});
+
+test('website conflicts become bounded Schedule and Deals handoffs, with no approval',()=>{
+  const held=prepareRegionalReceipt({role:'schedule_and_deals',input:{},handoff:{needsSchedule:true,findings:[{reason:'conflicting_happy_hour_terms'}]}});
+  assert.deepEqual(held,{status:'held',reason:'website_schedule_conflict',findings:[{reason:'conflicting_happy_hour_terms'}]});
+});

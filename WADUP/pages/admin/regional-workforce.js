@@ -3,6 +3,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import AdminSidebar from '../../components/AdminSidebar';
+import RegionalEvidencePanel from '../../components/RegionalEvidencePanel';
+import RegionalVisibility from '../../components/RegionalVisibility';
 import {getAdminRole,isSuperAdmin} from '../../lib/admin';
 import {regionalRoles} from '../../lib/territory-proposal';
 import {supabase} from '../../lib/supabase';
@@ -112,9 +114,10 @@ export default function RegionalWorkforce(){
           <button type="button" disabled={busy||!receipt.trim()} onClick={()=>run('finish_supervised',{job:lease.id,lease:lease.lease,ok:false,result:{note:receipt.trim()}})}>Record failure</button>
         </section>}
         {payload.jobs.length>0&&<ul>{payload.jobs.map(job=><li key={job.id}>{roleName[job.role]} · {job.scheduled_for} · {job.state}</li>)}</ul>}
+        <RegionalEvidencePanel request={request}/>
         <h2>Chain Management</h2>
         <label>Search chains <input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
-        <p>These rules classify new research candidates. Current public listings are reviewed separately.</p>
+        <p>Chain decisions apply only to venues explicitly assigned to that chain, and a venue decision takes precedence.</p>
         <ul>{payload.chains.filter(chain=>chain.name.toLowerCase().includes(filter.trim().toLowerCase())).map(chain=><li key={chain.id}>
           <strong>{chain.name}</strong> · {chain.status} · {chain.worldwide_locations??'Unknown worldwide count'}
           <p><label>Decision for {chain.name}{' '}
@@ -124,6 +127,7 @@ export default function RegionalWorkforce(){
             </select>
           </label></p>
         </li>)}</ul>
+        <RegionalVisibility request={request} chains={payload.chains}/>
       </>}
     </main></div>
   </>;
