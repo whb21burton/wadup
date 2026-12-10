@@ -4067,3 +4067,9 @@ html, body {
 .wu-performer-preview-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #315368}
 .wu-performer-preview-row div{min-width:0;overflow-wrap:anywhere}.wu-performer-preview-row p{margin:3px 0}
 .wu-performer-preview-row img{flex:none;width:42px;height:42px}.wu-performer-preview-row a{color:#95e4f3}
+
+.wu-performer-bubble[data-live]{position:relative;border-color:#e8827d}
+.wu-performer-bubble[data-live]::after{content:'';position:absolute;inset:0;border:2px solid #ec625d;border-radius:50%;pointer-events:none;animation:wu-performer-live-pulse 2.2s ease-in-out infinite}
+.wu-performer-bubble[data-live="confirmed"]::after{border-color:#edb49c}
+@keyframes wu-performer-live-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.wu-performer-bubble[data-live]::after{animation:none}}

@@ -1,4 +1,6 @@
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
+import {usePerformerLive} from '../components/performer-live';
+import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
 import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
@@ -413,6 +415,9 @@ export default function WadUp() {
     return (chip === 'wadup' || (chip === 'events' && matchesEventSubcategories(ev, activeSubcategoryRef.current.events || []))) &&
       (ev.showings || [ev]).some(show => isTMEventVisibleForDay(show, date));
   };
+  const liveRows=usePerformerLive();
+  const liveRowsRef=useRef(liveRows);
+  useEffect(()=>{liveRowsRef.current=liveRows;filterPinsRef.current?.();},[liveRows]);
   const [performerPreview,setPerformerPreview]=useState(null);
   useEffect(()=>{setPerformerPreview(null);},[activeDate,activeChip]);
   const [feedRevision, setFeedRevision] = useState(0);
@@ -664,11 +669,12 @@ export default function WadUp() {
     const local=businessVenueClock(venue);
     const shows=venueEventsRef.current.filter(show=>show.member && show.venue_id===venue.id && show.start_time?.slice(0,10)===day &&
       (!local || day!==local.date || !show.end_time || show.end_time.slice(11,16)>local.time));
+    const stateFor=show=>liveOccurrenceState(liveRowsRef.current,show.series_id,show.originalDate);
     const byPerformer=new Map();
     for(const show of shows){if(!byPerformer.has(show.member))byPerformer.set(show.member,[]);byPerformer.get(show.member).push(show);}
     const anchor=marker.querySelector('.wu-pill')||marker.querySelector('.wu-bar-discovery-emoji, .wu-emoji-icon');
     const previous=marker.querySelector('.wu-performer-bubbles');
-    const signature=shows.map(show=>[show.id,show.avatar_path,show.start_time,show.end_time,show.performer,show.title]).join('|');
+    const signature=shows.map(show=>[show.id,show.avatar_path,show.start_time,show.end_time,show.performer,show.title,stateFor(show)]).join('|');
     if(previous?.dataset.signature===signature && previous.parentElement===anchor)return;
     previous?.remove();
     if(!anchor||!shows.length)return;
@@ -679,13 +685,16 @@ export default function WadUp() {
     const limit=Math.max(1,Math.min(6,Math.floor(configured)));
     function addBubble(label,selected,avatar){
       const button=document.createElement('button');
-      button.type='button';button.className='wu-performer-bubble';button.setAttribute('aria-label',label);
+      const state=selected.some(show=>stateFor(show)==='confirmed')?'confirmed':selected.some(stateFor)?'reported':null;
+      button.type='button';button.className='wu-performer-bubble';
+      if(state)button.dataset.live=state;
+      button.setAttribute('aria-label',state?label+' · '+performerLiveLabel(state):label);
       if(avatar){const img=document.createElement('img');img.alt='';img.src=avatar;img.draggable=false;button.appendChild(img);}
       else button.textContent=label.startsWith('+')?label:[...label][0]?.toUpperCase()||'♪';
       button.addEventListener('click',event=>{event.stopPropagation();setPerformerPreview({venue:venue.name,shows:selected});});
       group.appendChild(button);
     }
-    const members=[...byPerformer.values()];
+    const members=[...byPerformer.values()].sort((a,b)=>Number(b.some(stateFor))-Number(a.some(stateFor)));
     for(const memberShows of members.slice(0,limit))addBubble(memberShows[0].performer,memberShows,performerAvatar(memberShows[0].avatar_path));
     if(members.length>limit)addBubble('+'+(members.length-limit),members.slice(limit).flat(),null);
     anchor.appendChild(group);
@@ -3061,10 +3070,11 @@ export default function WadUp() {
       const start = ev.start_time ? new Date(ev.start_time.replace(' ', 'T')).getTime() : null;
       const end = ev.end_time ? new Date(ev.end_time.replace(' ', 'T')).getTime() : null;
       if (activeDate === today && end != null && end < now) continue;
+      const performerLive=liveOccurrenceState(liveRows,ev.series_id,ev.originalDate);
       items.push({ id: 'venue_' + ev.venue_id + '_' + ev.start_time + '_' + ev.title,
         name: ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event', venue: venue.name,
         lat: venue.lat, lng: venue.lng, start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null,
-        icon: getEventIcon(ev.event_type,'🎉'), live: !ev.member && activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
+        icon: getEventIcon(ev.event_type,'🎉'), performerLive, live: Boolean(performerLive) || !ev.member && activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
     }
     for (const venue of venuesRef.current) {
       const offers = activeOffersRef.current.get(venue.id);
@@ -3079,7 +3089,7 @@ export default function WadUp() {
     return items.sort((a, b) => Number(b.live) - Number(a.live) ||
       (a.live && b.live ? (a.end ?? Infinity) - (b.end ?? Infinity) : (a.start ?? Infinity) - (b.start ?? Infinity)) ||
       a.name.localeCompare(b.name));
-  }, [activeDate, feedRevision, feedNow, userPos, mapReady]);
+  }, [activeDate, feedRevision, feedNow, userPos, mapReady,liveRows]);
 
   const mobileCategory=CATEGORY_CHIPS.find(category=>category.id===mobileDropdown);
   const mobileHasHappenings=activeChip==='wadup' && wadupItems.length>0;
@@ -3103,7 +3113,7 @@ export default function WadUp() {
             <span style={{ display: 'block', fontSize: 12, color: '#aeb6c3', marginTop: 4 }}>
               {item.venue}{item.start != null ? ' · ' + new Date(item.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ' · Time TBD'}
             </span>
-            {item.live && <span style={{ display: 'inline-block', color: '#75e7a2', fontSize: 11, fontWeight: 700, marginTop: 4 }}>● LIVE NOW</span>}
+            {item.live && <span style={{ display: 'inline-block', color: '#75e7a2', fontSize: 11, fontWeight: 700, marginTop: 4 }}>● {item.performerLive?performerLiveLabel(item.performerLive):'LIVE NOW'}</span>}
           </span>
           <span style={{ color: '#b8c0cc' }}>›</span>
         </button>
@@ -3512,7 +3522,7 @@ export default function WadUp() {
         </div>{/* /map-frame */}
       </div>{/* /app-root */}
 
-      {performerPreview&&<PerformerMapPreview {...performerPreview} session={session}
+      {performerPreview&&<PerformerMapPreview {...performerPreview} session={session} liveRows={liveRows}
         onClose={()=>setPerformerPreview(null)} onSignIn={()=>{setPerformerPreview(null);setRightSidebarOpen(true);}}/>}
       <AuthSidebar
         open={rightSidebarOpen}

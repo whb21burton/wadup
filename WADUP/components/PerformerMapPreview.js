@@ -3,6 +3,7 @@ import Link from 'next/link';
 import {supabase} from '../lib/supabase';
 import {formatTime} from '../lib/data';
 import {getEventIcon} from '../lib/event-icons';
+import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
 import {performanceKinds} from '../lib/performers';
 
 export function performerAvatar(path) {
@@ -10,7 +11,7 @@ export function performerAvatar(path) {
   return supabase.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl;
 }
 
-function PerformerPreviewRow({show,venue,session,onSignIn}) {
+function PerformerPreviewRow({show,venue,session,onSignIn,state}) {
   const [connection,setConnection]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{
     if(!session)return;
@@ -34,7 +35,7 @@ function PerformerPreviewRow({show,venue,session,onSignIn}) {
     {avatar&&<img width="42" height="42" alt="" src={avatar}/>}
     <div><strong>{show.performer}</strong><p>{getEventIcon(show.event_type,'🎫')} {performanceKinds[show.event_type]||'Performance'}</p>
       <p>{show.title} · {venue}</p><p>{show.start_time.slice(0,10)} · {formatTime(show.start_time.slice(11,16))} – {formatTime(show.end_time?.slice(11,16))}</p>
-      <p>Scheduled</p>
+      <p>{performerLiveLabel(state)}</p>
       {(!session||connection?.can_follow)&&<button type="button" className="auth-link" disabled={busy} onClick={follow}>{connection?.i_follow?'Unfollow':'Follow'}</button>}{' '}
       <Link href={'/profile/'+encodeURIComponent(show.username)}>Full performer profile</Link>
       {error&&<p role="alert">{error}</p>}
@@ -42,7 +43,7 @@ function PerformerPreviewRow({show,venue,session,onSignIn}) {
   </article>;
 }
 
-export default function PerformerMapPreview({shows,venue,session,onClose,onSignIn}) {
+export default function PerformerMapPreview({shows,venue,session,onClose,onSignIn,liveRows}) {
   useEffect(()=>{
     const escape=event=>{if(event.key==='Escape')onClose();};
     document.addEventListener('keydown',escape);
@@ -51,7 +52,8 @@ export default function PerformerMapPreview({shows,venue,session,onClose,onSignI
   return <div className="wu-performer-preview-backdrop" onClick={onClose}>
     <section className="wu-performer-preview" role="dialog" aria-modal="true" aria-label="Performance preview" onClick={event=>event.stopPropagation()}>
       <button type="button" className="right-sidebar-close" autoFocus onClick={onClose} aria-label="Close performance preview">✕</button>
-      {shows.map(show=><PerformerPreviewRow key={show.id} show={show} venue={venue} session={session} onSignIn={onSignIn}/>)}
+      {shows.map(show=><PerformerPreviewRow key={show.id} show={show} venue={venue} session={session} onSignIn={onSignIn}
+        state={liveOccurrenceState(liveRows,show.series_id,show.originalDate)}/>)}
     </section>
   </div>;
 }

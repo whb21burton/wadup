@@ -5,6 +5,8 @@ import {getImageContents} from '../lib/business-menu';
 import {formatTime,localIsoDate} from '../lib/data';
 import {shiftScheduleDate} from '../lib/schedule-publication';
 import {performerKinds,performanceKinds,performerRequest,performerOccurrences} from '../lib/performers';
+import {changePerformerLive,getPerformerDeviceSample,usePerformerLive} from './performer-live';
+import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
 import {getEventIcon} from '../lib/event-icons';
 
 const links=['website','instagram','youtube','facebook','tiktok'];
@@ -35,7 +37,7 @@ function usePerformerCommand(session,initial){
   return {data,error,busy,execute};
 }
 
-function ShowList({shows,renderActions}){
+function ShowList({shows,renderActions,liveRows={}}){
   if(!shows.length)return <p>No performances scheduled for this period.</p>;
   return <ul>{shows.map(show=><li key={show.id} style={{marginBlock:12,listStyle:'none'}}>
     <strong>{getEventIcon(show.event_type,'🎫')} {show.title}</strong>
@@ -44,12 +46,14 @@ function ShowList({shows,renderActions}){
     {show.description&&<p>{show.description}</p>}
     {show.price_cents!=null&&<div>{show.price_cents===0?'Free':money.format(show.price_cents/100)}</div>}
     {/^https:\/\//i.test(show.ticket_url||'')&&<a href={show.ticket_url} target="_blank" rel="noreferrer">Tickets</a>}
+    <div>{performerLiveLabel(liveOccurrenceState(liveRows,show.series_id,show.originalDate))}</div>
     {renderActions?.(show)}
   </li>)}</ul>;
 }
 
 export function PublicPerformerProfile({member,session}){
   const [data,setData]=useState(null),[reported,setReported]=useState(false),[error,setError]=useState('');
+  const liveRows=usePerformerLive(Boolean(data?.profile));
   useEffect(()=>{
     const controller=new AbortController();
     const today=idDate(new Date());
@@ -65,7 +69,7 @@ export function PublicPerformerProfile({member,session}){
     <p>{[performerKinds[profile.kind],profile.genre,profile.followers+' followers'].filter(Boolean).join(' · ')}</p>
     {profile.biography&&<p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{profile.biography}</p>}
     <div className="venue-social-row">{links.filter(name=>profile.links?.[name]).map(name=><a key={name} href={profile.links[name]} target="_blank" rel="noreferrer">{name}</a>)}</div>
-    <h3>Upcoming performances</h3><ShowList shows={data.events}/>
+    <h3>Upcoming performances</h3><ShowList shows={data.events} liveRows={liveRows}/>
     {session&&session.user.id!==member&&<details><summary>Report performer</summary>
       {reported?<p role="status">Report sent for review.</p>:<form className="auth-form" onSubmit={async event=>{
         event.preventDefault();const reason=text(formData(event),'note');
@@ -129,14 +133,37 @@ function PerformanceForm({row,busy,execute,onDone}){
   </form>;
 }
 
+function PerformerLiveControls({session,show,status}){
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function update(){
+    setBusy(true);setError('');
+    const occurrence={target:show.series_id,date:show.originalDate};
+    try{
+      if(status)await changePerformerLive(session,{action:'end',...occurrence});
+      else{
+        const {challenge}=await changePerformerLive(session,{action:'challenge',...occurrence});
+        const sample=await getPerformerDeviceSample();
+        await changePerformerLive(session,{action:'start',...occurrence,challenge,consent:true,...sample});
+      }
+    }catch(e){setError(e.message);}finally{setBusy(false);}
+  }
+  return <div>
+    {!status&&<p>Checking in shares your LIVE status publicly. Your device coordinates remain private.</p>}
+    <button type="button" className="auth-link" disabled={busy} onClick={update}>{status?'End LIVE status':'Check in and go LIVE'}</button>
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}
+
 export function PerformerStudio({session}){
   const {data,error,busy,execute}=usePerformerCommand(session,{action:'mine'});
+  const liveRows=usePerformerLive(data?.profile?.status==='approved');
   const [editing,setEditing]=useState(null),[photoError,setPhotoError]=useState(''),[occurrence,setOccurrence]=useState(null);
   const profile=data?.profile;
   const today=idDate(new Date());
   const series=data?.series||[];
   const schedule=series.filter(row=>row.status==='published');
-  const upcoming=performerOccurrences(schedule,today,shiftScheduleDate(today,30));
+  const upcoming=performerOccurrences(schedule,shiftScheduleDate(today,-1),shiftScheduleDate(today,30))
+    .filter(show=>show.start_time.slice(0,10)>=today||liveOccurrenceState(liveRows,show.series_id,show.originalDate));
   const previous=performerOccurrences(schedule,shiftScheduleDate(today,-30),shiftScheduleDate(today,-1)).reverse();
   async function editOccurrence(show,payload){
     const row=schedule.find(item=>item.id===show.series_id);
@@ -169,7 +196,9 @@ export function PerformerStudio({session}){
       {profile?.status==='approved'&&<button type="button" className="auth-submit" onClick={()=>setEditing('new')}>Schedule a performance</button>}
       {editing&&profile?.status==='approved'&&<PerformanceForm key={editing.id||editing} row={editing==='new'?null:editing} busy={busy} execute={execute} onDone={()=>setEditing(null)}/>}
       {profile&&<>
-        <h3>Upcoming dates</h3><ShowList shows={upcoming} renderActions={show=><div>
+        <h3>Upcoming dates</h3><ShowList shows={upcoming} liveRows={liveRows} renderActions={show=><div>
+          {profile.status==='approved'&&show.start_time.slice(0,10)<=shiftScheduleDate(today,1)&&<PerformerLiveControls
+            session={session} show={show} status={liveOccurrenceState(liveRows,show.series_id,show.originalDate)}/>}
           <button type="button" className="auth-link" onClick={()=>setOccurrence(show)}>Reschedule this date</button>{' '}
           <button type="button" className="auth-link" disabled={busy} onClick={()=>{if(confirm('Cancel this occurrence?'))editOccurrence(show,{mode:'cancel'});}}>Cancel this date</button>
         </div>}/>
@@ -225,12 +254,26 @@ export function PerformerModeration({session}){
   </details>;
 }
 
-export function VenuePerformerModeration({session,venue}){
+export function VenuePerformerModeration({session,venue,liveRows,onRemove}){
+  const [liveError,setLiveError]=useState(''),[liveBusy,setLiveBusy]=useState(false);
+  async function updateLive(action,row,note){
+    setLiveBusy(true);setLiveError('');
+    try{await changePerformerLive(session,{action,target:row.performance,date:row.original_date,...(note?{note}:{})});}
+    catch(e){setLiveError(e.message);}finally{setLiveBusy(false);}
+  }
   const {data,error,busy,execute}=usePerformerCommand(session,{action:'venue_queue',target:venue});
   if(!data?.length)return null;
-  return <details><summary>Manage performer listings</summary>{error&&<p role="alert">{error}</p>}
+  return <details><summary>Manage performer listings</summary>{(error||liveError)&&<p role="alert">{error||liveError}</p>}
     {data.map(p=><article className="review-card" key={p.id}><p>{p.stage_name} · {p.title} · {p.starts_on}</p>
-      <ReviewAction label="Remove incorrect listing" busy={busy} onSubmit={note=>execute({action:'remove',target:p.id,revision:p.revision,note})}/>
+      {Object.values(liveRows).filter(row=>row.performance===p.id).map(row=><section key={row.original_date}>
+        <p>{performerLiveLabel(row.state)}</p>
+        {row.state==='reported'&&p.member!==session.user.id&&<button type="button" className="auth-link" disabled={liveBusy}
+          onClick={()=>{if(confirm("Confirm that you independently verified the performer is at this venue?"))updateLive('confirm',row);}}>Confirm LIVE presence</button>}
+        <ReviewAction label="End incorrect LIVE status" busy={liveBusy} onSubmit={note=>updateLive('terminate',row,note)}/>
+      </section>)}
+      <ReviewAction label="Remove incorrect listing" busy={busy} onSubmit={async note=>{
+        if(await execute({action:'remove',target:p.id,revision:p.revision,note}))onRemove();
+      }}/>
     </article>)}
   </details>;
 }

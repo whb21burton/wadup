@@ -9,6 +9,8 @@ import {businessVenueClock} from '../../lib/business-dashboard';
 import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {buildVenueCalendar,buildUpcomingVenueAgenda,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
+import {usePerformerLive} from '../../components/performer-live';
+import {performerLiveLabel} from '../../lib/performer-live';
 import {VenuePerformerModeration} from '../../components/PerformerProfiles';
 import {performersEnabled,matchesPerformerOccurrence} from '../../lib/performers';
 import {hotDealsEnabled} from '../../lib/hot-deals';
@@ -47,7 +49,7 @@ function VenueAgendaEntry({entry}) {
     <span className="venue-event-icon"><CalendarGlyph entry={entry}/></span>
     <div className="venue-event-info">
       <div className="venue-event-title">{entry.title || label || 'Event'}
-        {entry.live&&<span className="live-now-badge">● LIVE NOW</span>}
+        {(entry.live||entry.performerLive)&&<span className="live-now-badge">● {entry.performerLive?performerLiveLabel(entry.performerLive):'LIVE NOW'}</span>}
       </div>
       <div className="venue-event-meta">{[label,time,entry.isFree?'Free':null].filter(Boolean).join(' · ')}</div>
       {entry.performer&&<p className="venue-event-desc">Performer: {entry.performerUsername
@@ -318,6 +320,7 @@ export default function VenuePage() {
   const monthKey=calendarMonthKey(calendarMonth);
   const officialVenue=venue?.id===id && (EVENT_VENUES.find(row=>row.legacyVenueId===id) ||
     matchEventVenue({venue_name:venue.name,city:venue.city,state:venue.state}));
+  const liveRows=usePerformerLive(profileTab==='schedule');
   const [agendaDays,setAgendaDays]=useState(AGENDA_PAGE_DAYS);
   const [calendarNow,setCalendarNow]=useState(()=>Date.now());
   useEffect(()=>{setAgendaDays(AGENDA_PAGE_DAYS);},[id]);
@@ -391,14 +394,14 @@ export default function VenuePage() {
   const selectedMonth=publication?.get(monthKey);
   const calendarEntries=useMemo(()=>new Map(calendarCells.filter(Boolean).map(day=>{
     const date=monthKey+'-'+String(day).padStart(2,'0');
-    return [day,buildVenueCalendar(date,activitySchedule,selectedMonth?.events??events,selectedMonth?.offers??[])];
-  })),[calendarCells,monthKey,activitySchedule,events,selectedMonth]);
+    return [day,buildVenueCalendar(date,activitySchedule,selectedMonth?.events??events,selectedMonth?.offers??[],liveRows)];
+  })),[calendarCells,monthKey,activitySchedule,events,selectedMonth,liveRows]);
   const selectedEntries=calendarEntries.get(calendarDay)||[];
   const agendaSources=agendaMonths.map(month=>publication?.get(month));
   const agendaReady=!scheduleLoading && agendaSources.every(Boolean);
   const agenda=profileTab==='schedule' ? buildUpcomingVenueAgenda(agendaClock,agendaDays,activitySchedule,
     agendaSources.every(Boolean)?agendaSources.flatMap(source=>source.events):events,
-    agendaSources.flatMap(source=>source?.offers??[])) : [];
+    agendaSources.flatMap(source=>source?.offers??[]),liveRows) : [];
 
   const [sortMode,  setSortMode]  = useState('recent');
   const [rankings,  setRankings]  = useState({ trending: null, bestRated: null, localFavorite: false });
@@ -1144,6 +1147,7 @@ export default function VenuePage() {
             {selectedEntries.length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:selectedEntries.map(e=><div className="wu-calendar-entry" key={e.id}>
               <div className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title}</strong></div>
               <small>{e.exceptional?'Exceptional happy hour':e.kind?.replaceAll('_',' ')}{e.start?' · '+formatTime(e.start):''}{e.end?' – '+formatTime(e.end):''}</small>
+              {e.presenceRequired&&<small>{performerLiveLabel(e.performerLive)}</small> }
               {e.exceptional&&<p>{calendarMoney.format(e.offerCents/100)} · Regularly {calendarMoney.format(e.regularCents/100)}</p>}
               {e.price&&<p>{e.price}</p>}
               {e.performerUsername&&<Link href={'/profile/'+encodeURIComponent(e.performerUsername)}>{e.performer}</Link>}
@@ -1193,7 +1197,7 @@ export default function VenuePage() {
               <button className="inline-edit-trigger wu-agenda-more" type="button" disabled={!agendaReady}
                 onClick={()=>setAgendaDays(days=>days+AGENDA_PAGE_DAYS)}>Load More</button>
             </div>
-            {performersEnabled&&canManageSchedule&&session&&<VenuePerformerModeration key={id} venue={id} session={session}/>}
+            {performersEnabled&&canManageSchedule&&session&&<VenuePerformerModeration key={id} venue={id} session={session} liveRows={liveRows} onRemove={()=>refreshCalendar(n=>n+1)}/>}
             {canManageSchedule&&<details className="wu-agenda-management"><summary>Manage schedules</summary>
             {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>

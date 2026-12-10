@@ -2,9 +2,10 @@ import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import {formatSchedulePrice} from './schedule-prices.js';
 import {shiftScheduleDate} from './schedule-publication.js';
 import {matchesPerformerOccurrence} from './performers.js';
+import {liveOccurrenceState} from './performer-live.js';
 import {getEventIcon} from './event-icons.js';
 
-export function buildVenueCalendar(date, schedule, events, offers) {
+export function buildVenueCalendar(date, schedule, events, offers, liveRows={}) {
   const entries = schedule.flatMap(item => scheduleOccurrencesOn(item,date).map(occurrence=>({
     ...occurrence,price:formatSchedulePrice(item),
   })));
@@ -17,6 +18,7 @@ export function buildVenueCalendar(date, schedule, events, offers) {
     entries.push({id:'event-'+event.id,date,title:event.title,kind:event.event_type,
       start:event.start_time.slice(11,16),end:event.end_time?.slice(11,16),
       description:event.description||schedule?.description,ticketUrl:event.ticket_url,performerUsername:event.username,presenceRequired:Boolean(event.member),
+      performerLive:liveOccurrenceState(liveRows,event.series_id,event.originalDate),
       endDate:event.end_time?.slice(0,10),performer:event.performer,isFree:event.is_free,
       restrictions:event.restrictions,price:event.price_range??(event.price_cents==null?schedule?.price:
         event.price_cents===0?'Free':formatSchedulePrice({offer_price_cents:event.price_cents})),
@@ -35,16 +37,16 @@ export function calendarActivityIcon(entry) {
   return getEventIcon(entry.kind,'🎫');
 }
 
-export function buildUpcomingVenueAgenda(local, days, schedule, events, offers) {
+export function buildUpcomingVenueAgenda(local, days, schedule, events, offers, liveRows={}) {
   const now=local.date+'T'+local.time;
   // An overnight event is kept under its original date while it is still live.
   const overnightDates=events.filter(event=>!event.canceled && event.start_time?.slice(0,10)<local.date &&
     event.end_time?.slice(0,16).replace(' ','T')>now).map(event=>event.start_time.slice(0,10));
   const dates=[...new Set([...overnightDates,...Array.from({length:days},(_,offset)=>shiftScheduleDate(local.date,offset))])].sort();
   return dates.flatMap(date=>{
-    const items=buildVenueCalendar(date,schedule,events,offers).flatMap(entry=>{
+    const items=buildVenueCalendar(date,schedule,events,offers,liveRows).flatMap(entry=>{
       const end=entry.end && (entry.endDate||date)+'T'+entry.end;
-      const live=Boolean(!entry.presenceRequired && entry.start && date+'T'+entry.start<=now && end && now<end);
+      const live=Boolean(entry.performerLive || !entry.presenceRequired && entry.start && date+'T'+entry.start<=now && end && now<end);
       if((end && end<=now) || (date<local.date && !live))return [];
       return [{...entry,live}];
     });
