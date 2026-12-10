@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useId,useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../lib/supabase';
 import {useFriendPresence} from '../lib/friend-presence';
@@ -6,6 +6,8 @@ import {useFriendPresence} from '../lib/friend-presence';
 const time = value => new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 
 export default function VenuePresence({session,venueId,performance}) {
+  const panelId=useId();
+  const [expanded,setExpanded]=useState(false);
   const [mine,setMine] = useState(null);
   const [audience,setAudience] = useState('none');
   const [friends,setFriends] = useState([]);
@@ -16,13 +18,14 @@ export default function VenuePresence({session,venueId,performance}) {
   const visibleFriends=useFriendPresence(venueId ? member : null,venueId);
 
   useEffect(()=>{
+    if (!expanded) return;
     let active=true;
     supabase.rpc('wadup_my_presence').then(({data})=>{if(active)setMine(data);});
     return ()=>{active=false;};
-  },[member]);
+  },[member,expanded]);
 
   useEffect(()=>{
-    if (audience!=='selected') return;
+    if (!expanded || audience!=='selected') return;
     let active=true;
     supabase.rpc('wadup_my_friends').then(({data,error})=>{
       if (active) {
@@ -31,7 +34,7 @@ export default function VenuePresence({session,venueId,performance}) {
       }
     });
     return ()=>{active=false;};
-  },[member,audience]);
+  },[member,audience,expanded]);
 
   useEffect(()=>{
     if (!mine?.expires_at) return;
@@ -65,8 +68,14 @@ export default function VenuePresence({session,venueId,performance}) {
     {enableHighAccuracy:true,maximumAge:0,timeout:15000});
   }
 
-  return <section className="venue-section" aria-label="Verified check-ins">
-    <h2>Verified check-ins</h2>
+  return <>
+    <button type="button" className="wu-about-share wu-venue-check-in" aria-expanded={expanded} aria-controls={panelId}
+      onClick={()=>setExpanded(value=>!value)}>Check In</button>
+    {visibleFriends?.length>0 && <span className="wu-venue-check-in-friends"
+      title={visibleFriends.map(friend=>friend.display_name || '@'+friend.username).join(', ')}>
+      {visibleFriends.length} {visibleFriends.length===1?'friend':'friends'} here</span>}
+    <section id={panelId} hidden={!expanded} className="wu-venue-check-in-panel" aria-label="Verified check-in">
+    <h3>Verified check-in</h3>
     {visibleFriends?.length>0 && <ul>{visibleFriends.map(friend=><li key={friend.member}>
       <Link href={'/profile/'+encodeURIComponent(friend.username)}>{friend.display_name || '@'+friend.username}</Link>
       {' · last verified at '+time(friend.verified_at)}
@@ -98,5 +107,6 @@ export default function VenuePresence({session,venueId,performance}) {
       </button>
     </div>}
     {error && <p role="alert">{error}</p>}
-  </section>;
+    </section>
+  </>;
 }

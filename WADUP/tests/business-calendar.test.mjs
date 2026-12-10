@@ -164,3 +164,41 @@ test('venue calendar shows multiple activities and keeps separate showtime links
   assert.equal(entries[4].originalDate,'2026-12-11');
   assert.equal(buildVenueCalendar('2026-12-11',rows,shows,offers).length,0);
 });
+
+
+test('upcoming venue agenda expands seven local days and orders live activity without dropping ticket links',async()=>{
+  const {buildUpcomingVenueAgenda}=await import('../lib/venue-calendar.js');
+  const date='2026-12-09';
+  const make=(id,start,end)=>({id,title:id,kind:'happy_hour',recurrence:'weekly',weekdays:[3],start_time:start,end_time:end});
+  const rows=[make('Ended','11:00','15:00'),make('Live','14:00','18:00'),make('Later','19:00','21:00'),
+    {...make('Canceled','14:00','17:00'),occurrence_overrides:{[date]:'canceled'}},
+    {...make('Closed series','20:00','22:00'),ends_on:'2026-12-08'},
+    {...make('Unknown end','15:00',null),weekdays:[3]},
+    {...make('Every day','22:00','23:00'),weekdays:[0,1,2,3,4,5,6]},
+  ];
+  const shows=[
+    {id:'overnight',title:'Overnight',start_time:'2026-12-08T21:00:00',end_time:date+'T17:00:00'},
+    {id:'early-show',title:'Production',start_time:date+'T17:30:00',ticket_url:'https://example.test/early',performer:'Performer'},
+    {id:'late-show',title:'Production',start_time:date+'T20:00:00',ticket_url:'https://example.test/late',is_free:true},
+  ];
+  const clock={date,time:'16:00'};
+  const agenda=buildUpcomingVenueAgenda(clock,7,rows,shows,[]);
+  assert.equal(agenda[0].items[0].live,true);
+  const today=agenda.find(day=>day.date===date).items;
+  assert.deepEqual(today.map(item=>item.title),['Live','Unknown end','Production','Later','Production','Every day']);
+  assert.deepEqual(today.map(item=>item.live),[true,false,false,false,false,false]);
+  assert.deepEqual(today.filter(item=>item.ticketUrl).map(item=>item.ticketUrl),['https://example.test/early','https://example.test/late']);
+  assert.equal(today.find(item=>item.performer).performer,'Performer');
+  assert.equal(agenda.at(-1).date,'2026-12-15');
+  assert.equal(buildUpcomingVenueAgenda(clock,14,rows,shows,[]).at(-1).date,'2026-12-22');
+  assert(!buildUpcomingVenueAgenda({date,time:'18:00'},7,rows,shows,[]).flatMap(day=>day.items).some(item=>item.title==='Live'));
+});
+
+test('venue addresses reuse a locality already present in the street address',async()=>{
+  const {venueAddressLabel}=await import('../lib/venue-calendar.js');
+  assert.equal(venueAddressLabel('29 Station St, Chattanooga, TN 37408','Chattanooga','TN'),'29 Station St, Chattanooga, TN 37408');
+  assert.equal(venueAddressLabel('29 Station St','Chattanooga','TN'),'29 Station St, Chattanooga, TN');
+  assert.equal(venueAddressLabel('29 Station St, Chattanooga','Chattanooga','TN'),'29 Station St, Chattanooga, TN');
+  assert.equal(venueAddressLabel('29 Station St, TN 37408','Chattanooga','TN'),'29 Station St, Chattanooga, TN 37408');
+  assert.equal(venueAddressLabel(null,'Chattanooga','TN'),'Chattanooga, TN');
+});
