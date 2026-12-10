@@ -317,3 +317,5 @@ Verification: all 50 repository tests passed. A rolled-back DEV test used Souths
 ### DEV mobile map layout
 
 The mobile dock anchors its dates to the safe bottom of the dynamic viewport. The install banner uses its measured content height through normal layout. WADUP only offers a mobile happenings sheet when the selected day and current map area have items, and the open sheet scrolls above the dock. Category buttons select the category and their separate arrows open the existing subcategory choices. Food Raters and the Community rankings reset are available in the mobile Account menu. The desktop leaderboard and sidebar retain their existing placement and interactions.
+
+The mobile WADUP button stays visible beside the scrollable category row. The first 390 px baseline had a 126 px gap below the dates and an empty collapsed sheet. Preview verification used an offline map fixture with live DEV venues and blocked provider traffic. All 50 local tests passed.

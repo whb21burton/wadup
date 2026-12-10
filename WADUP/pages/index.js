@@ -621,12 +621,13 @@ export default function WadUp() {
     if (sheetTouchStartY.current == null) return;
     sheetTouchDeltaY.current = e.touches[0].clientY - sheetTouchStartY.current;
   }, []);
-  const onSheetTouchEnd = useCallback(() => {
+  const onSheetTouchEnd = useCallback((event) => {
     if (sheetTouchStartY.current == null) return;
     const delta = sheetTouchDeltaY.current;
-    if (delta < -30) setSheetExpanded(true);
-    else if (delta > 30) setSheetExpanded(false);
     sheetTouchStartY.current = null;
+    if (Math.abs(delta) <= 30) return;
+    if (event.cancelable) event.preventDefault();
+    setSheetExpanded(delta < 0);
     sheetTouchDeltaY.current = 0;
   }, []);
 
@@ -2906,9 +2907,10 @@ export default function WadUp() {
   );
 
   const renderMobileChips = () => (
-    <div className="chips" aria-label="Map categories">
+    <div className="mobile-category-row">
       <button type="button" className={`mobile-dock-tab mobile-wadup-tab${activeChip==='wadup'?' active':''}`}
         aria-label="WADUP happenings" aria-pressed={activeChip==='wadup'} onClick={()=>onMobileCategoryClick('wadup')}>WADUP</button>
+      <div className="chips" aria-label="Map categories">
       {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => (
         <div key={c.id} className={`mobile-dock-chip${activeChip===c.id?' active':''}`}>
           <button type="button" className="mobile-dock-tab" aria-pressed={activeChip===c.id}
@@ -2922,6 +2924,7 @@ export default function WadUp() {
             }}><span aria-hidden="true">▾</span></button>}
         </div>
       ))}
+      </div>
     </div>
   );
 
