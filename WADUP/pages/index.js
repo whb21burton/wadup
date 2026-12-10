@@ -458,23 +458,24 @@ export default function WadUp() {
   const [showAddBanner,  setShowAddBanner]  = useState(false);
   const [sheetExpanded,  setSheetExpanded]  = useState(false);
   const [mobileDropdown,setMobileDropdown]=useState(null);
-  const mobileDock=useRef(null);
+  const mobileTop=useRef(null);
+  const happeningsToggle=useRef(null);
   const mobileArrow=useRef(null);
   useEffect(()=>{
     if ((!mobileDropdown && !sheetExpanded) || !isMobileMap) return;
-    const outside=event=>{if (!mobileDock.current?.contains(event.target)) setMobileDropdown(null);};
+    const outside=event=>{if (!mobileTop.current?.contains(event.target)) setMobileDropdown(null);};
     const escape=event=>{
       if(event.key!=='Escape') return;
       if(mobileDropdown){setMobileDropdown(null);mobileArrow.current?.focus();}
-      if(sheetExpanded){setSheetExpanded(false);mobileDock.current?.querySelector('.mobile-happenings-toggle')?.focus();}
+      if(sheetExpanded){setSheetExpanded(false);happeningsToggle.current?.focus();}
     };
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',escape);
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
   },[mobileDropdown,sheetExpanded,isMobileMap]);
   useEffect(()=>{
-    if (isMobileMap) mobileDock.current?.querySelector('.chips [aria-pressed="true"]')
-      ?.closest('.mobile-dock-chip')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    if (isMobileMap) mobileTop.current?.querySelector('.chips [aria-pressed="true"]')
+      ?.closest('.mobile-category-chip')?.scrollIntoView({block:'nearest',inline:'nearest'});
   },[activeChip,isMobileMap]);
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
   const [showInstallModal, setShowInstallModal] = useState(false);
@@ -2961,13 +2962,10 @@ export default function WadUp() {
   );
 
   const renderMobileChips = () => (
-    <div className="mobile-category-row">
-      <button type="button" className={`mobile-dock-tab mobile-wadup-tab${activeChip==='wadup'?' active':''}`}
-        aria-label="WADUP happenings" aria-pressed={activeChip==='wadup'} onClick={()=>onMobileCategoryClick('wadup')}>WADUP</button>
-      <div className="chips" aria-label="Map categories">
+    <div className="chips" role="group" aria-label="Map categories">
       {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => (
-        <div key={c.id} className={`mobile-dock-chip${activeChip===c.id?' active':''}`}>
-          <button type="button" className="mobile-dock-tab" aria-pressed={activeChip===c.id}
+        <div key={c.id} className={`chip mobile-category-chip${activeChip===c.id?' active':''}`}>
+          <button type="button" className="mobile-category-label" aria-pressed={activeChip===c.id}
             onClick={()=>onMobileCategoryClick(c.id)}>{c.label}</button>
           {c.subcategories.length>0&&<button type="button" className="mobile-chip-arrow"
             aria-label={c.label+' subcategories'} aria-expanded={mobileDropdown===c.id}
@@ -2978,7 +2976,6 @@ export default function WadUp() {
             }}><span aria-hidden="true">▾</span></button>}
         </div>
       ))}
-      </div>
     </div>
   );
 
@@ -3462,17 +3459,22 @@ export default function WadUp() {
 
           {/* Mobile map controls */}
           <div className="hud">
-            <div className="mobile-map-dock" ref={mobileDock}>
-              {mobileCategory&&<section id="mobile-subcategories" className="mobile-map-popover" aria-label={mobileCategory.label+' options'}>
+            <div className="mobile-map-top" ref={mobileTop}>
+              <button type="button" className="mobile-wadup-header" aria-label="WADUP happenings"
+                aria-pressed={activeChip==='wadup'} onClick={()=>onMobileCategoryClick('wadup')}>WADUP</button>
+              {renderMobileChips()}
+              {mobileCategory&&<section id="mobile-subcategories" className="mobile-map-popover mobile-subcategories" aria-label={mobileCategory.label+' options'}>
                 <div className="mobile-popover-header"><strong>{mobileCategory.label}</strong>
                   <button type="button" className="mobile-popover-close" aria-label="Close subcategories" onClick={()=>{setMobileDropdown(null);mobileArrow.current?.focus();}}>✕</button>
                 </div>
                 <div className="mobile-subcategory-list">
-                  {mobileCategory.subcategories.map(sub=><button type="button" key={sub.id}
+                  {mobileCategory.subcategories.map(sub=><button type="button" key={sub.id} className={`chip${(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)?' active':''}`}
                     aria-pressed={(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)}
                     onClick={event=>onSubcategoryClick(mobileCategory.id,sub.id,event)}>{sub.label}</button>)}
                 </div>
               </section>}
+            </div>
+            <div className="mobile-map-bottom">
               {mobileHasHappenings&&<>
                 {sheetExpanded&&<section id="mobile-happenings" className="mobile-map-popover mobile-happenings" aria-label="WADUP happenings list">
                   <div className="mobile-popover-header" onTouchStart={onSheetTouchStart} onTouchMove={onSheetTouchMove} onTouchEnd={onSheetTouchEnd}>
@@ -3481,13 +3483,12 @@ export default function WadUp() {
                   </div>
                   <div className="mobile-happenings-scroll">{renderWadupFeed(true)}</div>
                 </section>}
-                <button type="button" className="mobile-happenings-toggle" aria-expanded={sheetExpanded}
+                <button type="button" ref={happeningsToggle} className="chip mobile-happenings-toggle" aria-expanded={sheetExpanded}
                   aria-controls={sheetExpanded?'mobile-happenings':undefined} onClick={()=>{setMobileDropdown(null);setSheetExpanded(open=>!open);}}
                   onTouchStart={onSheetTouchStart} onTouchMove={onSheetTouchMove} onTouchEnd={onSheetTouchEnd}>
                   <span>{mobileHappeningsTitle} · {wadupItems.length}</span><span aria-hidden="true">{sheetExpanded?'▾':'▴'}</span>
                 </button>
               </>}
-              {renderMobileChips()}
               {renderDayStrip('day-strip')}
             </div>
           </div>
