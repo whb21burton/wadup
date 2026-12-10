@@ -83,7 +83,7 @@ export default function WebsiteAgentTraining(){
       </select></label>}
       {venue?.website&&<p><a href={venue.website} target="_blank" rel="noreferrer">Official website for {venue.name}</a></p>}
       {run&&<>
-        <p>{run.mode} · {run.checkedOn} · {run.pages} pages · {run.toolCalls} browsing tool calls · {(run.elapsedMs/1000).toFixed(1)} s browsing time</p>
+        <p>{run.mode} · {run.checkedOn} · {run.pages} pages{run.toolCalls==null?'':(' · '+run.toolCalls+' browsing tool calls')}{run.elapsedMs==null?' · timing not measured':(' · '+(run.elapsedMs/1000).toFixed(1)+' s browsing time')}</p>
         <h2>Navigation path</h2>
         <ol>{run.path.map(page=><li key={page.url}><a href={page.url} target="_blank" rel="noreferrer">{page.label}</a> — {page.reason}</li>)}</ol>
         <h2>Findings and expected answers</h2>

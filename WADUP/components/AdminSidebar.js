@@ -55,6 +55,10 @@ export default function AdminSidebar({ adminRole }) {
             Venue Research
           </Link>}
         {superAdmin && businessDevelopmentEnabled && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
+          <Link href="/admin/regional-workforce" className={`admin-nav-link${isActive('/admin/regional-workforce') ? ' active' : ''}`}>
+            Agent Command Center
+          </Link>}
+        {superAdmin && businessDevelopmentEnabled && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
           <Link href="/admin/website-training" className={`admin-nav-link${isActive('/admin/website-training') ? ' active' : ''}`}>
             Website Agent Training
           </Link>}

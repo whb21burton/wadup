@@ -6,6 +6,13 @@ const statusNames={eventcancelled:'canceled',eventcanceled:'canceled',canceled:'
   eventpostponed:'postponed',postponed:'postponed',eventrescheduled:'rescheduled',rescheduled:'rescheduled',
   eventscheduled:'scheduled',scheduled:'scheduled'};
 const weekdays=['sun','mon','tue','wed','thu','fri','sat'];
+const dealDiscount=discount=>{
+  if(!discount||typeof discount.appliesTo!=='string'||!discount.appliesTo.trim())return null;
+  const appliesTo=discount.appliesTo.trim().slice(0,100);
+  if(Number.isInteger(discount.percent)&&discount.percent>0&&discount.percent<=100)return {appliesTo,percent:discount.percent};
+  if(Number.isInteger(discount.cents)&&discount.cents>0&&discount.cents<=1000000)return {appliesTo,cents:discount.cents};
+  return null;
+};
 const clocks=new Map();
 const clean=(s,length=180)=>typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,length):'';
 const normalized=s=>clean(s,500).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -140,12 +147,21 @@ function blueMooseChattanooga(text){
   if(!/7035\s+Amin\s+Dr\b/i.test(text)||sections.length<4)return [];
   const specials=sections[1], faq=sections.at(-1);
   const rows=[...specials.matchAll(/^\s*(Singo)\s*\r?\n\s*Every\s+(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+at\s+(\d{1,2}(?::\d{2})?\s*[AP]M)\b/gim)]
-    .map(([,title,day,startTime])=>({type:'series',kind:'activity',title,recurrence:'weekly',days:[day],startTime}));
+    .map(([,title,day,startTime])=>({type:'series',kind:'activity',activityType:'musical_bingo',title,recurrence:'weekly',days:[day],startTime}));
   // Treat two materially different Happy Hour descriptions as a lead even when
   // one is in the branch FAQ. Do not assign a discount or create a schedule.
   if(/happy hour/i.test(specials)){
     const reason=/happy hour/i.test(faq)?'conflicting_happy_hour_terms':'verify_happy_hour_terms';
-    rows.push({type:'complex',title:'Happy Hour',reason});
+    const published=specials.match(/(\d{1,2}(?::\d{2})?\s*[AP]M)\s*[-–—]\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\s+Mon(?:day)?\s*[-–—]\s*Fri(?:day)?/i);
+    const policies=[
+      [/1\/2 off appetizers|half[- ]price appetizers/i,{appliesTo:'appetizers',percent:50}],
+      [/1\/2 off liquor|half[- ]price liquor/i,{appliesTo:'liquor',percent:50}],
+      [/\$2 off (?:all )?beer/i,{appliesTo:'beer',cents:200}],
+    ];
+    const candidate=published?{days:weekdays.slice(1,6),start:time(published[1]),end:time(published[2]),
+      discounts:policies.filter(([pattern])=>pattern.test(specials)).map(([,discount])=>discount),
+      restrictions:null}:null;
+    rows.push({type:'complex',title:'Happy Hour',reason,candidate});
   }
   return rows;
 }
@@ -204,7 +220,7 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
     for(const raw of input){
       const title=clean(raw?.title);
       if(!title)continue;
-      if(raw.type==='complex'){result.holds.push({title,reason:raw.reason||'schedule_review',route:'schedule_and_deals',evidence});continue;}
+      if(raw.type==='complex'){result.holds.push({title,reason:raw.reason||'schedule_review',route:'schedule_and_deals',evidence,...(raw.candidate?{candidate:{...raw.candidate,timeZone:venue.timeZone}}:{})});continue;}
       if(raw.type==='series'){
         const days=Array.isArray(raw.days)?[...new Set(raw.days.map(x=>String(x).slice(0,3).toLowerCase()))].sort((a,b)=>weekdays.indexOf(a)-weekdays.indexOf(b)):[];
         const start=time(raw.startTime),end=time(raw.endTime),type=raw.kind;
@@ -212,10 +228,13 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
           result.holds.push({title,reason:'schedule_review',route:'schedule_and_deals',evidence});continue;
         }
         const key=JSON.stringify([type,normalized(title),days,start]);
-        const record={venueId:venue.id,title,kind:type,recurrence:'weekly',days,start,end,endsNextDay:!!end&&end<start,timeZone:venue.timeZone,price:price(raw.price),evidence};
+        const activityType=raw.activityType==='musical_bingo'||type==='activity'&&/^(singo|musical bingo|music bingo)$/.test(normalized(title))?'musical_bingo':null;
+        const discounts=Array.isArray(raw.discounts)?raw.discounts.slice(0,12).map(dealDiscount).filter(Boolean):[];
+        const record={venueId:venue.id,title,kind:type,recurrence:'weekly',days,start,end,endsNextDay:!!end&&end<start,timeZone:venue.timeZone,
+          price:price(raw.price),activityType,discounts,restrictions:clean(raw.restrictions,500)||null,evidence};
         if(repeats.has(key)){
           const previous=repeats.get(key);
-          if(!previous||previous.end!==record.end||JSON.stringify(previous.price)!==JSON.stringify(record.price)){
+          if(!previous||previous.end!==record.end||JSON.stringify(previous.price)!==JSON.stringify(record.price)||JSON.stringify(previous.discounts)!==JSON.stringify(record.discounts)||previous.restrictions!==record.restrictions){
             repeats.set(key,null);
             result.holds.push({title,reason:'conflicting_recurring_series',route:'schedule_and_deals',evidence});
           }else result.suppressedDuplicates++;
