@@ -1,6 +1,7 @@
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
 import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
+import {dedupeNearbyVenues} from '../lib/nearby-venues';
 import {containsViewport,coverViewport,pageViewportVenues,viewportDimensions,viewportInventoryEnabled} from '../lib/viewport-inventory';
 import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
@@ -314,6 +315,7 @@ export default function WadUp() {
   // the day-strip (activeDateRef), the same "load once, filter per day"
   // pattern fetchTM already uses for tm_events_cache below.
   const venueEventsRef = useRef([]);
+  const venueEventsById = useRef(new Map());
   const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
   const filterPinsRef = useRef(null);
@@ -325,7 +327,6 @@ export default function WadUp() {
   const dropVenuePinRef = useRef(null);
   const dropBarPinRef = useRef(null);
   const dropTMPinRef = useRef(null);
-  const updateAreaRanksRef = useRef(null);
   const searchDebounceRef = useRef(null);
   const searchInputRef = useRef(null);
 
@@ -369,8 +370,7 @@ export default function WadUp() {
   }
   function activityForVenue(id) {
     if (!hotDealsEnabled) return null;
-    const events=venueEventsRef.current.filter(event=>
-      event.venue_id===id && markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
+    const events=(venueEventsById.current.get(id)||[]).filter(event=> markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
     const offers = activeOffersRef.current.get(id) || [];
     const chip = activeCategoryRef.current;
     const happyHours = chip === 'wadup' || chip === 'events' ? [] : happyHoursRef.current.get(id) || [];
@@ -411,7 +411,7 @@ export default function WadUp() {
   const matchesSelectedVenue = (venue, date) => {
     const chip = activeCategoryRef.current;
     return chip === 'wadup'
-      ? hasActiveDeal(venue.id, date) || venueEventsRef.current.some(e => e.venue_id === venue.id && (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
+      ? hasActiveDeal(venue.id, date) || (venueEventsById.current.get(venue.id)||[]).some(e => (e.start_time || '').slice(0, 10) === date && !isReplacedLegacyEvent(e) && !['happy_hour', 'specials'].includes(e.event_type) && (date !== localIsoDate() || !e.end_time || new Date(e.end_time.replace(' ', 'T')).getTime() >= Date.now()))
       : venueMatchesChip(chip, venue, chip === 'events' ? [] : (activeSubcategoryRef.current[chip] || [])) &&
         (chip !== 'events' || (() => { const event = getVenueEventForDay(venue.id, date); return !!event && matchesEventSubcategories({ ...event, name: event.name || event.title || venue.name }, activeSubcategoryRef.current.events || []); })());
   };
@@ -672,9 +672,10 @@ export default function WadUp() {
     applyActivityIndicator(marker,activityForVenue(venue.id));
     if(!performersEnabled)return;
     const day=activeDateRef.current||todayIsoStr();
+    const performers=(venueEventsById.current.get(venue.id)||[]).filter(show=>show.member&&show.start_time?.slice(0,10)===day);
+    if(!performers.length){marker.querySelector('.wu-performer-bubbles')?.remove();return;}
     const local=businessVenueClock(venue);
-    const shows=venueEventsRef.current.filter(show=>show.member && show.venue_id===venue.id && show.start_time?.slice(0,10)===day &&
-      (!local || day!==local.date || !show.end_time || show.end_time.slice(11,16)>local.time));
+    const shows=performers.filter(show=>!local||day!==local.date||!show.end_time||show.end_time.slice(11,16)>local.time);
     const stateFor=show=>liveOccurrenceState(liveRowsRef.current,show.series_id,show.originalDate);
     const byPerformer=new Map();
     for(const show of shows){if(!byPerformer.has(show.member))byPerformer.set(show.member,[]);byPerformer.get(show.member).push(show);}
@@ -706,48 +707,7 @@ export default function WadUp() {
     anchor.appendChild(group);
   }
 
-  const filterPins = useCallback(() => {
-    const map = mapObj.current;
-    if (!map) return;
-
-    const chip = activeCategoryRef.current;
-    const date = activeDateRef.current;
-    const venueById = new Map(venuesRef.current.map(venue=>[venue.id,venue]));
-    Object.entries(mapMarkers.current).forEach(([id, entry]) => {
-      const venue = venueById.get(id);
-      if (!venue) return;
-      // Events chip needs the same "category tag alone isn't enough, it
-      // needs a real venue_events row for the selected day" rule
-      // updateAreaRanks already applies (see getVenueEventForDay) — without
-      // this, a venue tagged 'events' but with nothing on today (e.g.
-      // Barrelhouse Ballroom on a night with no show) stayed visible here
-      // if its pin already existed from viewing a different chip, since
-      // this loop only ever HIDES pins, and updateAreaRanks only ever
-      // RE-DROPS ones that pass its own (correct) eligibility check —
-      // nothing reconciled the two for a pin this loop was leaving shown.
-      const show = matchesSelectedVenue(venue, date || todayIsoStr());
-      const pin = pinRegistry.current.get(id);
-      if (show && pin) applyVenueAdornments(pin.el,venue);
-      entry.marker.setMap(show ? map : null);
-      // Venue pins track their overlay in the separate `overlays` ref, not on
-      // this mapMarkers entry (unlike TM pins below, whose entry bundles
-      // both) — reading `entry.overlay` here would silently no-op every
-      // time, since it's always undefined for a venue, leaving the actually
-      // -visible custom pin overlay never hidden regardless of the filter.
-      const overlay = overlays.current[id];
-      if (overlay) overlay.setMap(show ? map : null);
-    });
-
-    Object.entries(tmMarkers.current).forEach(([id, entry]) => {
-      const ev = entry.event;
-      if (!ev) return;
-      const show = matchesSelectedTM(ev, date || todayIsoStr());
-      entry.marker.setMap(show ? map : null);
-      if (entry.overlay) entry.overlay.setMap(show ? map : null);
-    });
-
-    updateAreaRanks();
-  }, []);
+  const filterPins = useCallback(() => { updateAreaRanks(true); }, []);
 
   useEffect(() => { filterPinsRef.current = filterPins; }, [filterPins]);
 
@@ -774,7 +734,7 @@ export default function WadUp() {
   // consequence: a sparse viewport with fewer than 11 chip-matching venues
   // will show zero discovery dots — that's correct, not a bug, since there's
   // no "#11" to demote when only a handful of venues are on screen at all.
-  const updateAreaRanks = useCallback(() => {
+  const updateAreaRanks = useCallback((refreshAdornments=false) => {
     const map = mapObj.current;
     if (!map) return;
     const bounds = map.getBounds();
@@ -806,7 +766,8 @@ export default function WadUp() {
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
     const viewportIds = new Set(inViewport.map(venue => venue.id));
-    const outsideViewport = eligible.filter(venue => !viewportIds.has(venue.id));
+    const selectedId=map.__wadupSelectedVenueId;
+    const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId);
 
     // Events chip ranks live-right-now venues first, then the rest by the
     // admin's manual event_rank order (see pages/admin/venues.js's Event
@@ -833,24 +794,22 @@ export default function WadUp() {
         .map((v, i) => ({ ...v, _areaRank: i + 1 }));
     }
 
-    // Venues that scrolled out of the viewport since the last pass are hidden
-    // outright (not redropped as discovery dots) — they'll get a fresh pin
-    // with a fresh rank the moment they're back in view.
-    outsideViewport.forEach(v => {
-      const entry = mapMarkers.current[v.id];
-      // Google InfoWindow auto-pans for edge pins. Never hide the selected
-      // marker while that automatic movement changes viewport bounds.
-      if (map.__wadupSelectedVenueId === v.id) return;
-      if (entry) entry.marker.setMap(null);
-      if (overlays.current[v.id]) overlays.current[v.id].setMap(null);
-    });
-
-    ranked.forEach(v => {
-      // Recreating the anchor marker closes its Google InfoWindow, especially
-      // after the InfoWindow itself pans the map. Keep that marker intact.
-      if (map.__wadupSelectedVenueId === v.id && pinRegistry.current.has(v.id)) return;
-      dropPinForVenue(v, chip === 'wadup' ? null : v._areaRank);
-    });
+    // Keep detached markers cached while the padded viewport owns their rows.
+    for(const [id,entry] of Object.entries(mapMarkers.current)){
+      if(viewportIds.has(id)||(keepSelected&&selectedId===id))continue;
+      if(id===selectedId){clearPinSelection(map);infoWindow.current?.close();}
+      const overlay=overlays.current[id];
+      if(overlay?.getMap()===map)overlay.setMap(null);
+      if(entry.marker.getMap()===map)entry.marker.setMap(null);
+    }
+    for(const venue of ranked){
+      const previous=pinRegistry.current.get(venue.id);
+      if(keepSelected&&selectedId===venue.id&&previous){
+        if(refreshAdornments)applyVenueAdornments(previous.el,venue);
+        continue;
+      }
+      dropPinForVenue(venue,chip==='wadup'?null:venue._areaRank,refreshAdornments);
+    }
 
     // Keep every eligible restaurant visible as a tiny discovery dot at wide zooms.
     // Never suppress venues based on screen-space spacing or a per-zoom cap.
@@ -909,8 +868,6 @@ export default function WadUp() {
       setTopRanked(combined.filter(item => { const key = item._type + ':' + item.id; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 10));
     }
   }, []);
-
-  useEffect(() => { updateAreaRanksRef.current = updateAreaRanks; }, [updateAreaRanks]);
 
   // Stagger *labels* in screen pixels while keeping every marker and pin tail
   // anchored to the venue's actual saved latitude/longitude.
@@ -1035,6 +992,9 @@ export default function WadUp() {
   function makeOverlay(pos, el, map, anchor = 'bottom') {
     const base = anchor === 'center' ? 'translate(-50%, -50%)' : anchor === 'top' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
     const overlay = new window.google.maps.OverlayView();
+    el.style.position='absolute';
+    el.style.transform=base;
+    let lastX,lastY;
     overlay.__labelEl = el.querySelector('.wu-pill') || el.querySelector('.wu-discovery-label');
     overlay.__labelPriority = el.querySelector('.wu-pill') ? Number(el.style.zIndex || 0) : 0;
     overlay.__labelId = el.textContent || '';
@@ -1049,10 +1009,8 @@ export default function WadUp() {
       if (!proj) return;
       const pt = proj.fromLatLngToDivPixel(pos);
       if (!pt) return;
-      el.style.position = 'absolute';
-      el.style.left = pt.x + 'px';
-      el.style.top = pt.y + 'px';
-      el.style.transform = base;
+      if(pt.x!==lastX){el.style.left=pt.x+'px';lastX=pt.x;}
+      if(pt.y!==lastY){el.style.top=pt.y+'px';lastY=pt.y;}
       queueMapLabelLayout(map);
     };
     overlay.onRemove = function() {
@@ -1122,7 +1080,7 @@ export default function WadUp() {
   // dropped once it's over (end_time in the past) — a past/future day being
   // browsed via the day-strip isn't evaluated against "right now" at all.
   // Prefers whichever entry is live right now; otherwise the day's earliest.
-  function getVenueEventForDay(venueId, dayIso, events=venueEventsRef.current) {
+  function getVenueEventForDay(venueId, dayIso, events=venueEventsById.current.get(venueId)||[]) {
     const rows = events.filter(
       e => e.venue_id === venueId && (e.start_time || '').slice(0, 10) === dayIso && !isReplacedLegacyEvent(e)
     );
@@ -1137,7 +1095,7 @@ export default function WadUp() {
   function additionalImportedShowtimes(venueId, first) {
     if (!importedCorrectionsEnabled || first.source !== 'scraped') return '';
     const date = first.start_time.slice(0,10);
-    return venueEventsRef.current
+    return (venueEventsById.current.get(venueId)||[])
       .filter(event => event !== first && event.venue_id === venueId && event.source === 'scraped' &&
         event.start_time?.slice(0,10) === date && !isReplacedLegacyEvent(event) &&
         (date !== todayIsoStr() || !isEventOverToday(event)))
@@ -1226,7 +1184,7 @@ export default function WadUp() {
   // Bars/nightlife get their own pin treatment (dropBarPin, below) — flame
   // status + a compact beer-icon pin outside the top ranks — everything else
   // keeps the standard rank pill/discovery dot (dropVenuePin).
-  function dropPinForVenue(v, areaRank) {
+  function dropPinForVenue(v, areaRank, refreshAdornments=false) {
     const map = mapObj.current;
     const day = activeDateRef.current || todayIsoStr();
     const event = getVenueEventForDay(v.id, day);
@@ -1235,7 +1193,15 @@ export default function WadUp() {
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
       bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id)]);
     const previous = pinRegistry.current.get(v.id);
-    if (previous?.renderSignature === signature && previous.overlay?.getMap() === map) return;
+    if(previous?.renderSignature===signature){
+      const detached=previous.overlay.getMap()!==map;
+      if(detached){
+        previous.marker.setMap(map);
+        previous.overlay.setMap(map);
+      }
+      if(detached||refreshAdornments)applyVenueAdornments(previous.el,v);
+      return;
+    }
     if (venueCategories(v).includes('nightlife') && !venueCategories(v).includes('restaurant')) {
       dropBarPinRef.current?.(v, areaRank);
     } else {
@@ -2218,56 +2184,6 @@ export default function WadUp() {
     } catch (e) { setPinError(e.message); setPinBusy(false); }
   };
 
-  // Hide near-identical records at the same physical site on the public map.
-  // This is display-only: never delete a venue, its reviews or its owner data.
-  function dedupeNearbyVenues(rows) {
-    const normalized = value => String(value || '').toLowerCase()
-      .replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, ' ')
-      .replace(/\\b(restaurant|restaurants|the|at|location)\\b/g, ' ')
-      .replace(/\\s+/g, ' ').trim();
-    const normalizedAddress = value => normalized(value)
-      .replace(/\\b(place|pl|boulevard|blvd|street|st|road|rd|drive|dr|avenue|ave)\\b/g, ' ')
-      .replace(/\\s+/g, ' ').trim();
-    const distanceM = (a, b) => {
-      const rad = Math.PI / 180;
-      const dLat = (Number(a.lat) - Number(b.lat)) * rad;
-      const dLng = (Number(a.lng) - Number(b.lng)) * rad;
-      return 6371000 * Math.hypot(dLat, dLng * Math.cos((Number(a.lat) + Number(b.lat)) * rad / 2));
-    };
-    // Prefer a real Google Place identity over a manually imported alias.
-    const preferred = [...rows].sort((a, b) =>
-      Number(Boolean(b.google_place_id)) - Number(Boolean(a.google_place_id)) ||
-      Number(Boolean(b.google_rating)) - Number(Boolean(a.google_rating)) ||
-      Number(b.review_count || 0) - Number(a.review_count || 0));
-    const retained = [];
-    for (const venue of preferred) {
-      if (!Number.isFinite(Number(venue.lat)) || !Number.isFinite(Number(venue.lng))) {
-        retained.push(venue); continue;
-      }
-      const name = normalized(venue.name);
-      const duplicate = retained.some(other => {
-        if (!Number.isFinite(Number(other.lat)) || !Number.isFinite(Number(other.lng)) ||
-            distanceM(venue, other) > 80) return false;
-        if (venue.google_place_id && other.google_place_id &&
-            venue.google_place_id === other.google_place_id) return true;
-        const existing = normalized(other.name);
-        if (!name || !existing) return false;
-        const [shorter, longer] = name.length <= existing.length ? [name, existing] : [existing, name];
-        const similarName = name === existing ||
-          (shorter.length >= 9 && shorter.split(' ').length >= 2 &&
-            longer.startsWith(shorter + ' '));
-        if (!similarName) return false;
-        const addr = normalizedAddress(venue.address);
-        const otherAddr = normalizedAddress(other.address);
-        // Same address or extremely close position + strong name match.
-        return (addr && otherAddr && addr === otherAddr) ||
-          distanceM(venue, other) <= 35;
-      });
-      if (!duplicate) retained.push(venue);
-    }
-    return retained;
-  }
-
   const queueVenueRankings = useCallback((cities) => {
     const keys=[...new Set(cities.filter(Boolean))].filter(city=>!viewportInventoryEnabled||!citiesWithMapRankings.current.has(city));
     for(const city of keys){
@@ -2419,6 +2335,12 @@ export default function WadUp() {
       return true;
     });
     venueEventsRef.current = [...originalRows,...extra];
+    const byVenue=new Map();
+    for(const event of venueEventsRef.current){
+      if(!byVenue.has(event.venue_id))byVenue.set(event.venue_id,[]);
+      byVenue.get(event.venue_id).push(event);
+    }
+    venueEventsById.current=byVenue;
     const happyHours = new Map();
     for (const occurrence of published?.happyHours || []) {
       if (!happyHours.has(occurrence.venue_id)) happyHours.set(occurrence.venue_id,[]);
