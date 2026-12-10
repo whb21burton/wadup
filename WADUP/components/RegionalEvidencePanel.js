@@ -37,6 +37,7 @@ export default function RegionalEvidencePanel({request}){
     {status&&<p role="status">{status}</p>}
     <button type="button" disabled={busy} onClick={()=>refresh().catch(e=>setError(e.message))}>Refresh worker queue</button>
     {data&&<>
+      {data.budget&&<p>{data.budget.dailyClaims} worker claims/day · {data.budget.dailyPublicRequests} public website requests/day · {data.budget.dailyPublicRequestsPerDomain} per domain/day</p>}
       <p>{data.queue.pending??0} pending · {data.queue.running??0} running · {data.queue.completed??0} completed · {data.queue.held??0} held · {data.queue.failed??0} failed</p>
       <form onSubmit={enqueue}>
         <label>Reviewed evidence packet (JSON)<br/><textarea value={packet} onChange={e=>setPacket(e.target.value)} required rows={5} maxLength={100000}/></label><br/>

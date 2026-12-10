@@ -37,3 +37,42 @@ No candidates were imported. No chain status was inferred from a park or event l
 ## Knoxville proposal
 
 Keep Knoxville as a planning-only next territory. A provisional half-open footprint is longitude [-84.35, -83.15), latitude [35.45, 36.45), sharing Chattanooga's eastern edge where latitude ranges meet. The draft covers Knoxville and nearby Oak Ridge and Maryville. Confirm advisory boundaries, timezone, rural representation and overlap before registering anything. Candidate sources for later review are [Knoxville Open Data](https://www.knoxvilletn.gov/279/Open-Data), [KGIS](https://www.kgis.org/) and the [city calendar](https://www.knoxvilletn.gov/1279/Calendar). No source import, Knoxville agent creation, bulk discovery or scheduling was initiated.
+
+## Supervised seven-day pilot
+
+Use seven consecutive Eastern dates after approval. Start each session manually and keep evidence private. Use the current 12 combined claims per Eastern day. The configured choices are 12, 50, 100, 250 and 500. Changing the claim tier has no effect on public HTTP ceilings, provider quotas, or inference spending. Existing live settings are 24 shared public website reservations per day and three per domain per day, across both worker paths. Keep the existing per-domain request spacing. A public reservation counts even if the source refuses access. Reaching a ceiling stops new work in that budget.
+
+| Resource | Pilot control and measurement |
+| --- | --- |
+| Internal leases | 12 per Eastern day across legacy and regional workflows. Log new leases, recovered leases, receipt replays and exhausted-claim blocks. |
+| Public website HTTP | At most 24 reservations/day and three/domain/day. Record reservations, successful reads, accepted bytes, status, and policy/robots or cap denials. |
+| Metered external APIs | Zero authorized worker requests and $0 authorized incremental spending. Reconcile provider usage with the existing monitoring dashboard. Keep any blocked provider attempt distinct from a billed request. |
+| AI inference | No inference endpoint configured for the pilot. Record zero actual calls, tokens and cost when confirmed. A future inference budget needs independent model, token and spend limits. |
+| Mini PC | One manual worker process and one active regional lease. Record elapsed time, CPU time, peak RSS and concurrent leases. Consider separate process-level CPU/RSS enforcement before any unattended approval. |
+
+The Manager schedules eligible daily local events and weekly maintenance. The regional allocator takes the oldest work overdue by at least 24 hours first. Among newer work it favors schedule and categorization handoffs, then local events, website research, maintenance and venue discovery. Rural sources take priority within the same role and age group. When a role fails, preserve the receipt and use the existing bounded retry and lease recovery. Record leftovers at the end of each day to evaluate whether the priorities give all six roles meaningful capacity.
+
+During days 1–2, complete one live hosted dispatch and the restart and stop checks. During days 3–6, rotate through Chattanooga, Cleveland and Dunlap and exercise all six roles with the Manager. Use at least one unfamiliar embedded calendar and one image-only flyer with independently recorded expected dates, times and links. On day 7, reconcile unique findings and costs. The full-week ceilings are 84 leases and 168 public reservations, with zero authorized metered API or inference requests.
+
+Record one row per day and territory area with the following fields.
+
+- Unique candidate venues, verified and held venues, unique official websites verified, and recurring schedules or dated showtimes found and updated. Separate findings from any publication.
+- Unique local events, categorized events, delegated schedules, completed handoffs out of eligible handoffs, and source coverage by city and rural area.
+- Exact-field matches, expected items missed, unsupported items and duplicates against the reviewed bounded schedule. Count inaccessible or restricted sources and unverified publication dates separately.
+- Claims, replays, public reservations, allowed reads, bytes, provider calls, invoice or monitoring evidence, CPU time, peak RSS, duration, held findings, failures and retries by reason.
+
+## Final activation gates
+
+- Live scoped dispatch after Eastern rollover, all six role handoffs, Manager cadence, hard claim and HTTP limits, unknown or revoked credential denial, emergency stop and restart recovery checked.
+- Signed-in desktop and physical iPhone reviews of the Command Center, Training Center, Chain Management, coverage, queue and category approvals complete.
+- Unfamiliar embedded and flyer evidence evaluated against expected results. Conflicts held, owner corrections intact and no unverified publication or automatic Hot Deal approval.
+- Seven-day measurements and workload fairness reviewed. Metered and inference exposure reconciled at zero, realistic resource envelope measured, DEV credentials short-lived and rollback available.
+- William explicitly approves unattended Chattanooga operation and its operating limits. Keep discovery outside Chattanooga disabled pending separate approval.
+
+## December 10 candidate and source checks
+
+- [Church Street Deli](https://www.churchstreet-deli.com/contact) and [MainStreet Cleveland](https://msctn.org/?page_id=1940) agree on the independent Cleveland restaurant and its address at 191 Church St NE. The venue homepage hero and contact page disagree on the closing hour. Hold the hours. Use the [Cleveland GIS address source](https://gis-arc.clevelandtn.gov/index.html) or the business to verify the exact entrance and source reuse before inserting a marker.
+- [PDGA](https://www.pdga.com/course-directory/course/fletcher-park) verifies the permanent, publicly accessible Fletcher Park disc golf course with 18 holes and an entrance address of 121 Stonewood Drive. [Visit Cleveland](https://visitclevelandtn.com/things-to-see-and-do/business-directory/11836/cleveland-disc-golf/) independently confirms the course. The park's walking trails and the course may need distinct pins. Existing Disc Golf is the clearest eligibility basis for the course. Hold a standalone park listing and verify the exact course entrance from a permitted coordinate source before any import.
+- The [Headliner embed](https://headliner.guide/chattanooga/feeds) rendered six showtimes. Three of the [Chattanooga Ballet's four Nutcracker performances](https://www.chaballet.org/tickets) matched the embed, including separate December 12 matinee and evening shows. The December 13 matinee was outside the six-row preview. Bounded recall for this production was 3/4 with zero duplicate or incorrect Nutcracker rows observed. Use the organizer and each showtime's official booking link for completeness. Other rows in the embed were outside this comparison.
+- The [City of Dunlap flyer](https://dunlaptn.gov/wp-content/uploads/2026/11/arthur-christmas.png) identified Arthur Christmas, Harris Park, December 5, 2026 and the sequence after the parade. The [municipal page](https://dunlaptn.gov/) provides 4:30 p.m. for the parade only. Leave screening start time, pricing and ticket link unset. The event has passed. Retain this as an evaluation case without copying the flyer into WADUP.
+- These were supervised browser observations. The packaged worker still needs separate live evaluation for autonomous rendering, image-text acquisition and calendar completeness.
