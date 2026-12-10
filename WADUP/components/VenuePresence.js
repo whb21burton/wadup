@@ -7,7 +7,7 @@ const time = value => new Date(value).toLocaleTimeString([],{hour:'numeric',minu
 
 export default function VenuePresence({session,venueId,performance}) {
   const panelId=useId();
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(!venueId);
   const [mine,setMine] = useState(null);
   const [audience,setAudience] = useState('none');
   const [friends,setFriends] = useState([]);
@@ -69,8 +69,8 @@ export default function VenuePresence({session,venueId,performance}) {
   }
 
   return <>
-    <button type="button" className="wu-about-share wu-venue-check-in" aria-expanded={expanded} aria-controls={panelId}
-      onClick={()=>setExpanded(value=>!value)}>Check In</button>
+    {venueId&&<button type="button" className="wu-about-share wu-venue-check-in" aria-expanded={expanded} aria-controls={panelId}
+      onClick={()=>setExpanded(value=>!value)}>Check In</button>}
     {visibleFriends?.length>0 && <span className="wu-venue-check-in-friends"
       title={visibleFriends.map(friend=>friend.display_name || '@'+friend.username).join(', ')}>
       {visibleFriends.length} {visibleFriends.length===1?'friend':'friends'} here</span>}

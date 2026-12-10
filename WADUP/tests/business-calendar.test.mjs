@@ -202,3 +202,21 @@ test('venue addresses reuse a locality already present in the street address',as
   assert.equal(venueAddressLabel('29 Station St, TN 37408','Chattanooga','TN'),'29 Station St, Chattanooga, TN 37408');
   assert.equal(venueAddressLabel(null,'Chattanooga','TN'),'Chattanooga, TN');
 });
+
+
+test('performer series project the same distinct occurrences, changes and tickets into both calendars',async()=>{
+  const {performerOccurrences,matchesPerformerOccurrence}=await import('../lib/performers.js');
+  const {buildVenueCalendar,buildUpcomingVenueAgenda}=await import('../lib/venue-calendar.js');
+  const row={id:'show',member:'artist',venue_id:'venue',title:'Evening set',kind:'live_music',stage_name:'Artist',username:'artist',
+    starts_on:'2026-12-10',ends_on:'2026-12-24',weekdays:[4],start_time:'19:00',end_time:'21:00',ticket_url:'https://example.test/one',
+    occurrence_overrides:{'2026-12-10':'canceled','2026-12-17':{date:'2026-12-18',start_time:'20:00',end_time:'22:00'}}};
+  const shows=performerOccurrences([row],'2026-12-10','2026-12-24');
+  assert.deepEqual(shows.map(show=>show.start_time),['2026-12-18T20:00:00','2026-12-24T19:00:00']);
+  assert.equal(shows[0].originalDate,'2026-12-17');
+  assert.equal(shows[0].ticket_url,row.ticket_url);
+  assert(matchesPerformerOccurrence(shows[0],{...shows[0],member:null,source:'venue_schedule'}));
+  assert(!matchesPerformerOccurrence(shows[0],{...shows[1],member:null,source:'venue_schedule'}));
+  const schedule={id:'research',title:'Evening set',kind:'live_music',recurrence:'one_time',event_date:'2026-12-18',start_time:'20:00'};
+  assert.equal(buildVenueCalendar('2026-12-18',[schedule],shows,[]).length,1);
+  assert.equal(buildUpcomingVenueAgenda({date:'2026-12-18',time:'20:30'},1,[],shows,[])[0].items[0].live,false);
+});

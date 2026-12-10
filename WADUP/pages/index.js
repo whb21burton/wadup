@@ -1,3 +1,5 @@
+import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
+import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds} from '../lib/event-icons';
@@ -411,6 +413,8 @@ export default function WadUp() {
     return (chip === 'wadup' || (chip === 'events' && matchesEventSubcategories(ev, activeSubcategoryRef.current.events || []))) &&
       (ev.showings || [ev]).some(show => isTMEventVisibleForDay(show, date));
   };
+  const [performerPreview,setPerformerPreview]=useState(null);
+  useEffect(()=>{setPerformerPreview(null);},[activeDate,activeChip]);
   const [feedRevision, setFeedRevision] = useState(0);
   const [foodLeaderboardOpen,setFoodLeaderboardOpen] = useState(false);
   const [mobileRatersOpen,setMobileRatersOpen] = useState(false);
@@ -653,6 +657,40 @@ export default function WadUp() {
   // state directly) so every caller — a click handler, or an async callback
   // running long after the render that created it — always sees the current
   // filter, not whatever was current when this particular closure was made.
+  function applyVenueAdornments(marker,venue) {
+    applyActivityIndicator(marker,activityForVenue(venue.id));
+    if(!performersEnabled)return;
+    const day=activeDateRef.current||todayIsoStr();
+    const local=businessVenueClock(venue);
+    const shows=venueEventsRef.current.filter(show=>show.member && show.venue_id===venue.id && show.start_time?.slice(0,10)===day &&
+      (!local || day!==local.date || !show.end_time || show.end_time.slice(11,16)>local.time));
+    const byPerformer=new Map();
+    for(const show of shows){if(!byPerformer.has(show.member))byPerformer.set(show.member,[]);byPerformer.get(show.member).push(show);}
+    const anchor=marker.querySelector('.wu-pill')||marker.querySelector('.wu-bar-discovery-emoji, .wu-emoji-icon');
+    const previous=marker.querySelector('.wu-performer-bubbles');
+    const signature=shows.map(show=>[show.id,show.avatar_path,show.start_time,show.end_time,show.performer,show.title]).join('|');
+    if(previous?.dataset.signature===signature && previous.parentElement===anchor)return;
+    previous?.remove();
+    if(!anchor||!shows.length)return;
+    const group=document.createElement('span');
+    group.className='wu-performer-bubbles';
+    group.dataset.signature=signature;
+    const configured=Number(process.env.NEXT_PUBLIC_WADUP_PERFORMER_BUBBLES)||3;
+    const limit=Math.max(1,Math.min(6,Math.floor(configured)));
+    function addBubble(label,selected,avatar){
+      const button=document.createElement('button');
+      button.type='button';button.className='wu-performer-bubble';button.setAttribute('aria-label',label);
+      if(avatar){const img=document.createElement('img');img.alt='';img.src=avatar;img.draggable=false;button.appendChild(img);}
+      else button.textContent=label.startsWith('+')?label:[...label][0]?.toUpperCase()||'♪';
+      button.addEventListener('click',event=>{event.stopPropagation();setPerformerPreview({venue:venue.name,shows:selected});});
+      group.appendChild(button);
+    }
+    const members=[...byPerformer.values()];
+    for(const memberShows of members.slice(0,limit))addBubble(memberShows[0].performer,memberShows,performerAvatar(memberShows[0].avatar_path));
+    if(members.length>limit)addBubble('+'+(members.length-limit),members.slice(limit).flat(),null);
+    anchor.appendChild(group);
+  }
+
   const filterPins = useCallback(() => {
     const map = mapObj.current;
     if (!map) return;
@@ -673,7 +711,7 @@ export default function WadUp() {
       // nothing reconciled the two for a pin this loop was leaving shown.
       const show = matchesSelectedVenue(venue, date || todayIsoStr());
       const pin = pinRegistry.current.get(id);
-      if (show && pin) applyActivityIndicator(pin.el,activityForVenue(id));
+      if (show && pin) applyVenueAdornments(pin.el,venue);
       entry.marker.setMap(show ? map : null);
       // Venue pins track their overlay in the separate `overlays` ref, not on
       // this mapMarkers entry (unlike TM pins below, whose entry bundles
@@ -1056,7 +1094,7 @@ export default function WadUp() {
   // has one at all — most scraped rows never get an end_time, see
   // review-scraped-event.js) its end_time hasn't.
   function isEventLive(ev) {
-    if (!ev?.start_time) return false;
+    if (!ev?.start_time || ev.member) return false;
     const now = new Date();
     const start = new Date(ev.start_time);
     const end = ev.end_time ? new Date(ev.end_time) : null;
@@ -1190,7 +1228,7 @@ export default function WadUp() {
     const created = pinRegistry.current.get(v.id);
     if (created) {
       created.renderSignature = signature;
-      applyActivityIndicator(created.el,activityForVenue(v.id));
+      applyVenueAdornments(created.el,v);
     }
   }
 
@@ -2262,10 +2300,17 @@ export default function WadUp() {
           .then(response => response.ok ? response.json() : null).catch(() => null)
       : null;
     const originalRows = eventRows || [];
-    const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.slice(0,16),
+    const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.replace(' ','T').slice(0,16),event.member||null,
       event.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()]);
     const times = new Set(originalRows.map(venueKey));
     const extra = (published?.events || []).filter(event => {
+      if(event.source==='performer'){
+        const match=originalRows.findIndex(row=>matchesPerformerOccurrence(event,row));
+        if(match>=0){
+          originalRows[match]={...event,...originalRows[match],performer:event.performer,ticket_url:originalRows[match].ticket_url||event.ticket_url};
+          return false;
+        }
+      }
       const key = venueKey(event);
       if (times.has(key)) return false;
       times.add(key);
@@ -3019,7 +3064,7 @@ export default function WadUp() {
       items.push({ id: 'venue_' + ev.venue_id + '_' + ev.start_time + '_' + ev.title,
         name: ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event', venue: venue.name,
         lat: venue.lat, lng: venue.lng, start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null,
-        icon: getEventIcon(ev.event_type,'🎉'), live: activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
+        icon: getEventIcon(ev.event_type,'🎉'), live: !ev.member && activeDate === today && Number.isFinite(start) && start <= now && Number.isFinite(end) && now <= end });
     }
     for (const venue of venuesRef.current) {
       const offers = activeOffersRef.current.get(venue.id);
@@ -3467,6 +3512,8 @@ export default function WadUp() {
         </div>{/* /map-frame */}
       </div>{/* /app-root */}
 
+      {performerPreview&&<PerformerMapPreview {...performerPreview} session={session}
+        onClose={()=>setPerformerPreview(null)} onSignIn={()=>{setPerformerPreview(null);setRightSidebarOpen(true);}}/>}
       <AuthSidebar
         open={rightSidebarOpen}
         onClose={() => {setRightSidebarOpen(false);setMobileRatersOpen(false);}}

@@ -1,4 +1,6 @@
 import {isIsolatedSocialDatabase} from '../../lib/social-development';
+import {performersEnabled,performerOccurrences,matchesPerformerOccurrence} from '../../lib/performers';
+import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {hotDealsEnabled} from '../../lib/hot-deals';
 import {businessDevelopmentEnabled} from '../../lib/business-development';
 import {businessVenueClock} from '../../lib/business-dashboard';
@@ -29,8 +31,20 @@ export default async function handler(req,res) {
   if (venues.some(result => result.error)) return res.status(503).json({error:'Schedule feed unavailable'});
   const publicVenues = venues.flatMap(result => result.data).filter(venue => !venue.is_private);
   const now = new Date();
+  const events=calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock);
+  if(performersEnabled){
+    const to=shiftScheduleDate(date,6);
+    const {data}=await supabaseAdmin.rpc('wadup_performer_public',{p_member:null,p_venue:null,p_from:date,p_to:to});
+    if(data&&data.series.length<1000){
+      for(const show of performerOccurrences(data.series,date,to)){
+        const duplicate=events.findIndex(event=>matchesPerformerOccurrence(show,event));
+        if(duplicate>=0)events.splice(duplicate,1);
+        events.push(show);
+      }
+    }
+  }
   return res.json({
-    events:calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock),
+    events,
     happyHours:hotDealsEnabled
       ? calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock,kind => kind==='happy_hour')
       : [],

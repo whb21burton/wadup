@@ -9,6 +9,8 @@ import {businessVenueClock} from '../../lib/business-dashboard';
 import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {buildVenueCalendar,buildUpcomingVenueAgenda,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
+import {VenuePerformerModeration} from '../../components/PerformerProfiles';
+import {performersEnabled,matchesPerformerOccurrence} from '../../lib/performers';
 import {hotDealsEnabled} from '../../lib/hot-deals';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
@@ -48,7 +50,8 @@ function VenueAgendaEntry({entry}) {
         {entry.live&&<span className="live-now-badge">● LIVE NOW</span>}
       </div>
       <div className="venue-event-meta">{[label,time,entry.isFree?'Free':null].filter(Boolean).join(' · ')}</div>
-      {entry.performer&&<p className="venue-event-desc">Performer: {entry.performer}</p>}
+      {entry.performer&&<p className="venue-event-desc">Performer: {entry.performerUsername
+        ? <Link href={'/profile/'+encodeURIComponent(entry.performerUsername)}>{entry.performer}</Link> : entry.performer}</p>}
       {entry.description&&<p className="venue-event-desc">{entry.description}</p>}
       {entry.price&&<p className="venue-event-desc">{entry.price}</p>}
       {entry.exceptional&&<p className="venue-event-desc">{calendarMoney.format(entry.offerCents/100)} · Regularly {calendarMoney.format(entry.regularCents/100)}</p>}
@@ -350,20 +353,28 @@ export default function VenuePage() {
     async function loadMonth(month){
       const first=month+'-01';
       const next=shiftScheduleDate(first,32).slice(0,7)+'-01';
-      const [imported,offers,official]=await Promise.allSettled([
+      const [imported,offers,official,performers]=await Promise.allSettled([
         calendarEvents(supabase).select('*').eq('venue_id',id).gte('start_time',first+'T00:00:00')
           .lt('start_time',next+'T00:00:00').order('start_time').order('id'),
         hotDealsEnabled ? fetch('/api/business/hot-deals?venue='+encodeURIComponent(id)+'&month='+month,{cache:'no-store'})
           .then(async response=>{if(!response.ok)throw Error();return (await response.json()).offers;}) : [],
         officialVenue && businessDevelopmentEnabled ? fetch('/api/venue-performances?venue='+encodeURIComponent(id)+'&month='+month)
           .then(async response=>{if(!response.ok)throw Error();return (await response.json()).events;}) : [],
+        performersEnabled ? fetch('/api/performers?'+new URLSearchParams({venue:id,from:first,to:shiftScheduleDate(next,-1)}))
+          .then(async response=>{if(!response.ok)throw Error();return (await response.json()).events;}) : [],
       ]);
-      const error=imported.status==='rejected'||!!imported.value?.error||offers.status==='rejected'||official.status==='rejected';
+      const error=imported.status==='rejected'||!!imported.value?.error||offers.status==='rejected'||official.status==='rejected'||performers.status==='rejected';
       const importedItems=imported.value?.data ?? [];
       const events=[...importedItems,...(official.value||[]).filter(show=>!importedItems.some(event=>
         event.start_time?.slice(0,16).replace(' ','T')===show.start_time.slice(0,16) &&
         ((show.ticket_url && event.ticket_url===show.ticket_url) ||
           ((!event.ticket_url || !show.ticket_url) && event.title?.toLowerCase()===show.title.toLowerCase()))))];
+      for(const show of performers.value||[]){
+        const match=events.findIndex(event=>matchesPerformerOccurrence(show,event));
+        if(match<0)events.push(show);
+        else events[match]={...show,...events[match],performer:show.performer,username:show.username,
+          ticket_url:events[match].ticket_url||show.ticket_url};
+      }
       return {events,offers:offers.value||[],error};
     }
     for(const month of monthsKey.split(',')){
@@ -1135,6 +1146,7 @@ export default function VenuePage() {
               <small>{e.exceptional?'Exceptional happy hour':e.kind?.replaceAll('_',' ')}{e.start?' · '+formatTime(e.start):''}{e.end?' – '+formatTime(e.end):''}</small>
               {e.exceptional&&<p>{calendarMoney.format(e.offerCents/100)} · Regularly {calendarMoney.format(e.regularCents/100)}</p>}
               {e.price&&<p>{e.price}</p>}
+              {e.performerUsername&&<Link href={'/profile/'+encodeURIComponent(e.performerUsername)}>{e.performer}</Link>}
               {e.description&&<p>{e.description}</p>}{e.restrictions&&<p>{e.restrictions}</p>}{/^https?:\/\//i.test(e.ticketUrl||'')&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
               {e.source && <small>{e.source==='owner_correction'?'Owner corrected':e.source==='owner_created'?'Owner created':'Venue schedule'}</small>}
               {canManageSchedule&&e.itemId&&<div className="inline-edit-actions">
@@ -1181,6 +1193,7 @@ export default function VenuePage() {
               <button className="inline-edit-trigger wu-agenda-more" type="button" disabled={!agendaReady}
                 onClick={()=>setAgendaDays(days=>days+AGENDA_PAGE_DAYS)}>Load More</button>
             </div>
+            {performersEnabled&&canManageSchedule&&session&&<VenuePerformerModeration key={id} venue={id} session={session}/>}
             {canManageSchedule&&<details className="wu-agenda-management"><summary>Manage schedules</summary>
             {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>

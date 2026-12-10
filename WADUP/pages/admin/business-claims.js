@@ -1,3 +1,5 @@
+import {PerformerModeration} from '../../components/PerformerProfiles';
+import {performersEnabled} from '../../lib/performers';
 import {HotDealModeration} from '../../components/business/HotDeals';
 import {hotDealCommand,hotDealsEnabled} from '../../lib/hot-deals';
 import {useEffect,useState} from 'react';
@@ -105,6 +107,7 @@ export default function BusinessClaims() {
         <AdminSidebar adminRole={account.role}/>
         <main className="admin-main">
           <h1 className="admin-page-title">Business Claims</h1>
+          {performersEnabled&&<PerformerModeration session={account.session}/>}
           {hotDealsEnabled&&<><HotDealModeration session={account.session}/><VenueResearchProgress session={account.session}/></>}
           <label>Claim status <select value={status} disabled={busy} onChange={event=>setStatus(event.target.value)}>
             {Object.entries(claimStatuses).map(([id,label])=><option key={id} value={id}>{label}</option>)}

@@ -1,6 +1,7 @@
 import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import {formatSchedulePrice} from './schedule-prices.js';
 import {shiftScheduleDate} from './schedule-publication.js';
+import {matchesPerformerOccurrence} from './performers.js';
 import {getEventIcon} from './event-icons.js';
 
 export function buildVenueCalendar(date, schedule, events, offers) {
@@ -9,12 +10,17 @@ export function buildVenueCalendar(date, schedule, events, offers) {
   })));
   for (const event of events) {
     if (event.canceled || event.start_time?.slice(0,10)!==date) continue;
+    const duplicate=entries.findIndex(item=>matchesPerformerOccurrence(event,{
+      title:item.title,event_type:item.kind,start_time:item.date+'T'+item.start,
+    }));
+    const schedule=duplicate<0?null:entries.splice(duplicate,1)[0];
     entries.push({id:'event-'+event.id,date,title:event.title,kind:event.event_type,
       start:event.start_time.slice(11,16),end:event.end_time?.slice(11,16),
-      description:event.description,ticketUrl:event.ticket_url,
+      description:event.description||schedule?.description,ticketUrl:event.ticket_url,performerUsername:event.username,presenceRequired:Boolean(event.member),
       endDate:event.end_time?.slice(0,10),performer:event.performer,isFree:event.is_free,
-      restrictions:event.restrictions,price:event.price_range,
-      source:event.owner_corrected_at?'owner_correction':null});
+      restrictions:event.restrictions,price:event.price_range??(event.price_cents==null?schedule?.price:
+        event.price_cents===0?'Free':formatSchedulePrice({offer_price_cents:event.price_cents})),
+      source:event.owner_corrected_at?'owner_correction':null,itemId:schedule?.itemId,originalDate:schedule?.originalDate});
   }
   for (const offer of offers) {
     if (offer.date!==date) continue;
@@ -38,7 +44,7 @@ export function buildUpcomingVenueAgenda(local, days, schedule, events, offers) 
   return dates.flatMap(date=>{
     const items=buildVenueCalendar(date,schedule,events,offers).flatMap(entry=>{
       const end=entry.end && (entry.endDate||date)+'T'+entry.end;
-      const live=Boolean(entry.start && date+'T'+entry.start<=now && end && now<end);
+      const live=Boolean(!entry.presenceRequired && entry.start && date+'T'+entry.start<=now && end && now<end);
       if((end && end<=now) || (date<local.date && !live))return [];
       return [{...entry,live}];
     });

@@ -4,6 +4,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import { CATEGORY_LABELS, formatTime } from '../../lib/data';
+import {PublicPerformerProfile,PerformerStudio} from '../../components/PerformerProfiles';
+import {performersEnabled} from '../../lib/performers';
 import { profileDevelopmentEnabled, socialDevelopmentEnabled } from '../../lib/social-development';
 import ProfileSettings from '../../components/ProfileSettings';
 import HomeSettings from '../../components/HomeSettings';
@@ -221,6 +223,7 @@ export default function UserProfile() {
           <div className="pstat-block"><div className="pstat-num">{stats.photos}</div><div className="pstat-label">Photos</div></div>
         </div>
 
+        {performersEnabled&&<PublicPerformerProfile key={profile.id} member={profile.id} session={session}/>}
         <div ref={tabStrip} className={`profile-tabs${profileDevelopmentEnabled?' profile-tabs-scroll':''}`}>
           {TABS.filter(t => isOwner || !PRIVATE_TABS.has(t.id)).map(t => (
             <button
@@ -358,6 +361,7 @@ export default function UserProfile() {
               <HomeSettings key={profile.id} token={session.access_token}
                 onStatusChange={is_local => setProfile(current => current?.id === profile.id ? {...current,is_local} : current)} />
               <VenuePresence session={session}/>
+              {performersEnabled&&<PerformerStudio session={session}/>}
             </>
           )}
           {activeTab === 'events' && profileDevelopmentEnabled && isOwner && (
