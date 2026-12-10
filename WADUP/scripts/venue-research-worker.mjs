@@ -1,0 +1,123 @@
+import {readFile,writeFile,rename,unlink} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as wait} from 'node:timers/promises';
+import {performance} from 'node:perf_hooks';
+import {runManual} from './venue-research.mjs';
+
+const project='abershsbvasnmexgaeje';
+const host='https://'+project+'.supabase.co';
+const workerEndpoint=host+'/rest/v1/rpc/wadup_research_worker';
+const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const minimum={requests:0,acceptedBodyBytes:0,cpuMilliseconds:0,milliseconds:0,rssPeakSampleBytes:0};
+const parse=async path=>JSON.parse((await readFile(path,'utf8')).replace(/^\uFEFF/,''));
+const optional=async path=>parse(path).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+
+export function createWorkerClient({id,token,publishableKey,fetcher=fetch}){
+  if(!idPattern.test(id||'')||!/^[A-Za-z0-9_-]{43}$/.test(token||'')||typeof publishableKey!=='string'||
+     !/^(sb_publishable_|eyJ)/.test(publishableKey))throw Error('Missing narrowly scoped DEV worker configuration');
+  if(!publishableKey.startsWith('sb_publishable_')){
+    let role;
+    try{role=JSON.parse(Buffer.from(publishableKey.split('.')[1],'base64url')).role;}catch{}
+    if(role!=='anon')throw Error('Use only the public DEV project key');
+  }
+  return async(action,data={})=>{
+    const response=await fetcher(workerEndpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+      headers:{'content-type':'application/json',apikey:publishableKey,'x-wadup-worker-token':token},
+      body:JSON.stringify({p_device:id,p_action:action,p_data:data}),
+    });
+    if(!response.ok)throw Error('DEV worker '+action+' failed with HTTP '+response.status);
+    return response.json();
+  };
+}
+
+function addMetrics(a,b){
+  for(const key of ['requests','acceptedBodyBytes','cpuMilliseconds','milliseconds'])a[key]+=(b[key]||0);
+  a.rssPeakSampleBytes=Math.max(a.rssPeakSampleBytes,b.rssPeakSampleBytes||0);
+}
+
+export async function workOnce({mode,limit,client,readPending,recordPending,clearPending,report=async()=>{},fetcher=fetch}){
+  if(!['supervised','scheduled'].includes(mode)||!Number.isInteger(limit)||limit<1||limit>500)throw Error('Choose a worker mode and a limit from 1 to 500');
+  const metrics={...minimum,finished:0,failed:0,held:0};
+  const cache={robots:new Map(),bodies:new Map()};
+  const ledger={requests:[]};
+  const started=performance.now();
+  const auth=await client('heartbeat',{metrics});
+  if(!auth.enabled||auth.mode!==mode)return {stopped:true,metrics};
+  let batches=0;
+  async function submit(receipt,recovered=false){
+    const result=await client('finish',{results:receipt.results});
+    if(result.stopped)return false;
+    if(!result.expired&&!Number.isInteger(result.updated))throw Error('Unexpected receipt acknowledgement');
+    addMetrics(metrics,receipt.metrics);
+    metrics.finished+=result.updated??0;
+    metrics.failed+=receipt.results.filter(x=>x.status==='failed').length;
+    metrics.held+=receipt.results.filter(x=>x.status==='held').length;
+    await report({receipt,result,recovered});
+    await clearPending();
+    return true;
+  }
+  const pending=await readPending();
+  if(pending&&!await submit(pending,true))return {stopped:true,metrics};
+  while(metrics.finished<limit){
+    const lease=await client('claim',{size:Math.min(10,limit-metrics.finished)});
+    if(lease.stopped)return {stopped:true,metrics};
+    if(!lease.jobs?.length)break;
+    let stopped=false;
+    const receipt=await runManual(lease,{sources:lease.jobs.flatMap(job=>job.rules||[])},ledger,{
+      fetcher,cache,
+      permit:async({url,job,kind})=>{
+        if(stopped)return null;
+        const body={url,lease:job.lease,robots:kind==='robots'};
+        let result=await client('permit',body);
+        if(result.reason==='spacing'){await wait(850);result=await client('permit',body);}
+        if(result.stopped)stopped=true;
+        return result.allowed?{id:result.id}:{reason:result.reason||'worker stopped'};
+      },
+      afterRequest:async({id,outcome,bytes})=>{
+        const result=await client('request_result',{id,outcome,bytes});
+        if(result.stopped)stopped=true;
+      },
+    });
+    await recordPending(receipt);
+    if(stopped||!await submit(receipt))return {stopped:true,metrics};
+    await client('heartbeat',{metrics});
+    // Avoid indefinite empty/replayed claim loops when remote state changes.
+    if(++batches>Math.ceil(limit/10)+5)throw Error('Worker has too many incomplete batches');
+  }
+  metrics.elapsedMilliseconds=Math.round(performance.now()-started);
+  await client('heartbeat',{metrics});
+  return {stopped:false,metrics};
+}
+
+async function main(){
+  const [flag,workDir,maximum]=process.argv.slice(2);
+  const mode={'--supervised':'supervised','--scheduled':'scheduled'}[flag];
+  if(!mode||!workDir)throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled PRIVATE_STATE_DIR [limit]');
+  const folder=resolve(workDir);
+  const pending=resolve(folder,'unsent-receipt.json');
+  const latest=resolve(folder,'last-worker-run.json');
+  const archive=resolve(folder,'supervised-observations.jsonl');
+  const secret={id:process.env.WADUP_RESEARCH_WORKER_ID,token:process.env.WADUP_RESEARCH_WORKER_TOKEN,
+    publishableKey:process.env.WADUP_RESEARCH_PUBLIC_KEY};
+  async function atomic(path,value){
+    const temporary=path+'.tmp';
+    await writeFile(temporary,JSON.stringify(value,null,2)+'\n');
+    await rename(temporary,path);
+  }
+  const result=await workOnce({
+    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client:createWorkerClient(secret),
+    readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
+    clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
+    // Durable evidence is stored server-side. The supervised audit also keeps a local copy.
+    report:mode==='supervised'?entry=>writeFile(archive,JSON.stringify(entry)+'\n',{flag:'a'}):undefined,
+  });
+  await atomic(latest,result);
+  console.log(JSON.stringify(result,null,2));
+}
+
+mainIfDirect();
+function mainIfDirect(){
+  if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)
+    main().catch(error=>{console.error(error.message);process.exitCode=1;});
+}

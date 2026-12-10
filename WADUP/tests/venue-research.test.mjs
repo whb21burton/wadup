@@ -71,3 +71,18 @@ test('store request cap counts body requests and fails redirected pages without 
   assert.equal(sourceFetches,1);
   assert.equal(redirected.results[0].status,'held');
 });
+test('a temporary packet limit does not cache a denial for a later packet',async()=>{
+  const ledger={requests:[]},cache={robots:new Map(),bodies:new Map()};
+  const seen=[];
+  const fetcher=async url=>{
+    seen.push(url.href);
+    return url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /'):response(html,'text/html');
+  };
+  const input=packet(job('identity'));
+  const early=await runManual(input,policy,ledger,{now,fetcher,cache,permit:async()=>({reason:'budget'})});
+  assert.equal(early.results[0].status,'held');
+  assert.equal(cache.robots.size,0);
+  const late=await runManual(input,policy,ledger,{now,fetcher,cache,permit:async()=>({id:'permit'})});
+  assert.equal(late.results[0].status,'completed');
+  assert.deepEqual(seen,['https://example.org/robots.txt',source]);
+});

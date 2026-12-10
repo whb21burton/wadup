@@ -55,6 +55,15 @@ function directFacts(document,job,source,day){
     if(a&&typeof a==='object')fact('address',safeText(a.streetAddress));
     if(/^\+?[\d().\s-]{7,30}$/.test(location.telephone||''))fact('phone',safeText(location.telephone,32));
   }
+  if((job.kind==='identity'||job.kind==='freshness')&&!location){
+    const title=document.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1];
+    const match=norm(job.name);
+    if(match.length>=5&&norm(title).includes(match)){
+      const phones=[...new Set([...document.matchAll(/href\s*=\s*["']tel:([+\d(). -]{7,30})["']/gi)]
+        .map(([,number])=>number.replace(/[^+\d]/g,'')).filter(number=>number.replace(/\D/g,'').length>=10))];
+      if(phones.length===1){fact('phone',phones[0]);fact('website',source);}
+    }
+  }
   if(job.kind==='hours'&&location){
     const rules=location.openingHoursSpecification;
     const hours=(Array.isArray(rules)?rules:[rules]).filter(rule=>rule&&typeof rule==='object'&&
@@ -138,7 +147,7 @@ async function readBounded(response,remaining){
   return {text:Buffer.concat(chunks).toString('utf8'),bytes:size};
 }
 
-export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date()}={}){
+export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date(),cache,permit,afterRequest}={}){
   if(packet?.version!==1||packet.project!==project||packet.mode!=='manual'||!Array.isArray(packet.jobs)||packet.jobs.length<1||packet.jobs.length>10)
     throw Error('Use a WADUP-DEV manual queue packet');
   const seen=new Set();
@@ -149,7 +158,7 @@ export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date
   }
   const hosts=Object.create(null);
   const last=Object.create(null);
-  const robotRules=new Map();
+  const robotRules=cache?.robots??new Map();
   const start=performance.now(),cpuStart=process.cpuUsage(),rssStart=process.memoryUsage().rss;
   const when=now.toISOString(),day=eastDay(now),today=+now;
   ledger.requests=ledger.requests.filter(entry=>Date.parse(entry.at)>today-45*86400000);
@@ -157,15 +166,19 @@ export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date
     if(eastDay(new Date(entry.at))===day)hosts[entry.host]=(hosts[entry.host]||0)+1;
     if(entry.kind==='source')last[entry.url]=entry;
   }
-  const policies=new Map((policy.sources||[]).map(rule=>[rule.url,rule]));
+  const policies=new Map((policy.sources||[]).map(rule=>[rule.venueId+"|"+rule.url,rule]));
   const before=ledger.requests.length;
   let bytes=0,peakRss=rssStart;
   const maximumBytes=2*1024*1024;
-  const reusedBodies=new Map();
+  const reusedBodies=cache?.bodies??new Map();
   const results=[];
 
-  async function probe(url,kind){
-    if(ledger.requests.length-before>=8||(hosts[url.hostname]||0)>=3||bytes>=maximumBytes)return {state:'budget'};
+  async function probe(url,kind,job){
+    if(ledger.requests.length-before>=8||(hosts[url.hostname]||0)>=3||bytes>=maximumBytes)return {state:'deferred',reason:'local workload'};
+    const ticket=permit?await permit({job,url:url.href,kind}):null;
+    const id=ticket?.id;
+    if(permit&&!id)return {state:['policy','lease','cooldown'].includes(ticket?.reason)?'held':'deferred',reason:ticket?.reason||'worker stopped'};
+    let accepted=0;
     const entry={url:url.href,host:url.hostname,at:when,kind,state:'failed'};
     ledger.requests.push(entry);hosts[url.hostname]=(hosts[url.hostname]||0)+1;
     try{
@@ -187,17 +200,18 @@ export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date
         await response.body?.cancel();entry.state='held';return {state:'held'};
       }
       const body=await readBounded(response,maximumBytes-bytes);
-      bytes+=body.bytes;peakRss=Math.max(peakRss,process.memoryUsage().rss);
+      accepted=body.bytes;bytes+=body.bytes;peakRss=Math.max(peakRss,process.memoryUsage().rss);
       entry.state='checked';
       return {state:'checked',text:body.text};
     }catch{ return {state:entry.state}; }
+    finally{if(id)await afterRequest?.({id,outcome:entry.state,bytes:accepted});}
   }
 
   for(const job of packet.jobs){
     const out={id:job.id,lease:job.lease,status:'held',note:'No approved source for this venue and field.',evidence:[]};
     results.push(out);
     for(const value of [...new Set(job.sources)].slice(0,20)){
-      const rule=policies.get(value),url=sourceUrl(value);
+      const rule=policies.get(job.venue_id+"|"+value),url=sourceUrl(value);
       if(!url||!rule||!rule.kinds?.includes(job.kind)||rule.venueId!==job.venue_id||!rule.license||!rule.permissionNote)continue;
       if(out.evidence.length>=2)break;
       if(rule.asset){
@@ -218,17 +232,18 @@ export async function runManual(packet,policy,ledger,{fetcher=fetch,now=new Date
         if(previous&&today-Date.parse(previous.at)<(previous.state==='checked'?7:30)*86400000){
           out.note='A previous source check is inside its cooldown.';continue;
         }
-        if(!robotRules.has(url.origin))robotRules.set(url.origin,await probe(new URL('/robots.txt',url),'robots'));
-        const gate=robotRules.get(url.origin);
+        const gate=robotRules.get(url.origin)??await probe(new URL('/robots.txt',url),'robots',job);
+        if(gate.state!=='deferred')robotRules.set(url.origin,gate);
         if(gate.state!=='missing'&&(gate.state!=='checked'||!robotsAllows(gate.text,url))){
-          out.note='Source access rules could not be cleared for this run.';continue;
+          out.note=gate.state==='deferred'?'Source access check deferred by request limits.':'Source access rules could not be cleared for this run.';continue;
         }
-        body=await probe(url,'source');
-        reusedBodies.set(value,body);
+        body=await probe(url,'source',job);
+        if(reusedBodies.size>=48)reusedBodies.delete(reusedBodies.keys().next().value);
+        if(body.state!=='deferred')reusedBodies.set(value,body);
       }
       if(body.state!=='checked'){
         out.status=body.state==='failed'?'failed':'held';
-        out.note='Source unavailable, redirected, or limited by request policy.';continue;
+        out.note=body.state==='deferred'?'Source request deferred by workload limits.':'Source unavailable, redirected, or limited by request policy.';continue;
       }
       const facts=directFacts(body.text,job,value,day);
       out.evidence.push({url:value,field:job.kind,checkedAt:when,license:rule.license,facts});

@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from 'react';
 import {useRouter} from 'next/router';
 import Head from 'next/head';
 import AdminSidebar from '../../components/AdminSidebar';
+import VenueResearchWorkerControls from '../../components/VenueResearchWorkerControls';
 import {getAdminRole,isSuperAdmin} from '../../lib/admin';
 import {supabase} from '../../lib/supabase';
 import {viewportInventoryEnabled} from '../../lib/viewport-inventory';
@@ -90,6 +91,7 @@ export default function VenueResearch(){
       <h1 className="admin-page-title">Venue Research</h1>
       {error&&<p role="alert">{error}</p>}
       {notice&&<p role="status">{notice}</p>}
+      {session&&<VenueResearchWorkerControls request={request}/>}
       {payload&&<>
         <p>Manual queue {payload.controls.paused?'paused':'ready'} · {payload.controls.today_used} of {payload.controls.daily_limit} tasks leased today (Eastern time)</p>
         <div className="research-controls">
