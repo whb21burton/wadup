@@ -636,17 +636,6 @@ export default function VenuePage() {
   }, [session, venue?.id]);
 
 
-  // restricts SELECT to the acting user's own rows, so this reads the
-  // anonymized checkins_activity view (venue_id + when only) instead.
-  useEffect(() => {
-    if (!venue?.id) return;
-    supabase
-      .from('checkins_activity')
-      .select('venue_id', { count: 'exact', head: true })
-      .eq('venue_id', venue.id)
-      .then(({ count }) => setCheckinCount(count || 0));
-  }, [venue?.id]);
-
   const applyLikeDelta = (reviewId, delta, liked) => {
     setMyLikes(prev => {
       const next = new Set(prev);
