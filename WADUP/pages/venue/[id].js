@@ -329,7 +329,8 @@ export default function VenuePage() {
       const importedItems=imported.value?.data ?? [];
       setMonthEvents({id,monthKey,items:[...importedItems,...(official.value||[]).filter(show=>!importedItems.some(event=>
         event.start_time?.slice(0,16).replace(' ','T')===show.start_time.slice(0,16) &&
-        (event.ticket_url===show.ticket_url || (!show.ticket_url && event.title?.toLowerCase()===show.title.toLowerCase()))))]});
+        ((show.ticket_url && event.ticket_url===show.ticket_url) ||
+          ((!event.ticket_url || !show.ticket_url) && event.title?.toLowerCase()===show.title.toLowerCase()))))]});
       setMonthOffers({id,monthKey,items:offers.value||[]});
     }
     loadMonth().catch(()=>{if(active)setCalendarError('Some calendar entries could not be loaded.');});
@@ -1158,7 +1159,7 @@ export default function VenuePage() {
               {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
                 <div className="venue-activity-symbol">{getEventIcon(item.kind,'📅')}</div>
                 <div className="venue-activity-info"><strong>{item.title}</strong>
-                  <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+item.start_time.slice(0,5):''}{item.end_time?'–'+item.end_time.slice(0,5):''}</div>
+                  <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+formatTime(item.start_time):''}{item.end_time?' – '+formatTime(item.end_time):''}</div>
                   {formatSchedulePrice(item)&&<p>{formatSchedulePrice(item)}</p>}
                   {item.description&&<p>{item.description}</p>}
                   {canManageSchedule&&item.ends_on&&<small>Ends {item.ends_on}</small>}

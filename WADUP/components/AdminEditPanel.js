@@ -10,7 +10,7 @@ import ScheduleRepeatPattern from './ScheduleRepeatPattern';
 // here" — including moving the venue by clicking a new spot on the map,
 // which only makes sense in this map-embedded context.
 import { useEffect, useId, useRef, useState } from 'react';
-import { EMOJI_OPTIONS, venueCategories, venueSubcategories } from '../lib/data';
+import { EMOJI_OPTIONS, formatTime, venueCategories, venueSubcategories } from '../lib/data';
 
 // Deliberately not sourced from lib/data's CATEGORY_CHIPS — that list's
 // Bars & Nightlife chip uses id 'bars' for the map's chip-filter UI, but a
@@ -484,13 +484,13 @@ export default function AdminEditPanel({
               {Array.from({length:24},(_,hour)=>{
                 const list=occurrencesFor(occurrenceDate).filter(e=>Number((e.start_time||'00:00').slice(0,2))===hour);
                 return <div className="calendar-hour" key={hour}><span>{String(hour%12||12)} {hour<12?'AM':'PM'}</span><div>{list.map(e=><button type="button" key={e.id} className={'calendar-event'+(e.occurrence_overrides?.[occurrenceDate]==='canceled'?' canceled':'')} onClick={()=>{setSelectedOccurrence({item:e,date:occurrenceDate});setDraft(null);}}>
-                  <strong>{e.title}</strong><small>{e.start_time?.slice(0,5)||'All day'} – {e.end_time?.slice(0,5)||'Time not set'} {e.occurrence_overrides?.[occurrenceDate]==='canceled'?'· CANCELED':''}</small>
+                  <strong>{e.title}</strong><small>{formatTime(e.start_time)||'All day'} – {formatTime(e.end_time)||'Time not set'} {e.occurrence_overrides?.[occurrenceDate]==='canceled'?'· CANCELED':''}</small>
                 </button>)}</div></div>;
               })}
             </div>}
             {selectedOccurrence&&!draft&&<div className="calendar-details">
               <h3>{selectedOccurrence.item.title}</h3>
-              <p>{selectedOccurrence.item.kind.replaceAll('_',' ')} · {selectedOccurrence.item.start_time?.slice(0,5)||'No start time'} – {selectedOccurrence.item.end_time?.slice(0,5)||'No end time'}</p>
+              <p>{selectedOccurrence.item.kind.replaceAll('_',' ')} · {formatTime(selectedOccurrence.item.start_time)||'No start time'} – {formatTime(selectedOccurrence.item.end_time)||'No end time'}</p>
               {selectedOccurrence.item.occurrence_overrides?.[selectedOccurrence.date]==='canceled'&&<p style={{color:'#ffb48a'}}>Canceled for this date</p>}
               <div className="calendar-actions">
                 <button type="button" onClick={()=>{const e=selectedOccurrence.item;setDraft({...e,verified:!!e.verified_at,start_time:e.start_time?.slice(0,5)||'',end_time:e.end_time?.slice(0,5)||''});}}>Edit schedule</button>
