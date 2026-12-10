@@ -1,0 +1,220 @@
+{
+  "blue-moose": {
+    "events": [],
+    "series": [
+      [
+        "Singo",
+        "activity",
+        [
+          "tue"
+        ],
+        "19:00",
+        null
+      ]
+    ],
+    "cancellations": []
+  },
+  "songbirds": {
+    "events": [
+      [
+        "Bronwyn w/ Camden Smith",
+        "2026-12-12",
+        "19:00",
+        "https://eventim.us/bronwyn26"
+      ]
+    ],
+    "series": [],
+    "cancellations": [
+      [
+        "Tyler Bryant - Holiday Benefit Concert",
+        "2026-12-10",
+        "19:00"
+      ]
+    ]
+  },
+  "signal": {
+    "events": [
+      [
+        "Samantha Fish, Cedric Burnside, & Daddy Long Legs",
+        "2026-12-19",
+        "20:00",
+        "https://www.axs.com/events/1592096/samantha-fish-cedric-burnside-daddy-long-legs-tickets"
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "tivoli": {
+    "events": [],
+    "series": [],
+    "cancellations": []
+  },
+  "walker": {
+    "events": [
+      [
+        "Bobby Stone Film Series: It's a Wonderful Life",
+        "2026-12-17",
+        "19:00",
+        "https://www.ticketmaster.com/bobby-stone-film-series-its-a-chattanooga-tennessee-12-17-2026/event/1B00655DB0A3D1E6"
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "alliance": {
+    "events": [
+      [
+        "Buford Highway Orchestra Pre-Show Concert",
+        "2026-12-12",
+        "13:00",
+        null,
+        0
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "fox": {
+    "events": [
+      [
+        "NUTCRACKER! Magical Christmas Ballet",
+        "2026-12-23",
+        "15:00",
+        null
+      ],
+      [
+        "NUTCRACKER! Magical Christmas Ballet",
+        "2026-12-23",
+        "19:00",
+        null
+      ],
+      [
+        "NUTCRACKER! Magical Christmas Ballet",
+        "2026-12-24",
+        "13:00",
+        null
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "eastern": {
+    "events": [
+      [
+        "Lenny Pearce",
+        "2026-11-14",
+        "12:30",
+        null
+      ],
+      [
+        "Medium Build Presents The King of Having Fun on Tour",
+        "2026-11-14",
+        "20:30",
+        null
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "tabernacle": {
+    "events": [
+      [
+        "The Renaissance Orchestra - Renaissance Live!",
+        "2026-12-11",
+        "20:00",
+        "https://www.ticketmaster.com/the-renaissance-orchestra-renaissance-live-atlanta-georgia-12-11-2026/event/0E00650E14B0E3D1?preferredOfferProvider=LN"
+      ]
+    ],
+    "series": [],
+    "cancellations": []
+  },
+  "oddstory": {
+    "events": [],
+    "series": [
+      [
+        "Bingo",
+        "activity",
+        [
+          "tue"
+        ],
+        "18:30",
+        "20:30"
+      ],
+      [
+        "Trivia",
+        "trivia",
+        [
+          "wed"
+        ],
+        "19:30",
+        null
+      ]
+    ],
+    "cancellations": []
+  },
+  "tailgate": {
+    "events": [],
+    "series": [
+      [
+        "Trivia",
+        "trivia",
+        [
+          "thu"
+        ],
+        "19:00",
+        null
+      ]
+    ],
+    "cancellations": []
+  },
+  "buds": {
+    "events": [],
+    "series": [
+      [
+        "Happy Hour Snacks",
+        "happy_hour",
+        [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "15:00",
+        "19:00"
+      ],
+      [
+        "5 Jumbo Wings",
+        "special",
+        [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "15:00",
+        "19:00",
+        550
+      ]
+    ],
+    "cancellations": []
+  },
+  "spare-time": {
+    "events": [],
+    "series": [
+      [
+        "Spare Time After Dark",
+        "special",
+        [
+          "fri",
+          "sat"
+        ],
+        "22:00",
+        "00:00",
+        1599
+      ]
+    ],
+    "cancellations": []
+  }
+}

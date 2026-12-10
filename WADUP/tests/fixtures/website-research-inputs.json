@@ -1,0 +1,593 @@
+{
+  "blue-moose": {
+    "venue": {
+      "id": "d3365fca-595c-4c95-a1e1-c6da725e1bc1",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "bluemooseburgersandwings.com"
+      ],
+      "ticketHosts": [
+        "bluemooseburgersandwings.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://bluemooseburgersandwings.com/location/chattanooga/",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://bluemooseburgersandwings.com/location/chattanooga/",
+        "channel": "site",
+        "access": "permitted",
+        "format": "text",
+        "adapter": "blue-moose-chattanooga",
+        "locator": "Specials & Events, Hours, Chattanooga address, and FAQ",
+        "body": "Specials & Events\nHappy Hour\nMon–Fri 2–6 PM\nSingo\nEvery Tuesday at 7:00 PM\nSingo\nEvery Tuesday at 7:00 PM\nHours:\n7035 Amin Dr.\nFAQ\nHappy Hour, weekdays from open until 6 PM"
+      }
+    ]
+  },
+  "songbirds": {
+    "venue": {
+      "id": "songbirds",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "venue.songbirds.org"
+      ],
+      "ticketHosts": [
+        "venue.songbirds.org",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://venue.songbirds.org/event/bronwyn26/",
+          "channel": "site"
+        },
+        {
+          "url": "https://venue.songbirds.org/concert-schedule/",
+          "channel": "calendar"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://venue.songbirds.org/event/bronwyn26/",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Bronwyn w/ Camden Smith",
+            "start": "2026-12-12T19:00",
+            "ticket": "https://eventim.us/bronwyn26"
+          }
+        ]
+      },
+      {
+        "url": "https://venue.songbirds.org/concert-schedule/",
+        "channel": "calendar",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Tyler Bryant - Holiday Benefit Concert",
+            "start": "2026-12-10T19:00",
+            "state": "canceled"
+          }
+        ]
+      }
+    ]
+  },
+  "signal": {
+    "venue": {
+      "id": "signal",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.thesignaltn.com"
+      ],
+      "ticketHosts": [
+        "www.thesignaltn.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.thesignaltn.com/shows/detail/samantha-fish-cedric-burnside-daddy-long-legs-1592096",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.thesignaltn.com/shows/detail/samantha-fish-cedric-burnside-daddy-long-legs-1592096",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Samantha Fish, Cedric Burnside, & Daddy Long Legs",
+            "start": "2026-12-19T20:00",
+            "ticket": "https://www.axs.com/events/1592096/samantha-fish-cedric-burnside-daddy-long-legs-tickets"
+          }
+        ]
+      }
+    ]
+  },
+  "tivoli": {
+    "venue": {
+      "id": "tivoli",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "tivolichattanooga.com"
+      ],
+      "ticketHosts": [
+        "tivolichattanooga.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://tivolichattanooga.com/upcoming-events",
+          "channel": "rendered"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://tivolichattanooga.com/upcoming-events",
+        "channel": "rendered",
+        "access": "inconclusive",
+        "format": "notes",
+        "observations": []
+      }
+    ]
+  },
+  "walker": {
+    "venue": {
+      "id": "walker",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.ticketmaster.com"
+      ],
+      "ticketHosts": [
+        "www.ticketmaster.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.ticketmaster.com/bobby-stone-film-series-its-a-chattanooga-tennessee-12-17-2026/event/1B00655DB0A3D1E6",
+          "channel": "ticket"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.ticketmaster.com/bobby-stone-film-series-its-a-chattanooga-tennessee-12-17-2026/event/1B00655DB0A3D1E6",
+        "channel": "ticket",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Bobby Stone Film Series: It's a Wonderful Life",
+            "start": "2026-12-17T19:00",
+            "ticket": "https://www.ticketmaster.com/bobby-stone-film-series-its-a-chattanooga-tennessee-12-17-2026/event/1B00655DB0A3D1E6"
+          }
+        ]
+      }
+    ]
+  },
+  "alliance": {
+    "venue": {
+      "id": "alliance",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.alliancetheatre.org"
+      ],
+      "ticketHosts": [
+        "www.alliancetheatre.org",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.alliancetheatre.org/production/2026-27/a-christmas-carol/",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.alliancetheatre.org/production/2026-27/a-christmas-carol/",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Buford Highway Orchestra Pre-Show Concert",
+            "start": "2026-12-12T13:00",
+            "price": {
+              "amount": 0,
+              "currency": "USD"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "fox": {
+    "venue": {
+      "id": "fox",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.foxtheatre.org"
+      ],
+      "ticketHosts": [
+        "www.foxtheatre.org",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.foxtheatre.org/events/detail/nutcracker-magical-christmas-ballet-nut",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.foxtheatre.org/events/detail/nutcracker-magical-christmas-ballet-nut",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "NUTCRACKER! Magical Christmas Ballet",
+            "start": "2026-12-23T15:00",
+            "ticket": "https://foxtheatre.evenue.net/events/NUT",
+            "ticketScope": "series"
+          },
+          {
+            "type": "event",
+            "title": "NUTCRACKER! Magical Christmas Ballet",
+            "start": "2026-12-23T19:00",
+            "ticket": "https://foxtheatre.evenue.net/events/NUT",
+            "ticketScope": "series"
+          },
+          {
+            "type": "event",
+            "title": "NUTCRACKER! Magical Christmas Ballet",
+            "start": "2026-12-24T13:00",
+            "ticket": "https://foxtheatre.evenue.net/events/NUT",
+            "ticketScope": "series"
+          }
+        ]
+      }
+    ]
+  },
+  "eastern": {
+    "venue": {
+      "id": "eastern",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.axs.com"
+      ],
+      "ticketHosts": [
+        "www.axs.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.axs.com/uk/venues/127931/the-eastern-atlanta-tickets",
+          "channel": "ticket"
+        },
+        {
+          "url": "https://www.easternatl.com/calendar/",
+          "channel": "rendered"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.axs.com/uk/venues/127931/the-eastern-atlanta-tickets",
+        "channel": "ticket",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "Lenny Pearce",
+            "start": "2026-11-14T12:30"
+          },
+          {
+            "type": "event",
+            "title": "Medium Build Presents The King of Having Fun on Tour",
+            "start": "2026-11-14T20:30"
+          }
+        ]
+      },
+      {
+        "url": "https://www.easternatl.com/calendar/",
+        "channel": "rendered",
+        "access": "inconclusive",
+        "format": "notes",
+        "observations": []
+      }
+    ]
+  },
+  "tabernacle": {
+    "venue": {
+      "id": "tabernacle",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.ticketmaster.com"
+      ],
+      "ticketHosts": [
+        "www.ticketmaster.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.ticketmaster.com/the-renaissance-orchestra-renaissance-live-atlanta-georgia-12-11-2026/event/0E00650E14B0E3D1?preferredOfferProvider=LN",
+          "channel": "ticket"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.ticketmaster.com/the-renaissance-orchestra-renaissance-live-atlanta-georgia-12-11-2026/event/0E00650E14B0E3D1?preferredOfferProvider=LN",
+        "channel": "ticket",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "event",
+            "title": "The Renaissance Orchestra - Renaissance Live!",
+            "start": "2026-12-11T20:00",
+            "ticket": "https://www.ticketmaster.com/the-renaissance-orchestra-renaissance-live-atlanta-georgia-12-11-2026/event/0E00650E14B0E3D1?preferredOfferProvider=LN"
+          }
+        ]
+      }
+    ]
+  },
+  "oddstory": {
+    "venue": {
+      "id": "oddstory",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.oddstorybrewing.co"
+      ],
+      "ticketHosts": [
+        "www.oddstorybrewing.co",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.oddstorybrewing.co/central-taproom",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.oddstorybrewing.co/central-taproom",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "series",
+            "title": "Bingo",
+            "kind": "activity",
+            "recurrence": "weekly",
+            "days": [
+              "Tuesday"
+            ],
+            "startTime": "6:30 PM",
+            "endTime": "8:30 PM"
+          },
+          {
+            "type": "series",
+            "title": "Trivia",
+            "kind": "trivia",
+            "recurrence": "weekly",
+            "days": [
+              "Wednesday"
+            ],
+            "startTime": "7:30 PM"
+          }
+        ]
+      }
+    ]
+  },
+  "tailgate": {
+    "venue": {
+      "id": "tailgate",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.tailgatebeer.com"
+      ],
+      "ticketHosts": [
+        "www.tailgatebeer.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://www.tailgatebeer.com/chattanooga",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.tailgatebeer.com/chattanooga",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "series",
+            "title": "Trivia",
+            "kind": "trivia",
+            "recurrence": "weekly",
+            "days": [
+              "Thursday"
+            ],
+            "startTime": "7 PM"
+          }
+        ]
+      }
+    ]
+  },
+  "buds": {
+    "venue": {
+      "id": "buds",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "budssportsbar.com"
+      ],
+      "ticketHosts": [
+        "budssportsbar.com",
+        "eventim.us",
+        "www.axs.com",
+        "foxtheatre.evenue.net"
+      ],
+      "sources": [
+        {
+          "url": "https://budssportsbar.com/menus-2/happy-hour/",
+          "channel": "site"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://budssportsbar.com/menus-2/happy-hour/",
+        "channel": "site",
+        "access": "permitted",
+        "format": "notes",
+        "observations": [
+          {
+            "type": "series",
+            "title": "Happy Hour Snacks",
+            "kind": "happy_hour",
+            "recurrence": "weekly",
+            "days": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday"
+            ],
+            "startTime": "3 PM",
+            "endTime": "7 PM"
+          },
+          {
+            "type": "series",
+            "title": "5 Jumbo Wings",
+            "kind": "special",
+            "recurrence": "weekly",
+            "days": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday"
+            ],
+            "startTime": "3 PM",
+            "endTime": "7 PM",
+            "price": {
+              "amount": "5.50",
+              "currency": "USD"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spare-time": {
+    "venue": {
+      "id": "spare-time",
+      "timeZone": "America/New_York",
+      "officialHosts": [
+        "www.sparetimeentertainment.com"
+      ],
+      "ticketHosts": [],
+      "sources": [
+        {
+          "url": "https://www.sparetimeentertainment.com/hixson/wp-content/uploads/sites/16/2026/10/Openbowling_Hixson_2026.pdf",
+          "channel": "pdf"
+        }
+      ]
+    },
+    "checkedOn": "2026-12-09",
+    "documents": [
+      {
+        "url": "https://www.sparetimeentertainment.com/hixson/wp-content/uploads/sites/16/2026/10/Openbowling_Hixson_2026.pdf",
+        "channel": "pdf",
+        "access": "permitted",
+        "format": "notes",
+        "locator": "Page 1, Friday and Saturday evening pricing",
+        "observations": [
+          {
+            "type": "series",
+            "kind": "special",
+            "recurrence": "weekly",
+            "title": "Spare Time After Dark",
+            "days": [
+              "Friday",
+              "Saturday"
+            ],
+            "startTime": "10 PM",
+            "endTime": "12 AM",
+            "price": {
+              "amount": "15.99",
+              "currency": "USD"
+            }
+          },
+          {
+            "type": "complex",
+            "title": "Half Off Wednesday",
+            "reason": "open_close_depends_on_holiday_hours"
+          }
+        ]
+      }
+    ]
+  }
+}
