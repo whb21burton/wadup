@@ -51,6 +51,10 @@ export default function AdminSidebar({ adminRole }) {
             Venue Completeness
           </Link>}
         {superAdmin && businessDevelopmentEnabled &&
+          <Link href="/admin/venue-research" className={`admin-nav-link${isActive('/admin/venue-research') ? ' active' : ''}`}>
+            Venue Research
+          </Link>}
+        {superAdmin && businessDevelopmentEnabled &&
           <Link href="/admin/business-claims" className={`admin-nav-link${isActive('/admin/business-claims') ? ' active' : ''}`}>
             Business Claims
           </Link>}

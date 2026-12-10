@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "venueId": "3c8a426e-f903-47b5-94b0-34ad58ebaac1",
+      "url": "https://www.cdmfun.org/contact",
+      "kinds": [
+        "identity",
+        "hours",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "3c8a426e-f903-47b5-94b0-34ad58ebaac1",
+      "url": "https://www.cdmfun.org/events/sensory-night",
+      "kinds": [
+        "event",
+        "activity"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "3ffe74d9-5a70-4b58-992c-35816417f6d4",
+      "url": "https://www.huntermuseum.org/contact",
+      "kinds": [
+        "identity",
+        "hours",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "b7f10972-b07a-4265-84f4-46733dec58a2",
+      "url": "https://www.oddstorybrewing.co/central-taproom",
+      "kinds": [
+        "identity",
+        "hours",
+        "menu",
+        "activity",
+        "special",
+        "hot_deal",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "b7f10972-b07a-4265-84f4-46733dec58a2",
+      "url": "https://www.oddstorybrewing.co/central-events",
+      "kinds": [
+        "event",
+        "activity"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "2be552af-0069-4676-9eb1-5be9951775b1",
+      "url": "https://budssportsbar.com/contact/",
+      "kinds": [
+        "identity",
+        "hours",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "2be552af-0069-4676-9eb1-5be9951775b1",
+      "url": "https://budssportsbar.com/menus-2/happy-hour/",
+      "kinds": [
+        "menu",
+        "special",
+        "hot_deal"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "173955a2-5bae-474b-aba1-0375e708bae7",
+      "url": "https://www.urbanstack.com/contact",
+      "kinds": [
+        "identity",
+        "hours",
+        "menu",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "c5e3f10f-1476-4798-94d4-e6113151e6b2",
+      "url": "https://www.rosecombbar.com/",
+      "kinds": [
+        "identity",
+        "hours",
+        "menu",
+        "special",
+        "hot_deal",
+        "freshness"
+      ],
+      "license": "Official public factual evidence; no content copyright license assumed",
+      "permissionNote": "Individually record branch-specific factual leads for private review. No text, menu, media or rights republishing. Observe robots and restrictions."
+    },
+    {
+      "venueId": "3c8a426e-f903-47b5-94b0-34ad58ebaac1",
+      "url": "https://commons.wikimedia.org/wiki/File:Creative_Discovery_Museum.jpg",
+      "kinds": [
+        "cover",
+        "gallery"
+      ],
+      "license": "CC0 1.0",
+      "permissionNote": "Verified Commons file metadata; private proposal only. No download is performed by the worker.",
+      "asset": {
+        "author": "Acdixon",
+        "captured": "2015-10-09",
+        "use": "historic exterior only pending post-renovation comparison",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+      }
+    },
+    {
+      "venueId": "3ffe74d9-5a70-4b58-992c-35816417f6d4",
+      "url": "https://commons.wikimedia.org/wiki/File:Hunter_Museum_of_American_Art,_Chattanooga.jpg",
+      "kinds": [
+        "cover",
+        "gallery"
+      ],
+      "license": "CC BY-SA 4.0",
+      "permissionNote": "Verified Commons file metadata; private proposal only. No download is performed by the worker.",
+      "asset": {
+        "author": "JJonahJackalope",
+        "captured": "2022-02-06",
+        "use": "exterior gallery when per-asset credit and share-alike handling are available",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+      }
+    },
+    {
+      "venueId": "3c8a426e-f903-47b5-94b0-34ad58ebaac1",
+      "url": "https://docs.overturemaps.org/guides/places/",
+      "kinds": [
+        "identity",
+        "freshness"
+      ],
+      "license": "CDLA Permissive 2.0",
+      "permissionNote": "Read-only provenance from the prior approved pilot. This pinned release is historical evidence; verify current status independently.",
+      "dataset": {
+        "release": "2026-11-18.0",
+        "id": "1142b911-3ba3-4df3-b0b4-db514a64379e",
+        "licenseUrl": "https://cdla.dev/permissive-2-0/",
+        "fields": [
+          "name",
+          "address",
+          "coordinates"
+        ]
+      }
+    }
+  ]
+}
