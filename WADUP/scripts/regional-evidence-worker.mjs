@@ -1,6 +1,7 @@
 import {performance} from 'node:perf_hooks';
 import {rehearseRegionalRole} from '../lib/regional-agent-rules.js';
 import {collectVenueResearch} from '../lib/fresh-website-research.js';
+import {acquireCommunitySource} from './regional-reviewed-transport.mjs';
 
 function websiteReceipt(outcome){
   const findings=outcome.holds.slice(0,12);
@@ -11,7 +12,22 @@ function websiteReceipt(outcome){
     reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),cancellations:outcome.cancellations.slice(0,8)}};
 }
 
-async function acquireRegionalReceipt(job,visitReviewedPage){
+async function acquireRegionalReceipt(job,visitReviewedPage,transport){
+  if(job.input?.sourceScope){
+    if(!transport)return {status:'held',reason:'reviewed_acquisition_transport_required'};
+    if(job.role!=='website_research')return acquireCommunitySource(job,transport);
+    const scope=await transport.scopeFor(job);
+    if(!scope)return {status:'held',reason:'source_policy_required'};
+    const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const branchStart=new URL('/chattanooga',scope.url).href;
+    const trace=await collectVenueResearch({homepage:branchStart,location:'Chattanooga',
+      allowedOrigins:[scope.origin],checkedOn,maxPages:3,
+      venue:{id:scope.id,timeZone:scope.time_zone,officialHosts:[new URL(scope.origin).hostname],
+        aliases:["Puckett's Restaurant","Puckett's Chattanooga"],sharedSchedule:true},
+      visit:url=>transport.visitor(job,url),
+    });
+    return {...websiteReceipt(trace.findings),path:trace.paths,browseMs:trace.elapsedMs};
+  }
   if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);
   if(!visitReviewedPage)return {status:'held',reason:'reviewed_acquisition_transport_required'};
   const {visit:_ignored,...options}=job.input.acquisition;
@@ -45,12 +61,18 @@ export function prepareRegionalReceipt(job){
   }
 }
 
-export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,report=async()=>{}}){
+export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,report=async()=>{}}){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Choose a supervised regional limit from 1 to 100');
   const elapsed=performance.now(),cpu=process.cpuUsage();
   const metrics={processed:0,expired:0,recovered:0,failed:0,held:0,externalRequests:0};
+  function finishMetrics(){
+    const usage=process.cpuUsage(cpu);
+    if(transport)Object.assign(metrics,{externalRequests:transport.metrics.requests,acceptedBodyBytes:transport.metrics.bytes});
+    Object.assign(metrics,{elapsedMs:Math.round(performance.now()-elapsed),cpuMs:(usage.user+usage.system)/1000,rssBytes:process.memoryUsage().rss});
+    return metrics;
+  }
   const ready=await client('heartbeat',{metrics});
-  if(!ready.enabled||ready.mode!=='supervised')return {stopped:true,metrics};
+  if(!ready.enabled||ready.mode!=='supervised')return {stopped:true,metrics:finishMetrics()};
 
   async function submit(item,recovered){
     const answer=await client('finish',item);
@@ -69,22 +91,22 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
   }
 
   const pending=await readPending();
-  if(pending&&!await submit(pending,true))return {stopped:true,metrics};
+  if(pending&&!await submit(pending,true))return {stopped:true,metrics:finishMetrics()};
+  if(transport&& (await client('source_plan')).stopped)return {stopped:true,metrics:finishMetrics()};
   while(metrics.processed+metrics.expired<limit){
     const {job,stopped}=await client('claim');
-    if(stopped)return {stopped:true,metrics};
+    if(stopped)return {stopped:true,metrics:finishMetrics()};
     if(!job)break;
     let receipt;
-    try{receipt=await acquireRegionalReceipt(job,visitReviewedPage);}
+    try{receipt=await acquireRegionalReceipt(job,visitReviewedPage,transport);}
     catch{receipt={status:'failed',reason:'evidence_processing_failed'};}
     if(Buffer.byteLength(JSON.stringify(receipt))>28000)receipt={status:'held',reason:'receipt_requires_smaller_evidence_packet'};
     const item={lease:job.lease,receipt};
     await recordPending(item);
-    if(!await submit(item,false))return {stopped:true,metrics};
+    if(!await submit(item,false))return {stopped:true,metrics:finishMetrics()};
   }
 
-  const usage=process.cpuUsage(cpu);
-  Object.assign(metrics,{elapsedMs:Math.round(performance.now()-elapsed),cpuMs:(usage.user+usage.system)/1000,rssBytes:process.memoryUsage().rss});
+  finishMetrics();
   await client('heartbeat',{metrics});
   return {stopped:false,metrics};
 }

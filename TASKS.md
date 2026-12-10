@@ -46,6 +46,13 @@ The original production experience at `f068691` is the historical design baselin
 - [x] Closed three direct event-feed visibility gaps in DEV and added exact-match suppression to the DEV provider proxy. Anonymous rollback probes verified exclusion, a same-name control and restoration that preserves independent hides.
 - [ ] Hosted dispatch remains gated by the shared ledger (100 used of 12 allowed). Do not clear or increase it. Follow the [acceptance and onboarding runbook](WADUP/docs/chattanooga-acceptance.md) to verify actual restart, scheduled source execution, signed-in admin flows and wider source recall before enabling unattended operation.
 
+## Chattanooga operational activation preparation
+
+- [x] Added bounded public-source acquisition to the packaged regional worker for scoped website research, the Dunlap daily calendar and Cleveland weekly maintenance. The supervised Manager creates due jobs from approved source scopes. Request permits share the current daily, domain and worker-stop gates. No scheduled task or unattended mode was enabled.
+- [x] Verified the ledger's midnight Eastern rollover and the origin of the earlier 100 legacy claims. Kept its 12-claim cap and all historic records. A rolled-back probe verified cap refusal, invalid-device rejection and no live lease without authorization.
+- [x] Verified that Songbirds' alternate name is excluded in the public cache and provider filter while the same name in Cleveland is preserved. Recorded dispositions for all four candidate venues and proposed Knoxville boundaries without registering another territory.
+- [ ] Hosted positive execution remains blocked by the current ledger. Verify a legitimate supervised claim, real source permits, persisted restart recovery, actual CPU/RSS and signed-in desktop/mobile. Use the [activation checklist](WADUP/docs/chattanooga-activation.md) before approval. Complete wider calendar recall and alias coverage before unattended use.
+
 ## Integration readiness and release approval
 
 ### Production approval gates

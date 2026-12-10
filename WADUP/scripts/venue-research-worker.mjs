@@ -4,10 +4,13 @@ import {pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {performance} from 'node:perf_hooks';
 import {runManual} from './venue-research.mjs';
+import {createReviewedTransport} from './regional-reviewed-transport.mjs';
 import {workRegionalOnce} from './regional-evidence-worker.mjs';
 
 const project='abershsbvasnmexgaeje';
 const host='https://'+project+'.supabase.co';
+const sourceActions={source_scope:'scope',source_plan:'plan',source_permit:'permit',source_result:'result'};
+const sourceEndpoint=host+'/rest/v1/rpc/wadup_regional_source_worker';
 const workerEndpoints={venue:host+'/rest/v1/rpc/wadup_research_worker',regional:host+'/rest/v1/rpc/wadup_regional_worker'};
 const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const minimum={requests:0,acceptedBodyBytes:0,cpuMilliseconds:0,milliseconds:0,rssPeakSampleBytes:0};
@@ -24,9 +27,10 @@ export function createWorkerClient({id,token,publishableKey,pipeline='venue',fet
     if(role!=='anon')throw Error('Use only the public DEV project key');
   }
   return async(action,data={})=>{
-    const response=await fetcher(workerEndpoints[pipeline],{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+    const sourceAction=pipeline==='regional'&&Object.hasOwn(sourceActions,action)?sourceActions[action]:null;
+    const response=await fetcher(sourceAction?sourceEndpoint:workerEndpoints[pipeline],{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json',apikey:publishableKey,'x-wadup-worker-token':token},
-      body:JSON.stringify({p_device:id,p_action:action,p_data:data}),
+      body:JSON.stringify({p_device:id,p_action:sourceAction??action,p_data:data}),
     });
     if(!response.ok)throw Error('DEV worker '+action+' failed with HTTP '+response.status);
     return response.json();
@@ -110,8 +114,10 @@ async function main(){
     await rename(temporary,path);
   }
   const execute=pipeline==='regional'?workRegionalOnce:workOnce;
+  const client=createWorkerClient({...secret,pipeline});
+  const transport=pipeline==='regional'?createReviewedTransport({client}):null;
   const result=await execute({
-    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client:createWorkerClient({...secret,pipeline}),
+    mode,limit:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client,transport,
     readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
     clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
     // Durable evidence is stored server-side. The supervised audit also keeps a local copy.
