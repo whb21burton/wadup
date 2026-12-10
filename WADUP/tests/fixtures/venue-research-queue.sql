@@ -1,5 +1,4 @@
 begin;
-
 do $test$
 declare actor uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid(); chosen_id uuid; hot_id uuid; pack jsonb; lease_id uuid; url text;
   again jsonb; result jsonb; task_count integer; previous_public integer;
@@ -24,8 +23,9 @@ begin
   perform public.wadup_venue_research_queue(actor,'resume');
   perform public.wadup_venue_research_queue(actor,'limit','{"daily_limit":1}');
   select j.id into chosen_id from wadup_private.venue_research_jobs j join public.venues v on v.id=j.venue_id
-    where j.kind='identity' and v.website like 'https://%' and j.status='pending' order by j.priority desc,j.id limit 1;
-  update wadup_private.venue_research_jobs set priority=999 where id=chosen_id;
+    where j.kind='identity' and v.website like 'https://%' and j.status='pending'
+      and j.priority=(select max(priority) from wadup_private.venue_research_jobs where kind='identity' and status='pending') order by j.id limit 1;
+  update wadup_private.venue_research_jobs set due_at=now()-interval '100 days' where id=chosen_id;
   pack:=public.wadup_venue_research_queue(actor,'claim','{"size":3,"kind":"identity"}');
   if jsonb_array_length(pack->'jobs')<>1 or pack->'jobs'->0->>'id' is distinct from chosen_id::text then raise exception 'Priority or cap failed'; end if;
   lease_id:=(pack->'jobs'->0->>'lease')::uuid;
@@ -59,5 +59,17 @@ begin
   if not((public.wadup_venue_research_queue(actor,'status')->'controls'->>'paused')::boolean) then raise exception 'Pause failed'; end if;
 end $test$;
 select 'passed' as research_queue_fixture;
-
+do $reconcile$
+declare task uuid; venue uuid; freshness uuid;
+begin
+  select j.id,j.venue_id into task,venue from wadup_private.venue_research_jobs j
+    join public.venues v on v.id=j.venue_id where j.kind='cover' and j.status='pending' order by j.id limit 1;
+  update public.venues set cover_photo_url='https://example.test/rollback-image' where id=venue;
+  perform wadup_private.seed_venue_research_jobs();
+  if not exists(select 1 from wadup_private.venue_research_jobs where id=task and status='completed' and note='Coverage already present in WADUP') then raise exception 'Filled venue fields still generated work'; end if;
+  update public.venues set cover_photo_url=null where id=venue;
+  perform wadup_private.seed_venue_research_jobs();
+  if not exists(select 1 from wadup_private.venue_research_jobs where id=task and status='pending') then raise exception 'A new coverage gap was not reopened'; end if;
+end $reconcile$;
+select 'reconciliation_passed' as result;
 rollback;
