@@ -1,6 +1,7 @@
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
 import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
+import {containsViewport,coverViewport,pageViewportVenues,viewportDimensions,viewportInventoryEnabled} from '../lib/viewport-inventory';
 import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
@@ -300,6 +301,10 @@ export default function WadUp() {
   const tmCacheRef = useRef(null);
   const tmRequestRef = useRef(0);
   const venuesRef    = useRef([]);
+  const loadedVenueViewport = useRef(null);
+  const venueViewportRequest = useRef(null);
+  const venueSearchTarget = useRef(null);
+  const citiesWithMapRankings = useRef(new Set());
   const trendingVenueIds = useRef(new Set());
   const bestRatedVenueIds = useRef(new Set());
   const eventVenueIdsTodayRef = useRef(new Set());
@@ -707,8 +712,9 @@ export default function WadUp() {
 
     const chip = activeCategoryRef.current;
     const date = activeDateRef.current;
+    const venueById = new Map(venuesRef.current.map(venue=>[venue.id,venue]));
     Object.entries(mapMarkers.current).forEach(([id, entry]) => {
-      const venue = venuesRef.current.find(v => v.id === id);
+      const venue = venueById.get(id);
       if (!venue) return;
       // Events chip needs the same "category tag alone isn't enough, it
       // needs a real venue_events row for the selected day" rule
@@ -2262,26 +2268,112 @@ export default function WadUp() {
     return retained;
   }
 
-  // ── Load real Chattanooga venues from Supabase (Google Places-sourced) ──
-  const loadVenuesFromSupabase = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('venues')
-      .select('*')
-      .eq('is_hidden', false)
-      .order('google_rating', { ascending: false });
-    if (error || !data) {
-      console.error('Wadup venue load failed:', error || 'No venue rows returned');
+  const queueVenueRankings = useCallback((cities) => {
+    const keys=[...new Set(cities.filter(Boolean))].filter(city=>!viewportInventoryEnabled||!citiesWithMapRankings.current.has(city));
+    for(const city of keys){
+      if(viewportInventoryEnabled)citiesWithMapRankings.current.add(city);
+      Promise.all([getLiveTrendingVenueIds(supabase,city),getBestRated(city,10)])
+        .then(([trending,rated])=>{
+          let changed=false;
+          for(const id of trending)if(!trendingVenueIds.current.has(id)){trendingVenueIds.current.add(id);changed=true;}
+          for(const venue of rated)if(!bestRatedVenueIds.current.has(venue.id)){bestRatedVenueIds.current.add(venue.id);changed=true;}
+          if(changed)filterPinsRef.current?.();
+        })
+        .catch(()=>{citiesWithMapRankings.current.delete(city);});
+    }
+  },[]);
+
+  const openVenueSearchTarget = useCallback(() => {
+    const target=venueSearchTarget.current;
+    const entry=target&&pinRegistry.current.get(target);
+    if(entry?.overlay?.getMap()){
+      venueSearchTarget.current=null;
+      entry.openPopup();
+    }
+  },[]);
+
+  const loadVenueViewport = useCallback(async (force=false) => {
+    const map=mapObj.current;
+    const visible=viewportDimensions(map?.getBounds());
+    if(!visible)return;
+    if(!force&&containsViewport(venueViewportRequest.current?.bounds,visible))return;
+    if(!force&&containsViewport(loadedVenueViewport.current,visible)){
+      venueViewportRequest.current?.controller.abort();
+      venueViewportRequest.current=null;
       return;
     }
+    venueViewportRequest.current?.controller.abort();
+    const bounds=coverViewport(visible);
+    const controller=new AbortController();
+    const request={bounds,controller};
+    venueViewportRequest.current=request;
+    try{
+      const rows=await pageViewportVenues(async cursor=>{
+        const {data,error}=await supabase.rpc('wadup_venues_in_bounds',{...bounds,after_id:cursor})
+          .order('id',{ascending:true}).abortSignal(controller.signal);
+        if(error)throw Error(error.message);
+        return data;
+      },controller.signal);
+      if(controller.signal.aborted||mapObj.current!==map)return;
+      const rankedInput=rows.sort((a,b)=>(b.google_rating??Infinity)-(a.google_rating??Infinity)||a.id.localeCompare(b.id));
+      const next=dedupeNearbyVenues(rankedInput.map(venue=>({...venue,live:true})));
+      const nextIds=new Set(next.map(venue=>venue.id));
+      const selected=map.__wadupSelectedVenueId;
+      if(!force&&selected&&!nextIds.has(selected)){
+        const previous=venuesRef.current.find(venue=>venue.id===selected);
+        if(previous){next.push(previous);nextIds.add(selected);}
+      }
+      for(const [id,entry] of Object.entries(mapMarkers.current)){
+        if(nextIds.has(id))continue;
+        if(id===selected){clearPinSelection(map);infoWindow.current?.close();}
+        entry.marker.setMap(null);
+        overlays.current[id]?.setMap(null);
+        delete overlays.current[id];
+        delete mapMarkers.current[id];
+        pinRegistry.current.delete(id);
+      }
+      venuesRef.current=next;
+      loadedVenueViewport.current=bounds;
+      setMapLoadError(current=>current==='Venue inventory could not be loaded.'?'':current);
+      filterPinsRef.current?.();
+      openVenueSearchTarget();
+      queueVenueRankings(next.map(venue=>venue.city));
+      setFeedRevision(v=>v+1);
+    }catch(error){
+      if(!controller.signal.aborted){
+        console.error('WADUP map inventory load failed:',error.message);
+        setMapLoadError('Venue inventory could not be loaded.');
+      }
+    }finally{
+      if(venueViewportRequest.current===request)venueViewportRequest.current=null;
+    }
+  },[openVenueSearchTarget,queueVenueRankings]);
 
-    // The rest of this file was written against the earlier mock venue shape
-    // (`cat` instead of `category`, and a `live` flag every mock row hardcoded
-    // to true) — map real rows into that same shape rather than touching every
-    // call site. National/regional chains are excluded from the public map
-    // entirely — WadUp is meant to surface local spots (see isChain in
-    // lib/data.js).
-    venuesRef.current = dedupeNearbyVenues(data.map(v => ({ ...v, live: true })));
-    setFeedRevision(v => v + 1);
+  useEffect(()=>{
+    if(viewportInventoryEnabled&&mapObj.current)void loadVenueViewport();
+    return ()=>{
+      venueViewportRequest.current?.controller.abort();
+      venueViewportRequest.current=null;
+    };
+  },[loadVenueViewport]);
+
+  // ── Load map venues and the selected-week overlays ──
+  const loadVenuesFromSupabase = useCallback(async () => {
+    if(viewportInventoryEnabled)await loadVenueViewport(true);
+    else {
+      const { data, error } = await supabase
+        .from('venues')
+        .select('*')
+        .eq('is_hidden', false)
+        .order('google_rating', { ascending: false });
+      if (error || !data) {
+        console.error('Wadup venue load failed:', error || 'No venue rows returned');
+        return;
+      }
+
+      venuesRef.current = dedupeNearbyVenues(data.map(v => ({ ...v, live: true })));
+      setFeedRevision(v => v + 1);
+    }
 
     // Bulk-fetch venue_events for today through the end of the day-strip's
     // 7-day range once (rather than one query per pin) — venueEventsRef
@@ -2374,6 +2466,10 @@ export default function WadUp() {
     // fetch resolves. Uses filterPinsRef (not the plain closure) since this
     // can resolve well after mount, by which point activeChip/activeDate may
     // have moved on.
+    if(viewportInventoryEnabled){
+      queueVenueRankings(venuesRef.current.map(venue=>venue.city));
+      return;
+    }
     const citiesOnMap = [...new Set(venuesRef.current.map(v => v.city).filter(Boolean))];
     Promise.all(citiesOnMap.map(city => Promise.all([getLiveTrendingVenueIds(supabase, city), getBestRated(city, 10)])))
       .then(perCityResults => {
@@ -2387,7 +2483,7 @@ export default function WadUp() {
         filterPinsRef.current?.();
       })
       .catch(() => { /* rankings are a nice-to-have — pins already show without them */ });
-  }, []);
+  }, [loadVenueViewport,queueVenueRankings]);
 
   // ── Admin map controls: Edit/Delete, both triggered from the "✏️ Edit
   // Venue" button inside a venue's popup ──
@@ -2695,6 +2791,10 @@ export default function WadUp() {
       map.addListener('idle', () => {
         map.__wadupMoving = false;
         updateAreaRanks();
+        if(viewportInventoryEnabled){
+          openVenueSearchTarget();
+          void loadVenueViewport();
+        }
         queueMapLabelLayout(map);
         setFeedRevision(v => v + 1);
       });
@@ -2887,8 +2987,9 @@ export default function WadUp() {
     clearTimeout(searchDebounceRef.current);
     const q = searchQuery.trim().toLowerCase();
     if (!q) { setSearchResults({ places: [], events: [], categories: [] }); return; }
-    searchDebounceRef.current = setTimeout(() => {
-      const places = venuesRef.current.filter(v =>
+    const controller=new AbortController();
+    searchDebounceRef.current = setTimeout(async () => {
+      let places = venuesRef.current.filter(v =>
         v.live && (
           v.name.toLowerCase().includes(q) ||
           (v.city || '').toLowerCase().includes(q) ||
@@ -2896,6 +2997,15 @@ export default function WadUp() {
           venueCategories(v).some(c => (CATEGORY_LABELS[c] || '').toLowerCase().includes(q))
         )
       ).slice(0, 8);
+      if(viewportInventoryEnabled){
+        try{
+          const {data,error}=await supabase.rpc('wadup_search_map_venues',{lookup:q}).abortSignal(controller.signal);
+          if(controller.signal.aborted)return;
+          if(!error&&Array.isArray(data))places=data;
+        }catch{
+          if(controller.signal.aborted)return;
+        }
+      }
       const events = tmEventsRef.current.filter(ev =>
         ev.name.toLowerCase().includes(q) || (ev.city || '').toLowerCase().includes(q)
       ).slice(0, 8);
@@ -2903,7 +3013,7 @@ export default function WadUp() {
       setSearchResults({ places, events, categories });
       setActiveResultIndex(0);
     }, 300);
-    return () => clearTimeout(searchDebounceRef.current);
+    return () => {clearTimeout(searchDebounceRef.current);controller.abort();};
   }, [searchQuery]);
 
   // Flattened in Places → Events → Categories order so arrow-key navigation
@@ -2928,9 +3038,10 @@ export default function WadUp() {
   const selectSearchResult = (result) => {
     if (!result) return;
     if (result.type === 'place') {
-      flyTo(result.item.lng, result.item.lat);
       const entry = pinRegistry.current.get(result.item.id);
-      setTimeout(() => entry?.openPopup(), 450);
+      if(viewportInventoryEnabled)venueSearchTarget.current=result.item.id;
+      flyTo(result.item.lng, result.item.lat);
+      if(!viewportInventoryEnabled)setTimeout(() => entry?.openPopup(), 450);
     } else if (result.type === 'event') {
       flyTo(result.item.lng, result.item.lat);
     } else if (result.type === 'category') {
