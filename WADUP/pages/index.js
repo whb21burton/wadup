@@ -465,7 +465,7 @@ export default function WadUp() {
   },[mobileDropdown,sheetExpanded,isMobileMap]);
   useEffect(()=>{
     if (isMobileMap) mobileDock.current?.querySelector('.chips [aria-pressed="true"]')
-      ?.scrollIntoView({block:'nearest',inline:'nearest'});
+      ?.closest('.mobile-dock-chip')?.scrollIntoView({block:'nearest',inline:'nearest'});
   },[activeChip,isMobileMap]);
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
   const [showInstallModal, setShowInstallModal] = useState(false);
