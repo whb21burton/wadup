@@ -11,7 +11,7 @@ const emptyUser   = { username: '', email: '', password: '', confirm: '', phone:
   display_name: '', biography: '', public_hometown: '' };
 const emptyVenue  = { businessName: '', email: '', password: '', confirm: '', phone: '', category: VENUE_CATEGORIES[0].id, city: '' };
 
-export default function AuthSidebar({ open, onClose, session, profile }) {
+export default function AuthSidebar({ open, onClose, session, profile, mapMobileMenu }) {
   const [authTab,          setAuthTab]          = useState('login');   // 'login' | 'signup'
   const [signupAccountType,setSignupAccountType] = useState('user');   // 'user' | 'venue_owner'
   const [loginForm,        setLoginForm]        = useState(emptyLogin);
@@ -147,13 +147,21 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
   return (
     <>
       {open && <div className="right-sidebar-backdrop" onClick={onClose} />}
-      <aside className={`right-sidebar${open ? ' open' : ''}`}>
+      <aside className={`right-sidebar${open ? ' open' : ''}${mapMobileMenu ? ' mobile-map-account' : ''}`}>
         <div className="right-sidebar-header">
-          <span className="right-sidebar-title">Account</span>
+          <span className="right-sidebar-title">{mapMobileMenu?.panel ? 'Food Raters' : 'Account'}</span>
           <button className="right-sidebar-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         <div className="right-sidebar-body">
+          {open && mapMobileMenu?.panel ? <>
+            <button type="button" className="profile-quick-link mobile-account-back" onClick={mapMobileMenu.onBack}>‹ Account</button>
+            {mapMobileMenu.panel}
+          </> : <>
+          {open && mapMobileMenu?.onFoodRaters && <button type="button" className="profile-quick-link mobile-account-food"
+            onClick={mapMobileMenu.onFoodRaters}>Food Raters</button>}
+          {open && mapMobileMenu?.onCommunityRanks && <button type="button" className="profile-quick-link mobile-account-food"
+            onClick={mapMobileMenu.onCommunityRanks}>Community rankings</button>}
           {session ? (
             profile ? (
               <div className="profile-card">
@@ -369,6 +377,7 @@ export default function AuthSidebar({ open, onClose, session, profile }) {
               )}
             </>
           )}
+          </>}
         </div>
       </aside>
     </>

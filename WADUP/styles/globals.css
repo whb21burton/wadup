@@ -698,17 +698,6 @@ html, body {
 }
 
 /* ── CATEGORY CHIPS ── */
-.chips {
-  position: absolute;
-  top: 64px;
-  left: 0; right: 0;
-  display: flex;
-  gap: 8px;
-  padding: 0 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.chips::-webkit-scrollbar { display: none; }
 .chip {
   flex-shrink: 0;
   background: rgba(255,255,255,0.92);
@@ -733,17 +722,6 @@ html, body {
 }
 
 /* ── DAY STRIP ── */
-.day-strip {
-  position: absolute;
-  bottom: 126px;
-  left: 0; right: 0;
-  display: flex;
-  gap: 6px;
-  padding: 0 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.day-strip::-webkit-scrollbar { display: none; }
 .day-btn {
   flex-shrink: 0;
   min-width: 48px;
@@ -785,22 +763,6 @@ html, body {
   background: #ff4500;
   margin: 2px auto 0;
 }
-
-/* ── TRENDING PANEL (swipeable bottom sheet) ── */
-.trending-panel {
-  position: absolute;
-  bottom: 54px; left: 0; right: 0;
-  background: var(--white);
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -4px 24px rgba(0,0,0,0.15);
-  padding: 12px 0 0;
-  height: 60px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: height 0.28s ease;
-}
-.trending-panel.expanded { height: 380px; } /* fits both Trending Now + Top 10 sections */
 
 /* ── BOTTOM NAV (mobile only — Map / Discover) ── */
 .bottom-nav {
@@ -972,15 +934,6 @@ html, body {
   background: rgba(255,255,255,0.1);
   flex-shrink: 0;
 }
-.trending-panel-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.trending-panel-scroll::-webkit-scrollbar { display: none; }
-.trending-panel-scroll .sidebar-divider { margin: 8px 12px; }
-
 /* ── MAP PINS (clean white pill) ── */
 /* Positioning shell — makeOverlay moves THIS via an inline transform every
    draw() call (see pages/index.js). The actual visual bubble is .wu-pin,
@@ -1707,31 +1660,107 @@ html, body {
   }
 }
 
-/* Mobile: real full-bleed app viewport, no decorative phone shell. */
-@media (max-width: 768px) {
+/* Phone landscape uses the same dock when the device has a short touch viewport. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 600px) {
   .app-root {
+    bottom: auto;
+    height: 100vh;
+    height: 100dvh;
     flex-direction: column;
     align-items: stretch;
-    justify-content: stretch;
-    background: var(--navy-deep);
+    padding-top: env(safe-area-inset-top, 0px);
   }
-  .app-root.banner-open { padding-top: 64px; }
-  .map-frame {
-    flex: 1 1 auto;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
+  .app-root > .sidebar, .desktop-food-map { display: none; }
+  .app-root > .add-banner {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  .map-frame { width: 100%; min-height: 0; overflow: hidden; }
+  .map-frame > .right-sidebar-toggle { right: max(14px, env(safe-area-inset-right, 0px)); }
+  .hud { display: block; container-type: size; }
+  .mobile-map-dock {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 4px max(6px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    background: #071420;
+    border-top: 1px solid #265063;
+  }
+  .mobile-map-dock .chips {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-width: none;
+    overscroll-behavior-inline: contain;
+  }
+  .mobile-map-dock .chips::-webkit-scrollbar { display: none; }
+  .mobile-dock-chip, .mobile-map-dock .day-btn, .mobile-wadup-tab, .mobile-happenings-toggle {
+    color: #eafcff;
+    background: #112638;
+    border: 1px solid #315368;
+    border-radius: 8px;
+  }
+  .mobile-dock-chip { display: flex; align-items: stretch; flex: 0 0 auto; }
+  .mobile-dock-tab, .mobile-chip-arrow, .mobile-happenings-toggle {
+    font: 700 .83rem 'Rajdhani', sans-serif;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mobile-dock-chip button { border: 0; background: transparent; }
+  .mobile-dock-tab { padding: 0 8px; min-height: 36px; }
+  .mobile-wadup-tab { flex: 0 0 auto; font-family: Impact, 'Arial Narrow', sans-serif; letter-spacing: .06em; }
+  .mobile-chip-arrow { min-width: 38px; padding: 0 7px; font-size: 1.1rem; }
+  .mobile-dock-chip .mobile-chip-arrow { border-left: 1px solid #426174; }
+  .mobile-chip-arrow[aria-expanded=true] span { display: inline-block; transform: rotate(180deg); }
+  .mobile-dock-chip.active, .mobile-wadup-tab.active, .mobile-map-dock .day-btn.active, .mobile-subcategory-list [aria-pressed=true] {
+    background: var(--yellow);
+    color: var(--black);
+    border-color: var(--yellow);
+  }
+  .mobile-map-dock .day-strip { padding: 4px 0 0 !important; }
+  .mobile-map-dock .day-btn { min-height: 40px; padding-block: 4px; box-shadow: none; }
+  .mobile-map-dock .day-name { color: #b9d5df; }
+  .mobile-map-dock .day-num { color: inherit; }
+  .mobile-map-dock .day-btn.active .day-name { color: #35372a; }
+  .mobile-map-popover {
+    position: absolute;
+    left: max(6px, env(safe-area-inset-left, 0px));
+    right: max(6px, env(safe-area-inset-right, 0px));
+    bottom: calc(100% + 6px);
+    max-height: min(48dvh, 360px);
+    max-height: min(48dvh, 360px, max(54px, calc(100cqh - 136px - env(safe-area-inset-bottom, 0px))));
+    background: #071420;
+    color: #eafcff;
+    border: 1px solid #315368;
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
   }
-  .trending-panel { bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .trending-panel.expanded { height: min(65dvh, 460px); }
-  .right-sidebar {
-    width: 100vw;
-    border-left: none;
-  }
+  .mobile-popover-header { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 4px 8px 4px 12px; border-bottom: 1px solid #244759; }
+  .mobile-popover-close { min-width: 34px; min-height: 32px; background: #112638; border: 1px solid #315368; border-radius: 7px; color: inherit; cursor: pointer; }
+  .mobile-subcategory-list, .mobile-happenings-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .mobile-subcategory-list { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 8px; }
+  .mobile-subcategory-list button { min-height: 36px; padding: 5px 10px; border: 1px solid #315368; border-radius: 8px; background: #112638; color: inherit; font: 700 .9rem 'Rajdhani', sans-serif; text-align: left; cursor: pointer; }
+  .mobile-happenings-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 32px; margin-bottom: 4px; padding: 0 10px; }
+  .mobile-happenings .mobile-popover-header, .mobile-happenings-toggle { touch-action: none; }
+  .right-sidebar { width: 100vw; border-left: none; }
+  .install-modal { max-height: calc(100dvh - 34px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+  .mobile-map-account { height: 100dvh; padding-top: env(safe-area-inset-top, 0px); }
+  .mobile-map-account .right-sidebar-body { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
+  .mobile-account-food, .mobile-account-back { width: 100%; text-align: left; cursor: pointer; margin-bottom: 10px; }
+  .mobile-account-raters { color: #eafcff; line-height: 1.45; }
+  .mobile-account-raters :is(ol, p, h3) { margin: 10px 0; }
+  .mobile-account-raters ol { padding-left: 22px; }
+  .mobile-account-raters li { margin-bottom: 7px; }
+  .mobile-account-raters a { color: var(--cyan); }
 }
 
 /* ══════════════════════════════════════════════════════════
