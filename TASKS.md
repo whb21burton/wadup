@@ -13,6 +13,14 @@ The original production experience at `f068691` is the historical design baselin
 - [ ] Enforce WADUP rating independence ahead of the regional rehearsal. The audit found legacy Google fallbacks in `WADUP/lib/data.js` and `WADUP/lib/rankings.js` plus upstream Google rating/review intake in `WADUP/lib/placesSync.js`. Trace desktop and mobile ranking, sorting, search and map consumers. Preserve WADUP community weights, eligible manual overrides, existing approved visuals and historical user contributions.
 - [ ] Rehearse Chattanooga in DEV, run desktop/mobile acceptance, and verify cost safeguards. No routes, public UI, database migrations, credentials, scheduled tasks, Google restrictions or deployments changed in this increment.
 
+## Website Agent Training Center and WADUP rating independence
+
+- [x] Pushed `f3d2fac` to `integration/profile-business`. Added a DEV-only private super-admin Training Center with curated evidence, navigation traces, run measures, missed-information and correction feedback, and explicit approval/export of reusable strategies.
+- [x] Executed a supervised Blue Moose homepage-to-Chattanooga navigation run. Two public browsing calls took 1.271 seconds, found six matching evidence checks, and left profile-photo rights unresolved. Deduplicated two repeat mentions of Tuesday Singo. The branch's inconsistent happy-hour terms are held for Schedule and Deals. No venue changes or use of imagery.
+- [x] Removed legacy Google rating fallbacks from community ratings, map order, nearby deduplication, discovery cards, and map search RPC. WADUP’s threshold, weighting, and manual admin rating/rank settings are preserved. Applied DEV migration `20261210201450`. Verified anonymous/authenticated callers cannot invoke the feedback RPC, service role can invoke it, ordinary actor is denied and an admin-approved lesson is shared across venues. Rolled back the test record.
+- [x] Implemented a disabled six-role territory prototype and verified the proposed Chattanooga and Cleveland assignment. Statewide boundaries remain proposals.
+- [ ] Complete the nine next supervised source cases and independent live-site holdouts. Add permitted browser rendering and document/flyer extraction evaluation. Measure improvement after owner-approved lessons. Keep unattended operation off.
+
 ## Integration readiness and release approval
 
 ### Production approval gates

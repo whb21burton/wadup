@@ -1,3 +1,5 @@
+import {venueRatingScore} from './data.js';
+
 const radians=Math.PI/180;
 const bandSize=0.001;
 const earthMetres=6371000;
@@ -14,8 +16,8 @@ const normalizeAddress=value=>normalize(value)
 export function dedupeNearbyVenues(rows) {
   const preferred=[...rows].sort((a,b)=>
     Number(Boolean(b.google_place_id))-Number(Boolean(a.google_place_id))||
-    Number(Boolean(b.google_rating))-Number(Boolean(a.google_rating))||
-    Number(b.review_count||0)-Number(a.review_count||0));
+    venueRatingScore(b)-venueRatingScore(a)||
+    Number(b.total_ratings||0)-Number(a.total_ratings||0));
   const buckets=new Map();
   return preferred.filter(venue=>{
     const lat=Number(venue.lat),lng=Number(venue.lng);

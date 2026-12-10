@@ -54,6 +54,10 @@ export default function AdminSidebar({ adminRole }) {
           <Link href="/admin/venue-research" className={`admin-nav-link${isActive('/admin/venue-research') ? ' active' : ''}`}>
             Venue Research
           </Link>}
+        {superAdmin && businessDevelopmentEnabled && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
+          <Link href="/admin/website-training" className={`admin-nav-link${isActive('/admin/website-training') ? ' active' : ''}`}>
+            Website Agent Training
+          </Link>}
         {superAdmin && businessDevelopmentEnabled &&
           <Link href="/admin/business-claims" className={`admin-nav-link${isActive('/admin/business-claims') ? ' active' : ''}`}>
             Business Claims

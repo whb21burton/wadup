@@ -211,14 +211,7 @@ function venueEmoji(v) {
   return venueCategories(v).includes('restaurant') ? restaurantFoodIcon(v) : v.custom_emoji || (primary === 'activities' ? activityIcon(v) : primary === 'outdoors' ? outdoorIcon(v) : CATEGORY_ICONS[primary]) || '📍';
 }
 
-// ── Two-tier pin system ── the rating used to ORDER pins/sidebar items falls
-// back — first to an admin-set admin_rating, then to Google's rating — only
-// so a freshly-synced, highly-rated venue (or one an admin has manually
-// vetted before it has real reviews) doesn't sort behind a middling one just
-// for lacking WadUp reviews yet. Never used for DISPLAY — none of these
-// three are on the same 0-10 scale as each other (weighted_rating and
-// admin_rating are; google_rating is out of 5), so only the real
-// weighted_rating is ever shown on a pin/card, and only once it's nonzero.
+// Map sorting uses the shared WADUP rating tier.
 function areaRatingOf(v) {
   return venueRatingTier(v)?.value || 0;
 }
@@ -724,7 +717,7 @@ export default function WadUp() {
   }, []);
 
   // Ranks ONLY the venues currently visible in the map viewport by
-  // areaRatingOf (weighted_rating, falling back to google_rating) — the top
+  // areaRatingOf (the shared WADUP rating tier) — the top
   // 10 of what's on screen get the Olympic-styled pill, everything else
   // in view becomes a Tier 2 discovery dot, and anything outside the
   // viewport is hidden entirely. This is fully viewport-relative on purpose:
@@ -1256,7 +1249,7 @@ export default function WadUp() {
     const ratingCount = effectiveRatingCount(v);
     const hasRating = rating != null && (ratingCount || 0) > 0;
     // The rank badge's own rating line uses the NEW weighted (1-10) system,
-    // not the legacy average/google pair above — see areaRatingOf's comment.
+    // not the community average above — see areaRatingOf's comment.
     const areaRating = v.weighted_rating > 0 ? v.weighted_rating : null;
 
     // Parks and golf courses get a plain, larger emoji marker instead of a
@@ -2231,7 +2224,7 @@ export default function WadUp() {
         return data;
       },controller.signal);
       if(controller.signal.aborted||mapObj.current!==map)return;
-      const rankedInput=rows.sort((a,b)=>(b.google_rating??Infinity)-(a.google_rating??Infinity)||a.id.localeCompare(b.id));
+      const rankedInput=rows.sort((a,b)=>a.id.localeCompare(b.id));
       const next=dedupeNearbyVenues(rankedInput.map(venue=>({...venue,live:true})));
       const nextIds=new Set(next.map(venue=>venue.id));
       const selected=map.__wadupSelectedVenueId;
@@ -2281,7 +2274,7 @@ export default function WadUp() {
         .from('venues')
         .select('*')
         .eq('is_hidden', false)
-        .order('google_rating', { ascending: false });
+        .order('id', { ascending: true });
       if (error || !data) {
         console.error('Wadup venue load failed:', error || 'No venue rows returned');
         return;
