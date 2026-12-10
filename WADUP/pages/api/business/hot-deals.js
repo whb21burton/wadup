@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {businessVenueClock} from '../../../lib/business-dashboard';
+import {schedulePolicyDate,shiftScheduleDate} from '../../../lib/schedule-publication';
 import {hotDealsEnabled,isActiveHotDeal} from '../../../lib/hot-deals';
 import {requireVerifiedSocialUser} from '../../../lib/verified-social-user';
 import {supabaseAdmin} from '../supabase-admin';
@@ -47,9 +48,25 @@ export default async function handler(req,res) {
   if(req.method==='GET'){
     const venue=z.optional(uuid).safeParse(req.query.venue);
     if(!venue.success)return res.status(400).json({error:'Choose a location.'});
+    const month=req.query.month;
+    const first=typeof month==='string' && /^\d{4}-\d{2}$/.test(month) ? schedulePolicyDate(month+'-01') : null;
+    if(month!==undefined && (!first || !venue.data)) return res.status(400).json({error:'Choose a location and month.'});
     const {data,error}=await supabaseAdmin.rpc('wadup_hot_deals_read',{p_venue:venue.data??null});
     if(error||data?.length===1000)return res.status(503).json({error:'Hot Deals are temporarily unavailable.'});
     const now=new Date();
+    if(first){
+      const dates=Array.from({length:31},(_,i)=>shiftScheduleDate(first,i)).filter(date=>date.startsWith(month));
+      const offers=(data||[]).filter(row=>row.kind==='happy_hour').flatMap(row=>{
+        const local=businessVenueClock(row,now);
+        const confirmed=businessVenueClock(row,new Date(row.confirmed_at))?.date;
+        if(!local || !confirmed) return [];
+        const {id,title,terms,regular_cents,offer_cents,start_time,end_time}=row;
+        return dates.filter(date=>date>=local.date && date>=confirmed &&
+          isActiveHotDeal(row,{date,time:start_time.slice(0,5)},confirmed))
+          .map(date=>({id,date,title,terms,regular_cents,offer_cents,start_time,end_time}));
+      });
+      return res.json({offers});
+    }
     const deals=(data||[]).flatMap(row=>{
       const local=businessVenueClock(row,now);
       const confirmed=businessVenueClock(row,new Date(row.confirmed_at))?.date;

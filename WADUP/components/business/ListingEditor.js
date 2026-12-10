@@ -7,7 +7,7 @@ const categories={
   sports:'Sports',outdoors:'Outdoors',activities:'Activities',
 };
 
-function DetailsForm({listing,submit,busy}) {
+export function DetailsForm({listing,submit,busy}) {
   const content=listing.content;
   const [holidays,setHolidays]=useState(content.holidays ?? []);
   const [closed,setClosed]=useState(Boolean(content.closure));
@@ -99,12 +99,10 @@ function IdentityForm({listing,submit,busy}) {
   </form>;
 }
 
-export function ListingEditor({listing,submit,busy}) {
-  return <>
-    <DetailsForm listing={listing} submit={submit} busy={busy}/>
-    <section aria-label="Official business images">
+export function ListingMedia({listing,submit,busy,slots=Object.keys(businessMediaSlots)}) {
+  return <section aria-label="Official business images">
       <h2>Official business images</h2>
-      {Object.entries(businessMediaSlots).map(([slot,label])=><div key={slot}>
+      {Object.entries(businessMediaSlots).filter(([slot])=>slots.includes(slot)).map(([slot,label])=><div key={slot}>
         <label>{label} <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{
           const file=event.target.files?.[0];
           event.target.value='';
@@ -120,7 +118,13 @@ export function ListingEditor({listing,submit,busy}) {
           </div>;
         })}
       </div>)}
-    </section>
+    </section>;
+}
+
+export function ListingEditor({listing,submit,busy}) {
+  return <>
+    <DetailsForm listing={listing} submit={submit} busy={busy}/>
+    <ListingMedia listing={listing} submit={submit} busy={busy}/>
     <IdentityForm listing={listing} submit={submit} busy={busy}/>
   </>;
 }

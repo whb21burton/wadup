@@ -85,8 +85,8 @@ export default async function handler(req,res) {
   let result;
   if (action==='upload') {
     const access=await rpc(auth.supabaseAdmin,actor,'manage',venue);
-    if (!['owner','manager'].includes(access.data?.member_role)) {
-      return res.status(403).json({error:'A location owner or manager is required.'});
+    if (!access.data?.admin_access && !['owner','manager'].includes(access.data?.member_role)) {
+      return res.status(403).json({error:'A location owner, manager, or super administrator is required.'});
     }
     if (access.data.revision!==details.revision) return res.status(409).json({error:'Reload the listing before uploading.'});
     let bytes;

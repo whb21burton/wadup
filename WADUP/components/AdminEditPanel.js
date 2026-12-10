@@ -9,7 +9,7 @@ import ScheduleRepeatPattern from './ScheduleRepeatPattern';
 // map-anchored side panel meant for "I'm looking at the pin, fix it right
 // here" — including moving the venue by clicking a new spot on the map,
 // which only makes sense in this map-embedded context.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { EMOJI_OPTIONS, venueCategories, venueSubcategories } from '../lib/data';
 
 // Deliberately not sourced from lib/data's CATEGORY_CHIPS — that list's
@@ -80,7 +80,9 @@ export default function AdminEditPanel({
   onSave,            // async (fields) => void — throws on failure
   onDelete,          // async () => void — throws on failure
   onScheduleRequest,
+  listingEditor,
 }) {
+  const nameId=useId();
   const [name, setName] = useState(venue.name || '');
   const [tab,setTab] = useState('profile');
   const [pos,setPos] = useState(null);
@@ -113,7 +115,7 @@ export default function AdminEditPanel({
     setScheduleConfirm(null);setSelectedOccurrence(null);
   };
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const kinds=[['trivia','Trivia'],['game_night','Game / Bingo night'],['karaoke','Karaoke'],['live_music','Live music'],['special_event','Special event'],['happy_hour','Happy hour'],['food_special','Food / drink special'],['other','Other']];
+  const kinds=[['trivia','Trivia'],['game_night','Game / Bingo night'],['karaoke','Karaoke'],['live_music','Live music'],['special_event','Special event'],['happy_hour','Happy hour'],['food_special','Food / drink special'],['promotion','Promotion'],['comedy','Comedy'],['watch_party','Watch party'],['themed_party','Themed party'],['other','Other']];
   const scheduleRequest=async(action,item)=>{
     setBusy(true);setScheduleError('');
     try {
@@ -292,13 +294,13 @@ export default function AdminEditPanel({
           map and swallows the exact click "Click map to move" is waiting
           for before it ever reaches Google Maps' own click listener. */}
       {!relocating && <div className="edit-panel-overlay" aria-hidden="true" />}
-      <div className="edit-panel wadup-venue-studio" onClick={(e) => e.stopPropagation()} style={{position:'fixed',left:pos?.left??'5vw',top:pos?.top??'5vh',right:'auto',bottom:'auto',width:'min(1050px,90vw)',height:'min(800px,88vh)',maxWidth:'95vw',maxHeight:'92vh',resize:'both',overflow:'hidden',display:'flex',flexDirection:'column',zIndex:1000002,borderRadius:16}}>
+      <div className="edit-panel wadup-venue-studio" role="dialog" aria-label="Venue Studio" onClick={(e) => e.stopPropagation()} style={{position:'fixed',left:pos?.left??'5vw',top:pos?.top??'5vh',right:'auto',bottom:'auto',width:'min(1050px,90vw)',height:'min(800px,88vh)',maxWidth:'95vw',maxHeight:'92vh',resize:'both',overflow:'hidden',display:'flex',flexDirection:'column',zIndex:1000002,borderRadius:16}}>
         <div className="edit-panel-header" style={{cursor:'move',userSelect:'none',flexShrink:0}} onMouseDown={e=>{if(e.button!==0||e.target.closest('button'))return;const rect=e.currentTarget.parentElement.getBoundingClientRect();drag.current={x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};e.preventDefault();}}>
           <span>✏️ Venue Studio · {name}</span>
           <button className="edit-panel-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        <div style={{display:'flex',gap:8,padding:12,flexShrink:0,flexWrap:'wrap',borderBottom:'1px solid #245369'}}>{[['profile','Profile'],['categories','Categories'],['schedule','Schedule & specials'],['location','Location'],['admin','Admin']].map(([id,label])=><button type="button" key={id} onClick={()=>setTab(id)} style={{background:tab===id?'#075a72':'#132638',color:'white',padding:'8px 12px',border:'1px solid #245369',borderRadius:8}}>{label}</button>)}</div>
+        <div style={{display:'flex',gap:8,padding:12,flexShrink:0,flexWrap:'wrap',borderBottom:'1px solid #245369'}}>{[['profile','Profile'],['categories','Categories'],...(listingEditor?[['listing','Photos & published details']]:[]),['schedule','Schedule & specials'],['location','Location'],['admin','Admin']].map(([id,label])=><button type="button" key={id} onClick={()=>setTab(id)} style={{background:tab===id?'#075a72':'#132638',color:'white',padding:'8px 12px',border:'1px solid #245369',borderRadius:8}}>{label}</button>)}</div>
         <div className="edit-panel-body admin-modal-body" style={{flex:1,overflowY:'auto',padding:24}}>
           <div style={{display:tab==='profile'?'block':'none'}}>
           <div
@@ -308,8 +310,8 @@ export default function AdminEditPanel({
             {!cover && <span>📸 Cover photo preview</span>}
           </div>
 
-          <div className="studio-form-grid"><div className="studio-field studio-full"><label>Name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="studio-form-grid"><div className="studio-field studio-full"><label htmlFor={nameId}>Name</label>
+          <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} />
 
           </div><div className="studio-field studio-full"><label>Map emoji</label>
           <div className="admin-emoji-row">
@@ -423,7 +425,7 @@ export default function AdminEditPanel({
               <input value={lng} onChange={(e) => setLng(e.target.value)} />
             </div>
           </div>
-          <div className="edit-panel-relocate-row">
+          {onStartRelocate&&<div className="edit-panel-relocate-row">
             <button
               type="button"
               className={`edit-panel-relocate-btn${relocating ? ' active' : ''}`}
@@ -436,7 +438,7 @@ export default function AdminEditPanel({
                 Cancel
               </button>
             )}
-          </div>
+          </div>}
 
           </div><div style={{display:tab==='admin'?'block':'none'}}>
           <label>⭐ Admin Rating (1-10)</label>
@@ -507,22 +509,23 @@ export default function AdminEditPanel({
               <label>Event category<select value={draft.kind} onChange={e=>setDraft(d=>({...d,kind:e.target.value}))}>{kinds.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
               <label>Event name<input value={draft.title} placeholder="e.g. American History Trivia" onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
               <label>Repeats<select value={draft.recurrence} onChange={e=>setDraft(d=>({...d,recurrence:e.target.value,week_interval:1,month_ordinals:[]}))}><option value="one_time">Does not repeat</option><option value="weekly">Every week</option></select></label>
-              {draft.recurrence==='weekly'?<>{businessDevelopmentEnabled&&<ScheduleRepeatPattern item={draft} update={setDraft}/>}<div><label>Repeat on</label><div className="calendar-actions">{days.map((d,i)=><label key={d}><input type="checkbox" checked={(draft.weekdays||[]).includes(i)} onChange={e=>setDraft(v=>({...v,weekdays:e.target.checked?[...v.weekdays,i]:v.weekdays.filter(x=>x!==i)}))}/>{d}</label>)}</div></div><label>Starts on<input type="date" value={draft.starts_on||''} onChange={e=>setDraft(v=>({...v,starts_on:e.target.value}))}/></label><label>Ends on (optional)<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label></>:<label>Event date<input type="date" value={draft.event_date||''} onChange={e=>setDraft(v=>({...v,event_date:e.target.value}))}/></label>}
+              {draft.recurrence==='weekly'?<>{businessDevelopmentEnabled&&<ScheduleRepeatPattern item={draft} update={setDraft}/>}<div><label>Repeat on</label><div className="calendar-actions">{days.map((d,i)=><label key={d}><input type="checkbox" checked={(draft.weekdays||[]).includes(i)} onChange={e=>setDraft(v=>({...v,weekdays:e.target.checked?[...v.weekdays,i]:v.weekdays.filter(x=>x!==i)}))}/>{d}</label>)}</div></div><label>Starts on<input type="date" value={draft.starts_on||''} onChange={e=>setDraft(v=>({...v,starts_on:e.target.value}))}/></label><label>Ends on (optional)<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label></>:<><label>Event date<input type="date" value={draft.event_date||''} onChange={e=>setDraft(v=>({...v,event_date:e.target.value}))}/></label>{draft.kind==='promotion'&&<label>Expires on<input type="date" value={draft.ends_on||''} onChange={e=>setDraft(v=>({...v,ends_on:e.target.value}))}/></label>}</>}
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}><label>Start time<input type="time" value={draft.start_time||''} onChange={e=>setDraft(v=>({...v,start_time:e.target.value}))}/></label><label>End time<input type="time" value={draft.end_time||''} onChange={e=>setDraft(v=>({...v,end_time:e.target.value}))}/></label></div>
               <label>Details<textarea value={draft.description||''} onChange={e=>setDraft(v=>({...v,description:e.target.value}))}/></label>
               {businessDevelopmentEnabled&&<SchedulePriceFields item={draft} update={price_draft=>setDraft(v=>({...v,price_draft}))}/>}
               <label>Official source URL<input value={draft.source_url||''} onChange={e=>setDraft(v=>({...v,source_url:e.target.value}))}/></label>
               <label><input type="checkbox" checked={!!draft.verified} onChange={e=>setDraft(v=>({...v,verified:e.target.checked}))}/> Verified</label>
-              <div className="calendar-actions"><button type="button" disabled={busy||!draft.title?.trim()||!draft.start_time||!draft.end_time||draft.end_time<=draft.start_time} onClick={()=>scheduleRequest('save',draft)}>Save event</button><button type="button" onClick={()=>setDraft(null)}>Discard</button></div>
+              <div className="calendar-actions"><button type="button" disabled={busy||!draft.title?.trim()||(draft.end_time&&(!draft.start_time||draft.end_time<=draft.start_time))||(draft.recurrence==='one_time'&&(draft.kind==='promotion'?!draft.ends_on:!draft.start_time||!draft.end_time))} onClick={()=>scheduleRequest('save',draft)}>Save event</button><button type="button" onClick={()=>setDraft(null)}>Discard</button></div>
             </div>}
             <p className="studio-help">Happy hours and food specials remain venue-only. Event publication to the main WADUP feed requires separate integration.</p>
           </div>}
+          {tab==='listing'&&listingEditor}
           {error && <div className="admin-modal-error">⚠️ {error}</div>}
 
           <div className="studio-footer"><span className="studio-help">Venue changes save separately from schedule entries.</span><button className="edit-panel-save-btn" onClick={save} disabled={saving || deleting || !name || !categories.length}>
             {saving ? 'Saving…' : '💾 Save Venue'}
           </button></div>
-          {tab==='admin'&&<button className="edit-panel-delete-btn" onClick={del} disabled={saving || deleting}>
+          {tab==='admin'&&onDelete&&<button className="edit-panel-delete-btn" onClick={del} disabled={saving || deleting}>
             {deleting ? 'Deleting…' : '🗑️ Delete Venue'}
           </button>}
         </div>

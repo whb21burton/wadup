@@ -141,3 +141,26 @@ test('ordinary specials support documented prices and discounts without inferrin
   assert.equal(readSchedulePrices({discount_cents:'1',discount_percent:'50'},'happy_hour'),null);
   assert.equal(readSchedulePrices({regular_price_cents:'5',offer_price_cents:'6'},'food_special'),null);
 });
+
+
+test('venue calendar shows multiple activities and keeps separate showtime links in time order',async()=>{
+  const {buildVenueCalendar,calendarActivityIcon}=await import('../lib/venue-calendar.js');
+  const date='2026-12-10';
+  const rows=[
+    {id:'happy',title:'Weekday happy hour',kind:'happy_hour',recurrence:'weekly',weekdays:[4],start_time:'14:00',end_time:'18:00',discount_cents:200},
+    {id:'trivia',title:'Trivia',kind:'trivia',recurrence:'weekly',weekdays:[4],start_time:'19:00',occurrence_overrides:{[date]:'canceled'}},
+    {id:'special',title:'Untimed special',kind:'food_special',recurrence:'weekly',weekdays:[4]},
+    {id:'moved',title:'Friday karaoke',kind:'karaoke',recurrence:'weekly',weekdays:[5],start_time:'21:30',occurrence_overrides:{'2026-12-11':{date,start_time:'21:45',title:'Rescheduled karaoke'}}},
+  ];
+  const shows=['17:30','20:00'].map((time,index)=>({id:index,title:'Same Production',event_type:'live_music',start_time:date+'T'+time+':00',ticket_url:'https://example.test/show/'+index}));
+  const offers=[{id:'reviewed',date,title:'Approved happy hour',start_time:'16:00',end_time:'17:00',regular_cents:1000,offer_cents:500}];
+  const entries=buildVenueCalendar(date,rows,shows,offers);
+  assert.deepEqual(entries.map(entry=>entry.start),['14:00','16:00','17:30','20:00','21:45',undefined]);
+  assert.deepEqual(entries.map(calendarActivityIcon),['🕒','🕒','🎵','🎵','🎤','🍽️']);
+  assert.equal(entries[0].price,'$2.00 off');
+  assert.equal(entries[1].exceptional,true);
+  assert.deepEqual(entries.filter(entry=>entry.ticketUrl).map(entry=>entry.ticketUrl),shows.map(show=>show.ticket_url));
+  assert.equal(entries[4].title,'Rescheduled karaoke');
+  assert.equal(entries[4].originalDate,'2026-12-11');
+  assert.equal(buildVenueCalendar('2026-12-11',rows,shows,offers).length,0);
+});

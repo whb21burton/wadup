@@ -3,7 +3,7 @@ import {isIsolatedSocialDatabase} from '../../../lib/social-development';
 import {canManageVerifiedSchedule,hasLegacyScheduleAccess} from '../../../lib/business-schedule-access';
 import {schedulePolicyDate} from '../../../lib/schedule-publication';
 import {supabaseAdmin} from '../supabase-admin';
-import {requireAdmin} from './_authAdmin';
+import {canEditVenueFromProfile,requireAdmin} from './_authAdmin';
 import {canAccessCity} from '../../../lib/admin';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
@@ -23,5 +23,5 @@ export default async function handler(req,res){
    await canManageVerifiedSchedule(supabaseAdmin,user,req.query.venueId);
  const canCorrectImportedEvent=importedCorrectionsEnabled && !!publicationPolicy &&
    await canManageVerifiedSchedule(supabaseAdmin,user,req.query.venueId,['owner']);
- return res.json({canManage,canManageSchedule,canCorrectImportedEvent});
+ return res.json({canManage,canManageSchedule,canCorrectImportedEvent,canEditVenue:await canEditVenueFromProfile(admin)});
 }

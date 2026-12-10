@@ -6,7 +6,7 @@ import {scheduleOccursOn,scheduleOccurrencesOn} from '../../../lib/schedule-occu
 import { businessVenueClock, businessVenueDate, isUpcomingScheduleItem } from '../../../lib/business-dashboard';
 import {canManageVerifiedSchedule,hasLegacyScheduleAccess} from '../../../lib/business-schedule-access';
 import { supabaseAdmin } from '../supabase-admin';
-import { requireAdmin } from './_authAdmin';
+import { canEditVenueFromProfile, requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
 
 const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','food_special','promotion','comedy','watch_party','themed_party','other']);
@@ -50,6 +50,7 @@ export default async function handler(req, res) {
     return res.json({items});
   }
   const auth = await requireAdmin(req);
+  if (req.body?.profileEditor && !await canEditVenueFromProfile(auth)) return res.status(403).json({error:'Super-admin access is required.'});
   let authorized = !!auth && canAccessCity(auth.adminRole, venue.city);
   let verifiedBusiness = false;
   let actor = null;

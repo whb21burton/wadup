@@ -1,11 +1,35 @@
-import {EVENT_VENUES} from '../../lib/event-venues';
+import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
 import {importedCorrectionsEnabled} from '../../lib/imported-calendar';
 import {excludeOwnerCorrectedShowtimes} from '../../lib/reconcile-venue-performances';
-import {shiftScheduleDate} from '../../lib/schedule-publication';
+import {schedulePolicyDate,shiftScheduleDate} from '../../lib/schedule-publication';
 export default async function handler(req,res){
  if(req.method!=='GET')return res.status(405).end();
  const devReadEnabled=process.env.VERCEL_ENV==='preview' && process.env.WADUP_OFFICIAL_SHOWTIMES_READ==='1' &&
    process.env.NEXT_PUBLIC_SUPABASE_URL==='https://abershsbvasnmexgaeje.supabase.co';
+ if(req.query.month!==undefined){
+  res.setHeader('Cache-Control','no-store');
+  if(!devReadEnabled)return res.json({events:[]});
+  const first=typeof req.query.month==='string' && /^\d{4}-\d{2}$/.test(req.query.month) ? schedulePolicyDate(req.query.month+'-01') : null;
+  const venueId=req.query.venue;
+  if(!first||typeof venueId!=='string'||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(venueId))return res.status(400).json({error:'Choose a location and month'});
+  const {supabaseAdmin}=await import('./supabase-admin');
+  const {data:venue,error}=await supabaseAdmin.from('venues').select('id,name,city,state,is_private,is_hidden').eq('id',venueId).maybeSingle();
+  if(error)return res.status(503).json({error:'Schedule unavailable'});
+  if(!venue||venue.is_private||venue.is_hidden)return res.json({events:[]});
+  const reference=EVENT_VENUES.find(row=>row.legacyVenueId===venueId)||matchEventVenue({...venue,venue_name:venue.name});
+  if(!reference)return res.json({events:[]});
+  const next=shiftScheduleDate(first,32).slice(0,7)+'-01';
+  const [shows,corrections]=await Promise.all([
+    supabaseAdmin.rpc('wadup_read_venue_performance_month',{p_venue:reference.id,p_start:first,p_end:next}),
+    importedCorrectionsEnabled ? supabaseAdmin.from('venue_events').select('venue_id,title,start_time,venue_event_corrections!inner(event_id)')
+      .eq('venue_id',venueId).eq('source','scraped').gte('start_time',first).lt('start_time',next).limit(1000) : {data:[]},
+  ]);
+  if(shows.error||corrections.error||shows.data?.length===1000||corrections.data?.length===1000)return res.status(503).json({error:'Schedule unavailable'});
+  const performances=(shows.data||[]).map(row=>({id:row.performance_key,venueId:reference.id,name:row.name,dateStr:row.local_date,timeStr:row.local_time,url:row.official_url}));
+  const publicShows=excludeOwnerCorrectedShowtimes(performances,(corrections.data||[]).map(row=>({...row,venues:venue})));
+  return res.json({events:publicShows.map(show=>({id:'stored-'+show.id,title:show.name,event_type:reference.type==='music'?'live_music':'event',
+    start_time:show.timeStr?show.dateStr+'T'+show.timeStr:show.dateStr,ticket_url:show.url}))});
+ }
  if(!devReadEnabled && process.env.VENUE_SYNC_ENABLED!=='1')return res.status(200).json({performances:[],enabled:false});
  const date=typeof req.query.date==='string'?req.query.date:'';
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))return res.status(400).json({error:'Invalid date'});

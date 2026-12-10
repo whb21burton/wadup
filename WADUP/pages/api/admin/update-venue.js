@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../supabase-admin';
-import { requireAdmin } from './_authAdmin';
+import { canEditVenueFromProfile, requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
 
 // Never let the client set arbitrary columns (e.g. average_rating,
@@ -27,7 +27,8 @@ export default async function handler(req, res) {
   const auth = await requireAdmin(req);
   if (!auth) return res.status(403).json({ error: 'Not authorized' });
 
-  const { venueId, updates } = req.body || {};
+  const { venueId, updates, profileEditor } = req.body || {};
+  if (profileEditor && !await canEditVenueFromProfile(auth)) return res.status(403).json({error:'Super-admin access is required.'});
   if (!venueId || !updates || typeof updates !== 'object') {
     return res.status(400).json({ error: 'Missing venueId or updates' });
   }

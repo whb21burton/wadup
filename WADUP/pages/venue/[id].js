@@ -1,9 +1,13 @@
+import AdminEditPanel from '../../components/AdminEditPanel';
+import AdminProfileListing from '../../components/business/AdminProfileListing';
 import SchedulePriceFields from '../../components/SchedulePriceFields';
 import {formatSchedulePrice} from '../../lib/schedule-prices';
 import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
-import {scheduleOccurrencesOn} from '../../lib/schedule-occurrences';
+import {buildVenueCalendar,calendarActivityIcon} from '../../lib/venue-calendar';
+import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
+import {hotDealsEnabled} from '../../lib/hot-deals';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -19,6 +23,16 @@ import {businessAmenities,businessMediaUrl} from '../../lib/business-listing';
 import PublicMenu from '../../components/business/PublicMenu';
 import {formatRatingVisits,ratingVisitFields} from '../../lib/rating-visits';
 import VenuePresence from '../../components/VenuePresence';
+
+function CalendarGlyph({entry}) {
+  const icon=calendarActivityIcon(entry);
+  return entry.exceptional
+    ? <span className="wu-calendar-hot-clock" aria-hidden="true"><span>🔥</span><span>{icon}</span></span>
+    : <span aria-hidden="true">{icon}</span>;
+}
+
+const calendarMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const calendarMonthKey = date => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
 
 const MAP_EMOJI_OPTIONS = {
   restaurant: ['🍔','winged-burger','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕'],
@@ -235,6 +249,8 @@ export default function VenuePage() {
   const [editError,setEditError]=useState('');
   const [editBusy,setEditBusy]=useState(false);
   const [canManage,setCanManage]=useState(false);
+  const [editorAccess,setEditorAccess]=useState(null);
+  const [adminEditorOpen,setAdminEditorOpen]=useState(false);
   const [canManageSchedule,setCanManageSchedule]=useState(false);
   const [canCorrectImportedEvent,setCanCorrectImportedEvent]=useState(false);
   const [managedSchedule,setManagedSchedule]=useState(null);
@@ -250,6 +266,7 @@ export default function VenuePage() {
   const [profileTab,setProfileTab]=useState('reviews');
   useEffect(()=>{if(router.isReady&&router.query.tab==='schedule')setProfileTab('schedule');},[router.isReady,router.query.tab]);
   const [businessListing,setBusinessListing]=useState(null);
+  const [listingRevision,refreshListing]=useState(0);
   useEffect(()=>{
     if (!businessListingEnabled || typeof id!=='string') return;
     const request=new AbortController();
@@ -258,7 +275,7 @@ export default function VenuePage() {
       .then(data=>{if(!request.signal.aborted)setBusinessListing({id,...data?.result});})
       .catch(()=>{});
     return ()=>request.abort();
-  },[id]);
+  },[id,listingRevision]);
   const businessDetails=businessListing?.id===id ? businessListing?.content : null;
   const businessResponses=businessListing?.id===id ? businessListing?.responses : null;
   const [businessMenuData,setBusinessMenuData]=useState(null);
@@ -284,21 +301,49 @@ export default function VenuePage() {
   function updateImportedField(field,value) {
     setEditingActivity(current=>({...current,patch:{...current.patch,[field]:value}}));
   }
-  const calendarEntries=useMemo(()=>{
-    const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
-    const days=new Date(year,month+1,0).getDate();
-    const entries=[];
-    for(let day=1;day<=days;day++){
-      const key=[year,String(month+1).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
-      entries.push(...activitySchedule.flatMap(item=>scheduleOccurrencesOn(item,key)).map(item=>({...item,day,key})));
-      for(const ev of events){
-        if(!ev.canceled && ev.start_time?.slice(0,10)===key){
-          entries.push({day,key,title:ev.title,kind:ev.event_type,start:ev.start_time?.slice(11,16),end:ev.end_time?.slice(0,10)===key?ev.end_time?.slice(11,16):'',description:ev.description,id:'event-'+ev.id,ticketUrl:ev.ticket_url,source:ev.owner_corrected_at?'owner_correction':null});
-        }
-      }
+  const monthKey=calendarMonthKey(calendarMonth);
+  const officialVenue=venue?.id===id && (EVENT_VENUES.find(row=>row.legacyVenueId===id) ||
+    matchEventVenue({venue_name:venue.name,city:venue.city,state:venue.state}));
+  const [monthEvents,setMonthEvents]=useState(null);
+  const [monthOffers,setMonthOffers]=useState(null);
+  const [calendarError,setCalendarError]=useState('');
+  const [calendarRevision,refreshCalendar]=useState(0);
+  useEffect(()=>{
+    if(profileTab!=='schedule' || typeof id!=='string')return;
+    let active=true;
+    setCalendarError('');
+    const first=monthKey+'-01';
+    const next=calendarMonthKey(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1))+'-01';
+    async function loadMonth(){
+      const [imported,offers,official]=await Promise.allSettled([
+        calendarEvents(supabase).select('*').eq('venue_id',id).gte('start_time',first+'T00:00:00')
+          .lt('start_time',next+'T00:00:00').order('start_time').order('id'),
+        hotDealsEnabled ? fetch('/api/business/hot-deals?venue='+encodeURIComponent(id)+'&month='+monthKey,{cache:'no-store'})
+          .then(async response=>{if(!response.ok)throw Error();return (await response.json()).offers;}) : [],
+        officialVenue && businessDevelopmentEnabled ? fetch('/api/venue-performances?venue='+encodeURIComponent(id)+'&month='+monthKey)
+          .then(async response=>{if(!response.ok)throw Error();return (await response.json()).events;}) : [],
+      ]);
+      if(!active)return;
+      if(imported.status==='rejected'||imported.value?.error||offers.status==='rejected'||official.status==='rejected')
+        setCalendarError('Some calendar entries could not be loaded.');
+      const importedItems=imported.value?.data ?? [];
+      setMonthEvents({id,monthKey,items:[...importedItems,...(official.value||[]).filter(show=>!importedItems.some(event=>
+        event.start_time?.slice(0,16).replace(' ','T')===show.start_time.slice(0,16) &&
+        (event.ticket_url===show.ticket_url || (!show.ticket_url && event.title?.toLowerCase()===show.title.toLowerCase()))))]});
+      setMonthOffers({id,monthKey,items:offers.value||[]});
     }
-    return entries.sort((a,b)=>a.day-b.day||(a.start||'').localeCompare(b.start||''));
-  },[calendarMonth,activitySchedule,events]);
+    loadMonth().catch(()=>{if(active)setCalendarError('Some calendar entries could not be loaded.');});
+    return ()=>{active=false;};
+  },[id,monthKey,calendarMonth,profileTab,calendarRevision,officialVenue]);
+  const calendarEntries=useMemo(()=>{
+    const imported=monthEvents?.id===id && monthEvents?.monthKey===monthKey ? monthEvents.items : events;
+    const offers=monthOffers?.id===id && monthOffers?.monthKey===monthKey ? monthOffers.items : [];
+    return new Map(calendarCells.filter(Boolean).map(day=>{
+      const date=monthKey+'-'+String(day).padStart(2,'0');
+      return [day,buildVenueCalendar(date,activitySchedule,imported,offers)];
+    }));
+  },[calendarCells,monthKey,activitySchedule,events,id,monthEvents,monthOffers]);
+  const selectedEntries=calendarEntries.get(calendarDay)||[];
 
   const [sortMode,  setSortMode]  = useState('recent');
   const [rankings,  setRankings]  = useState({ trending: null, bestRated: null, localFavorite: false });
@@ -363,10 +408,22 @@ export default function VenuePage() {
   },[venue]);
   // The edit URL grants access to the pencil control; it never opens a full form automatically.
   useEffect(()=>{
-    if(!id||!session?.access_token){setCanManage(false);setCanManageSchedule(false);setCanCorrectImportedEvent(false);return;}
-    fetch('/api/admin/venue-permissions?venueId='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+session.access_token}})
-      .then(r=>r.ok?r.json():{canManage:false}).then(d=>{setCanManage(!!d.canManage);setCanManageSchedule(!!d.canManageSchedule);setCanCorrectImportedEvent(!!d.canCorrectImportedEvent);}).catch(()=>{setCanManage(false);setCanManageSchedule(false);setCanCorrectImportedEvent(false);});
+    const token=session?.access_token;
+    setAdminEditorOpen(false);
+    setEditorAccess(null);
+    if(!id||!token){setCanManage(false);setCanManageSchedule(false);setCanCorrectImportedEvent(false);return;}
+    const controller=new AbortController();
+    fetch('/api/admin/venue-permissions?venueId='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token},signal:controller.signal})
+      .then(r=>r.ok?r.json():{}).catch(()=>({})).then(result=>{
+        if(controller.signal.aborted)return;
+        setCanManage(!!result.canManage);
+        setCanManageSchedule(!!result.canManageSchedule);
+        setCanCorrectImportedEvent(!!result.canCorrectImportedEvent);
+        if(result.canEditVenue)setEditorAccess({id,token});
+      });
+    return ()=>controller.abort();
   },[id,session?.access_token]);
+  const canEditVenue=businessDevelopmentEnabled && editorAccess?.id===id && editorAccess?.token===session?.access_token && !!session;
   const reloadActivities=useCallback(async()=>{
     if(!id)return;
     setScheduleLoading(true);
@@ -404,7 +461,10 @@ export default function VenuePage() {
     setEditBusy(true);setEditError('');
     try{
       const result=await sendEdit('/api/admin/venue-schedule',{venueId:id,action,item});
-      if(action==='correct_import') setEvents(rows=>rows.map(row=>row.id===item.id?result.item:row));
+      if(action==='correct_import') {
+        setEvents(rows=>rows.map(row=>row.id===item.id?result.item:row));
+        refreshCalendar(n=>n+1);
+      }
       setEditingActivity(null);await Promise.all([reloadActivities(),reloadManagedSchedule()]);
     }catch(e){setEditError(e.message);}finally{setEditBusy(false);}
   };
@@ -741,13 +801,23 @@ export default function VenuePage() {
       .wu-profile-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
       .wu-profile-tabs button{border:1px solid #0a7084;background:white;color:#073242;padding:14px 8px;border-radius:12px;font-weight:800;cursor:pointer}
       .wu-profile-tabs button[aria-selected=true]{background:#00c8e5;color:#04151d}
+      .wu-profile-admin-edit{min-height:44px;padding:8px 14px;margin:4px 0 12px;border:1px solid #0a7084;border-radius:9px;background:#e0faff;color:#073242;font-weight:800;cursor:pointer}
       .wu-calendar-nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}
       .wu-calendar-nav button{border:1px solid #a6c9d0;background:white;border-radius:8px;padding:9px 13px;cursor:pointer}
       .wu-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
       .wu-calendar-weekday{text-align:center;color:#65717b;font-size:12px;font-weight:700}
       .wu-calendar-day{min-height:58px;border:1px solid #e2e6e9;border-radius:9px;background:white;text-align:left;padding:7px 4px;cursor:pointer;min-width:0}
       .wu-calendar-day[aria-pressed=true]{background:#e0faff;border-color:#00b8d2}
-      .wu-calendar-dot{display:block;background:#00b8d2;border-radius:5px;height:5px;width:65%;margin:5px auto}
+      .wu-calendar-day{vertical-align:top;align-content:start}
+      .wu-calendar-icons{display:flex;flex-wrap:wrap;align-items:center;column-gap:2px;row-gap:4px;margin-top:5px;font-size:12px;line-height:1}
+      .wu-calendar-overflow{font-size:9px;font-weight:700;color:#334956}
+      .wu-calendar-hot-clock{display:inline-grid;place-items:center;line-height:1}
+      .wu-calendar-hot-clock>span{grid-area:1/1}
+      .wu-calendar-hot-clock>span:first-child{font-size:1.6em;animation:wadup-deal-pulse 2.8s ease-in-out infinite}
+      .wu-calendar-hot-clock>span:last-child{z-index:1}
+      @media(prefers-reduced-motion:reduce){.wu-calendar-hot-clock>span:first-child{animation:none}}
+      @media(max-width:420px){.wu-calendar-grid{gap:3px}.wu-calendar-day{padding:5px 2px}.wu-calendar-icons{font-size:11px;column-gap:1px}}
+      .wu-calendar-entry-title{display:flex;align-items:baseline;gap:8px}
       .wu-calendar-entry{padding:12px;border-bottom:1px solid #e5e5e5}
       .wu-calendar-entry strong{display:block}.wu-calendar-entry small{color:#64727d}
       .venue-activity-schedule{margin:16px 0}.venue-activity-schedule h3{font-size:19px;margin:0 0 12px}
@@ -756,6 +826,18 @@ export default function VenuePage() {
       .venue-activity-edit{display:flex;gap:6px;flex-wrap:wrap}.venue-activity-edit button{border:1px solid #007f9a;color:#007f9a;background:white;border-radius:8px;padding:7px}
       @media(max-width:600px){.inline-edit-form{padding:14px}.venue-activity-item{flex-wrap:wrap}.venue-activity-edit{width:100%;padding-left:40px}}
       `}</style>
+      {canEditVenue&&adminEditorOpen&&<AdminEditPanel key={id} venue={venue} onClose={()=>setAdminEditorOpen(false)}
+        onSave={async updates=>{
+          await sendEdit('/api/admin/update-venue',{venueId:id,updates,profileEditor:true});
+          setAdminEditorOpen(false);
+          await loadVenue();
+        }}
+        onScheduleRequest={async request=>{
+          const response=await sendEdit('/api/admin/venue-schedule',{...request,profileEditor:true});
+          if(request.action!=='list')await Promise.all([reloadActivities(),reloadManagedSchedule()]);
+          return response;
+        }}
+        listingEditor={businessListingEnabled?<AdminProfileListing venue={venue} session={session} onChange={()=>refreshListing(n=>n+1)}/>:null}/>}
       <div className="venue-page">
         <div className="venue-header">
           <div className={`venue-cover ${coverEditorOpen?'wu-cover-direct-edit':''} ${coverEditorOpen&&coverPreviewMode==='mobile'?'wu-editing-map-photo':''}`} onPointerDown={startCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={endCoverDrag} onPointerCancel={endCoverDrag}>
@@ -774,7 +856,7 @@ export default function VenuePage() {
             >
               ←
             </button>
-            {canManage && <button
+            {canManage && !canEditVenue && <button
               type="button"
               className="right-sidebar-toggle venue-account-btn"
               onClick={() => { if (editingProfile) { setEditingProfile(false); setEditSection(null); } else startEditing(null); }}
@@ -796,6 +878,7 @@ export default function VenuePage() {
             <div className="wu-cover-modal-actions"><button type="button" onClick={()=>setCoverEditorOpen(false)}>Cancel</button><button type="button" disabled={coverUploading||(!coverSources.desktop&&!coverSources.mobile&&!venue.cover_photo_url&&!venue.cover_photo_mobile_url)} onClick={saveCover}>{coverUploading?'Saving…':'Save photo'}</button></div>
           </div>}
           <div className="venue-header-content">
+            {canEditVenue&&<button type="button" className="wu-profile-admin-edit" onClick={()=>setAdminEditorOpen(true)}>Edit Venue</button>}
             {canManage&&editingProfile&&editSection==='identity'?<div className="wu-inline-name"><input aria-label="Venue name" autoFocus value={profileDraft.name||''} onChange={e=>setProfileDraft(d=>({...d,name:e.target.value}))}/><button disabled={editBusy} onClick={saveInlineProfile}>Save</button><button onClick={()=>setEditSection(null)}>Cancel</button>{editError&&<span role="alert">{editError}</span>}</div>:<h1 className="venue-name" onClick={()=>{if(canManage&&editingProfile)setEditSection('identity');}} style={canManage&&editingProfile?{cursor:'text',outline:'1px dashed #24cbe2',borderRadius:6,padding:5}:undefined}>{venue.name}{canManage&&editingProfile?' ✎':''}</h1>}
             
             {venue.is_verified && <div className="venue-verified">✓ Verified Business</div>}
@@ -1015,13 +1098,30 @@ export default function VenuePage() {
             </div>
             <div className="wu-calendar-grid">
               {scheduleDays.map((d,i)=><div className="wu-calendar-weekday" key={i}>{d}</div>)}
-              {calendarCells.map((day,i)=>day?<button type="button" key={i} className="wu-calendar-day" aria-pressed={calendarDay===day} onClick={()=>setCalendarDay(day)}><strong>{day}</strong>{calendarEntries.some(e=>e.day===day)&&<span className="wu-calendar-dot"/>}</button>:<div key={i}/>)}
+              {calendarCells.map((day,i)=>{
+                if(!day)return <div key={i}/>;
+                const entries=calendarEntries.get(day)||[];
+                return <button type="button" key={i} className="wu-calendar-day" aria-pressed={calendarDay===day}
+                  aria-label={day+(entries.length?' · '+entries.length+' scheduled entries':'')} onClick={()=>setCalendarDay(day)}>
+                  <strong>{day}</strong>
+                  {entries.length>0&&<span className="wu-calendar-icons" aria-hidden="true">
+                    {entries.slice(0,4).map(entry=><CalendarGlyph key={entry.id} entry={entry}/>)}
+                    {entries.length>4&&<span className="wu-calendar-overflow">+{entries.length-4}</span>}
+                  </span>}
+                </button>;
+              })}
             </div>
             <h3>{new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),calendarDay).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>
-            {calendarEntries.filter(e=>e.day===calendarDay).length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:calendarEntries.filter(e=>e.day===calendarDay).map(e=><div className="wu-calendar-entry" key={e.id}><strong>{e.title}</strong><small>{e.kind?.replaceAll('_',' ')}{e.start?' · '+e.start:''}{e.end?' – '+e.end:''}</small>{e.description&&<p>{e.description}</p>}{/^https?:\/\//i.test(e.ticketUrl||'')&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
+            {calendarError&&<p role="status">{calendarError}</p>}
+            {selectedEntries.length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:selectedEntries.map(e=><div className="wu-calendar-entry" key={e.id}>
+              <div className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title}</strong></div>
+              <small>{e.exceptional?'Exceptional happy hour':e.kind?.replaceAll('_',' ')}{e.start?' · '+formatTime(e.start):''}{e.end?' – '+formatTime(e.end):''}</small>
+              {e.exceptional&&<p>{calendarMoney.format(e.offerCents/100)} · Regularly {calendarMoney.format(e.regularCents/100)}</p>}
+              {e.price&&<p>{e.price}</p>}
+              {e.description&&<p>{e.description}</p>}{/^https?:\/\//i.test(e.ticketUrl||'')&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
               {e.source && <small>{e.source==='owner_correction'?'Owner corrected':e.source==='owner_created'?'Owner created':'Venue schedule'}</small>}
               {canManageSchedule&&e.itemId&&<div className="inline-edit-actions">
-                <button type="button" onClick={()=>{setEditError('');setEditingActivity({id:e.itemId,date:e.originalDate,new_date:e.key,title:e.title,start_time:e.start||'',end_time:e.end||'',description:e.description||''});}}>Edit this occurrence</button>
+                <button type="button" onClick={()=>{setEditError('');setEditingActivity({id:e.itemId,date:e.originalDate,new_date:e.date,title:e.title,start_time:e.start||'',end_time:e.end||'',description:e.description||''});}}>Edit this occurrence</button>
                 <button type="button" disabled={editBusy} onClick={()=>{if(window.confirm('Cancel only this occurrence?'))saveActivity('cancel_occurrence',{id:e.itemId,date:e.originalDate});}}>Cancel this occurrence</button>
               </div>}
             </div>)}
