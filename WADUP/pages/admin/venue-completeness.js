@@ -17,6 +17,8 @@ const researchOptions=[
   ['untracked','Untracked'],['preliminary','Preliminary'],['comprehensive','Comprehensive'],
   ['verified','Verified evidence'],['conflicting','Conflicting evidence'],['restricted','Restricted sources'],
   ['due','Recheck due'],
+  ['completed','Research completed'],['validated','Validated findings'],
+  ['published','Published findings'],['held','Conflicting or held'],
 ];
 const categoryLabels={restaurant:'Restaurants',nightlife:'Bars & Nightlife',activities:'Activities',outdoors:'Outdoors',events:'Events'};
 const categoriesFor=row=>row.categories?.length?Array.from(new Set([row.category,...row.categories].filter(Boolean))):[row.category].filter(Boolean);
@@ -28,7 +30,11 @@ function matchesResearch(row,status,today){
   if(!status)return true;
   if(status==='untracked')return !check;
   if(!check)return false;
-  if(status==='due')return check.recheck_on<=today;
+  if(status==='due')return Boolean(check.recheck_on&&check.recheck_on<=today);
+  if(status==='completed')return check.coverage_level==='comprehensive';
+  if(status==='validated')return check.validated_count>0;
+  if(status==='published')return check.published_count>0;
+  if(status==='held')return check.held_count>0||check.disposition==='held'||check.evidence_flags?.includes('conflicting');
   return check.coverage_level===status || check.evidence_flags?.includes(status);
 }
 
@@ -74,6 +80,17 @@ export default function VenueCompleteness(){
     return [list,[...new Set(rows.map(cityKey))].sort(),[...new Set(rows.flatMap(categoriesFor))].sort()];
   },[data,city,category,missing,research]);
 
+  const progress=useMemo(()=>{
+    const rows=data?.rows??[];
+    return {
+      withMissing:rows.filter(row=>fields.some(([key])=>!row[key])).length,
+      completed:rows.filter(row=>matchesResearch(row,'completed')).length,
+      validated:rows.reduce((total,row)=>total+(row.research?.validated_count??0),0),
+      published:rows.reduce((total,row)=>total+(row.research?.published_count??0),0),
+      held:rows.filter(row=>matchesResearch(row,'held')).length,
+    };
+  },[data]);
+
   function choose(setter){
     return event=>{setter(event.target.value);setPage(0);};
   }
@@ -88,6 +105,13 @@ export default function VenueCompleteness(){
         {error&&<p role="alert">{error}</p>}
         {!data&&!error&&<p role="status">Loading venue inventory…</p>}
         {data&&<>
+          <div className="completeness-summary" aria-label="Progress across the venue inventory">
+            <span><strong>{progress.withMissing}</strong> of {data.rows.length} venues have missing fields</span>
+            <span><strong>{progress.completed}</strong> venues with comprehensive research</span>
+            <span><strong>{progress.validated}</strong> validated findings awaiting publication</span>
+            <span><strong>{progress.published}</strong> findings published</span>
+            <span><strong>{progress.held}</strong> venues with held or conflicting findings</span>
+          </div>
           <div className="completeness-filters">
             <label>City<select value={city} onChange={choose(setCity)}><option value="">All cities</option>{cities.map(value=><option key={value}>{value}</option>)}</select></label>
             <label>Category<select value={category} onChange={choose(setCategory)}><option value="">All categories</option>{categories.map(value=><option key={value} value={value}>{categoryLabels[value]||value}</option>)}</select></label>
@@ -104,7 +128,14 @@ export default function VenueCompleteness(){
                 <th scope="row"><Link href={'/venue/'+row.id}>{row.name}</Link></th><td>{cityKey(row)}</td>
                 <td>{categoriesFor(row).map(value=>categoryLabels[value]||value).join(', ')}</td>
                 {fields.map(([key])=><td key={key}>{typeof row[key]==='number' && row[key]>0?row[key]:row[key]?'Present':'Missing'}</td>)}
-                <td>{row.research?<>{row.research.coverage_level==='comprehensive'?'Comprehensive':'Preliminary'}{row.research.evidence_flags?.length>0&&<> · {row.research.evidence_flags.join(', ')}</>}<br/>Recheck {row.research.recheck_on}</>:'Untracked'}</td>
+                <td>{row.research?<>
+                  {row.research.coverage_level==='comprehensive'?'Research completed':row.research.coverage_level==='preliminary'?'Preliminary research':'Evidence recorded'}
+                  {row.research.validated_count>0&&<div>{row.research.validated_count} validated</div>}
+                  {row.research.published_count>0&&<div>{row.research.published_count} published</div>}
+                  {matchesResearch(row,'held')&&<div>{row.research.held_count||''} held or conflicting</div>}
+                  {row.research.evidence_flags?.includes('restricted')&&<div>Restricted sources</div>}
+                  {row.research.recheck_on&&<div>Recheck {row.research.recheck_on}</div>}
+                </>:'Untracked'}</td>
               </tr>)}</tbody></table>
           </div>
           {!filtered.length&&<p>No venues match these filters.</p>}

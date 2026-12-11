@@ -84,3 +84,17 @@ Added nine dormant browser-reviewed sources, bringing DEV from 23 to 32 exact or
 | Chattanooga Zoo | [Visitor contact and ride schedules](https://www.chattzoo.org/visit/tickets). A daily snapshot cannot establish weekly hours. |
 
 These eight new exact origins remain unscheduled. Robots, redirects, per-path limits and reuse restrictions still apply. Tennessee Aquarium remains operator-only while exact automated branch capture is unresolved. Do not copy site prose, photos, flyers or ticketing pages.
+
+## Fifth DEV scope batch
+
+| Existing profile | Reviewed first-party path |
+| --- | --- |
+| Public House, Chattanooga | [Warehouse Row homepage](https://publichousechattanooga.com/) and same-site Social page. Shared site. Hold offer applicability and seasonal hours. |
+| Zaya 1943 Korean Steakhouse, Chattanooga | [Official site](https://www.zayakorean.com/). Keep lunch and dinner periods separate. |
+| El Don Mexican Brunch & Dinner, Cleveland | [Cleveland homepage](https://eldonmexican.com/) and locations page. Sunday was not stated. |
+| Han Thai, Cleveland | [Cleveland location](https://hanthaitogo.com/location) and About page. Tuesday and Saturday closure are explicit. |
+| Blended Pedaler, Cleveland | [Operator locations](https://blendedpedaler.com/). Multi-location source with shared phone evidence. |
+| Beef O’ Brady’s, Ooltewah | [Branch page](https://www.beefobradys.com/ooltewah). Existing venue only. Specials require their existing review policy. |
+| Kanti’s Bar & Grill, Jasper | [Restaurant homepage](https://www.kantisbarandgrill.com/) and About page. Performance details need separate evidence. |
+
+DEV has 47 reviewed origins, all new scopes unscheduled. Theoretical coverage is 141 reservations per Eastern day at three per domain before robots, cooldowns and access limits. Main Street Meats stays operator-only because its source terms page could not be verified. Momo Hibachi has no approved first-party source.
