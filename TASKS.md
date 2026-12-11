@@ -501,3 +501,8 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Prepared the 100/200 supervised pilot and separate infrastructure and inference estimates. Confirmed the existing public HTTP constraint tops out at 24. Neither limit changed and no new claims were consumed.
 - [x] Added explicit closed-day evidence, safe unusable-page outcomes and private reviewed-source directory intake. Verified the December 12 Puckett’s fixture has exactly four expected shows and no expired December 11 show. All 122 tests passed.
 - [x] Corrected pending DEV packet 18 to the existing Events category. Live Byway Categorization and Puckett’s packet 21 await rollover. Held schedule conflicts require authoritative evidence. Signed-in UI checks await an authenticated session.
+
+- [x] Read live DEV quota safeguards, database size, Supabase plan, Vercel billing activity, Google snapshot status and Codex allowance. Actual Supabase egress, Vercel remaining spend and Google SKU headroom remain approval gates.
+- [x] Drafted the inactive DEV-only 200 reservation constraint and seven-day 500-claim guard. Both predicates passed in a rolled-back transaction with the worker off and no new claims.
+- [x] Added the 411-profile gap queue and reviewed source directory, private directory intake fan-out, and hosted delivery of approved navigation strategies. Confirmed no existing packets were dispatched. Offline suite passed 123 tests.
+- [ ] Complete the headroom checklist and signed-in admin acceptance. Puckett’s packet 21 and Byway packet 18 are staged for the next legitimate bucket. Wait for explicit approval before applying the higher-capacity draft.

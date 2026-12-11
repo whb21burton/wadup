@@ -76,3 +76,32 @@ test('restart checkpoint keeps the first acknowledged receipt on disk and exits 
   assert.equal(result.metrics.processed,1);
   assert.ok(result.metrics.peakRssBytes>0);
 });
+
+
+test('a scoped website job receives shared strategies without widening permitted origins',async()=>{
+  const origin='https://www.svbrewco.com';
+  const calls=[];
+  const job={lease:id,role:'website_research',input:{sourceScope:'sequatchie-brewery'}};
+  const result=await workRegionalOnce({limit:1,readPending:async()=>null,
+    client:async(action,data)=>{
+      if(action==='heartbeat')return ready;
+      if(action==='source_plan')return {planned:true};
+      if(action==='claim')return {job};
+      if(action==='finish'){assert.ok(data.receipt.path.some(page=>page.url===origin+'/faq'));return {recorded:true};}
+      assert.fail(action);
+    },
+    transport:{
+      metrics:{requests:0,bytes:0},
+      scopeFor:async()=>({id:'sequatchie-brewery',origin,url:origin+'/',label:'Brewery',
+        time_zone:'America/Chicago',lessons:[{strategy:'check_faq'}]}),
+      visitor:async(job,url)=>{
+        calls.push(url);
+        return url===origin+'/'?{status:'permitted',branchVerified:true,links:[
+          {label:'FAQ',href:'/faq'},{label:'FAQ',href:'https://unapproved.example/faq'},
+        ]}:{status:'permitted'};
+      },
+    },
+    recordPending:async()=>{},clearPending:async()=>{}});
+  assert.equal(result.metrics.processed,1);
+  assert.deepEqual(calls,[origin+'/',origin+'/faq']);
+});

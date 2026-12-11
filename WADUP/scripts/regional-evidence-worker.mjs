@@ -23,7 +23,7 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
     const branchStart=pucketts?new URL('/chattanooga',scope.url).href:scope.url;
     let identity;
     const trace=await collectVenueResearch({homepage:branchStart,location:pucketts?'Chattanooga':'Dunlap',
-      allowedOrigins:[scope.origin],checkedOn,maxPages:3,
+      allowedOrigins:[scope.origin],checkedOn,maxPages:3,lessons:Array.isArray(scope.lessons)?scope.lessons:[],
       venue:{id:scope.id,timeZone:scope.time_zone,officialHosts:[new URL(scope.origin).hostname],
         aliases:pucketts?["Puckett's Restaurant","Puckett's Chattanooga"]:[scope.label],sharedSchedule:pucketts},
       visit:async url=>{
