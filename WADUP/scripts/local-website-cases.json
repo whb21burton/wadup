@@ -1,0 +1,44 @@
+[
+  {
+    "id": "inman-hours",
+    "url": "https://www.inmansocial.com/",
+    "zone": "America/New_York",
+    "evidence": "Closed Sun and Mon. Dining Tue–Sat 5–9 PM.",
+    "activity": "hours and explicit weekly closures"
+  },
+  {
+    "id": "top-of-rock-hours",
+    "url": "https://topoftherockbrewery.com/",
+    "zone": "America/Chicago",
+    "evidence": "Mon–Thu 11 AM–9 PM. Fri 11 AM–10 PM. Sat brunch 10 AM–3 PM, dinner 3–10 PM. Sun brunch 10 AM–3 PM, dinner 3–9 PM.",
+    "activity": "hours and split service; combine days with identical start and end"
+  },
+  {
+    "id": "aubreys-activities",
+    "url": "https://aubreysrestaurants.com/cleveland/",
+    "zone": "America/New_York",
+    "evidence": "Thursday Singo at 7 PM. Sunday trivia at 7 PM.",
+    "activity": "weekly recurring activities"
+  },
+  {
+    "id": "big-chill-monthly",
+    "url": "https://bigchillchatt.com/events/",
+    "zone": "America/New_York",
+    "evidence": "Dinner with the Dolls runs first and third Saturdays each month from 9 to 11 PM, ages 18 and over, no cover.",
+    "activity": "monthly occurrence, time and restrictions"
+  },
+  {
+    "id": "blue-moose-conflict",
+    "url": "https://bluemooseburgersandwings.com/location/chattanooga/",
+    "zone": "America/New_York",
+    "evidence": "Chattanooga specials section says weekday happy hour 2–6 PM, half-price appetizers and liquor and $2 off beer. The FAQ gives a different start time and different drink prices.",
+    "activity": "happy hour conflict and exact candidate terms"
+  },
+  {
+    "id": "mayfly-category",
+    "url": "https://www.mayflycoffee.com/",
+    "zone": "America/New_York",
+    "evidence": "Mayfly Coffee operates a coffee roaster and café with drinks and pastries in Signal Mountain. A Chattanooga branch serves UNUM employees only.",
+    "activity": "category for Signal Mountain branch; valid choices coffee, nightlife, activities, restaurant; ignore Chattanooga listings"
+  }
+]

@@ -38,3 +38,18 @@ Reviewed December 11, 2026. The links below are approved for operator-reviewed p
 The eight new exact origins raise the worker total from seven to 15. They are unscheduled. Their reviewed scopes are tied to the existing DEV venue IDs. Automated requests remain subject to explicit URL paths, robots, cooldowns and source usage restrictions. An address fragment verifies branch identity in source text. It is not a complete postal address to import. Keep Dunlap’s five existing scope entries and review more official community and venue sources separately. Do not revisit Blue Moose via the packaged worker based on operator access alone.
 
 Prioritize the 411 existing profiles. The last completeness baseline found 369 profiles without a website, 219 without an address, 408 without a description, and no verified structured hours. Prefer visible branch contact and hours evidence first because it is useful and easy to reconcile. Work toward 67 origins by deduplicating names and domains, confirming current branch identity and first-party control, reviewing access and reuse constraints, and allowing exact paths only. Youth activities, civic notices and ordinary standalone parks still use existing eligibility decisions. Hold ambiguous data and do not copy photos, promotional descriptions, or third-party listings.
+
+## Second DEV scope batch
+
+| Existing profile | Reviewed first-party origin and exact evidence path |
+| --- | --- |
+| Acropolis Grill, Chattanooga | [Hamilton Place contact](https://acropolisgrill.com/hamilton-place-restaurants-contact/). |
+| The Big Chill & Grill, Chattanooga | [Homepage](https://bigchillchatt.com/), contact and [events](https://bigchillchatt.com/events/). |
+| Songbirds, Chattanooga | [Concert schedule](https://venue.songbirds.org/concert-schedule/) and four individually reviewed show detail paths on the venue’s host. External ticket checkout stays out of scope. |
+| Big Tom’s Backyard Grill & Bar, Cleveland | [Homepage](https://www.bigtomsbackyardgrillandbar.com/) and About page. |
+| Bonlife Coffee, Cleveland | [Contact](https://www.bonlifecoffee.com/contact) and FAQ. |
+| Misfit Tacos, Cleveland | [Homepage](https://misfittacos.com/) and menu. |
+| Countryside Café, Ooltewah | [Homepage hours and calendar](https://www.countrysidecafe.net/). |
+| Mayfly Coffee, Signal Mountain | [Homepage](https://www.mayflycoffee.com/), Signal Mountain branch only. |
+
+Eight unscheduled scope records raise the distinct origins from 15 to 23. The pages were accessible for supervised factual review. The packaged worker must still resolve robots and per-path requests at runtime. No worker request verified these new paths yet, and no protected text or imagery was imported. Kept [Lupi’s shared branch page](https://www.lupi.com/), [AJ’s tourism-directory entry](https://visitmarioncountytn.com/food-and-drink/all-restaurants/), and the [Red Clay National Park Service reference](https://www.nps.gov/places/red-clay-state-historic-park.htm) in operator review. Cookie Jar and Sequatchie Valley Brewing in Dunlap use existing private source scopes. A single operator visit does not establish an unattended permission or a fresh eligible WADUP inventory match.

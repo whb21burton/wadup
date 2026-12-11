@@ -3,11 +3,14 @@ import {test} from 'node:test';
 import {researchWebsite} from '../lib/website-research.js';
 import {reviewAssistedWebsiteProposals} from '../lib/assisted-website-research.js';
 
+import {websiteCases} from '../scripts/local-website-benchmark.mjs';
+
 const checkedOn='2026-12-11';
+const sharedEvidence=id=>websiteCases.find(entry=>entry.id===id).evidence;
 const cases=[
   {
     url:'https://www.inmansocial.com/',zone:'America/New_York',
-    evidence:'Closed Sun and Mon. Dining Tue–Sat 5–9 PM.',
+    evidence:sharedEvidence('inman-hours'),
     picks:[
       {type:'closed_day',day:'sun'},
       {type:'closed_day',day:'mon'},
@@ -17,7 +20,7 @@ const cases=[
   },
   {
     url:'https://topoftherockbrewery.com/',zone:'America/Chicago',
-    evidence:'Mon–Thu 11 AM–9 PM. Fri 11 AM–10 PM. Sat brunch 10 AM–3 PM, dinner 3–10 PM. Sun brunch 10 AM–3 PM, dinner 3–9 PM.',
+    evidence:sharedEvidence('top-of-rock-hours'),
     picks:[
       {type:'series',kind:'business_hours',title:'Dining hours',recurrence:'weekly',days:['mon','tue','wed','thu'],startTime:'11:00',endTime:'21:00'},
       {type:'series',kind:'business_hours',title:'Dining hours',recurrence:'weekly',days:['fri'],startTime:'11:00',endTime:'22:00'},
@@ -30,7 +33,7 @@ const cases=[
   },
   {
     url:'https://aubreysrestaurants.com/cleveland/',zone:'America/New_York',
-    evidence:'Thursday Singo at 7 PM. Sunday trivia at 7 PM.',
+    evidence:sharedEvidence('aubreys-activities'),
     picks:[
       {type:'series',kind:'activity',title:'Singo',recurrence:'weekly',days:['thu'],startTime:'19:00'},
       {type:'series',kind:'trivia',title:'Trivia',recurrence:'weekly',days:['sun'],startTime:'19:00'},
