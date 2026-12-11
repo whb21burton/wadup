@@ -21,13 +21,14 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
     const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const pucketts=scope.id==='pucketts-chattanooga';
     const branchStart=pucketts?new URL('/chattanooga',scope.url).href:scope.url;
-    let identity;
-    const trace=await collectVenueResearch({homepage:branchStart,location:pucketts?'Chattanooga':'Dunlap',
+    let identity,profileSourceVerified;
+    const trace=await collectVenueResearch({homepage:branchStart,location:scope.locality??(pucketts?'Chattanooga':'Dunlap'),
       allowedOrigins:[scope.origin],checkedOn,maxPages:3,lessons:Array.isArray(scope.lessons)?scope.lessons:[],
-      venue:{id:scope.id,timeZone:scope.time_zone,officialHosts:[new URL(scope.origin).hostname],
-        aliases:pucketts?["Puckett's Restaurant","Puckett's Chattanooga"]:[scope.label],sharedSchedule:pucketts},
+      venue:{id:scope.profile_venue_id??scope.id,timeZone:scope.time_zone,officialHosts:[new URL(scope.origin).hostname],
+        aliases:pucketts?["Puckett's Restaurant","Puckett's Chattanooga"]:[scope.label],sharedSchedule:pucketts||scope.branch_shared===true},
       visit:async url=>{
         const page=await transport.visitor(job,url);
+        if(scope.profile_venue_id&&page.branchVerified)profileSourceVerified={venueId:scope.profile_venue_id,sourceUrl:url};
         if(page.address)identity={name:scope.label,address:page.address,sourceUrl:url};
         return page;
       },
@@ -35,6 +36,7 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
     const unavailable=trace.paths.find(page=>page.status!=='permitted');
     const renderReview=unavailable?.reason==='empty_visible_page'&&{reason:unavailable.reason,url:unavailable.url,method:'review_public_rendered_page'};
     return {...websiteReceipt(trace.findings),...(identity?{status:'completed',sourceChecked:true,identity}:{}),
+      ...(profileSourceVerified?{status:'completed',sourceChecked:true,profileSourceVerified}:{}),
       ...(renderReview?{recovery:renderReview}:{}),path:trace.paths,browseMs:trace.elapsedMs};
   }
   if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);

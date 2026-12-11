@@ -22,4 +22,19 @@ Reviewed December 11, 2026. The links below are approved for operator-reviewed p
 | Hamilton County | [Government directory](https://hamiltontn.gov/directory.aspx) | Official municipal publishers for Soddy-Daisy and Signal Mountain, then review each destination separately. |
 | Dayton and rural Rhea County | [County government](https://rheacountytn.org/) | Public notices and calendar leads for the existing Chattanooga coverage area. Verify locations before handoff. |
 
-Keep the seven already scoped origins separate from this directory. They support at most 21 total reservations per day at the three-per-domain ceiling, before source holds or path exhaustion. The reviewed profile source registry covers 30 existing profiles. Its manual evidence policies do not imply automated permission. Reconcile verified business-controlled sources to existing DEV UUIDs, review exact machine access and reuse, and stage only the paths needed for the next supervised batch. A 200-reservation day requires at least 67 independently eligible domains. If fewer are ready, plan a smaller batch without filling the gap with unreviewed sources. Prioritize profiles with independently verified identity and high-value gaps, including Cleveland's missing address and website fields.
+## Eight new DEV profile scopes
+
+| Existing profile | Verified official source | Approved starting evidence |
+| --- | --- | --- |
+| Café Roma, Cleveland | [Official homepage](https://caferomatn.com/) | 220 North Ocoee branch and website. |
+| Inman Social, Cleveland | [Official homepage](https://www.inmansocial.com/) | 201 Keith Street, contact, operating hours and explicit closures. Social music leads require separate review. |
+| Aubrey’s, Cleveland | [Cleveland location](https://aubreysrestaurants.com/cleveland/) | 275 Ocoee Crossing branch, contact and weekly activities. Specials with uncertain terms stay private. |
+| Top of the Rock, Jasper | [Official homepage](https://topoftherockbrewery.com/) | 1584 Jasper Highlands, split weekend hours in Central time. External menus, maps and booking hosts out of scope. |
+| Pizzeria Cortile, Red Bank | [Restaurant page](https://www.pizzeriacortile.com/restaurant) | 4400 Dayton branch. |
+| Be Caffeinated, Red Bank | [Official location list](https://www.becaffcoffee.com/our-locations) | 3601 Dayton branch only. Shared listings require exact event branch match. |
+| Local Goat, Ooltewah | [Official location list](https://www.local-goat.com/locations) | 6108 Artesian branch only. Shared listings require exact event branch match. |
+| The Woodshop, Chattanooga | [Official website](https://thewoodshoplisteningroom.com/) | 5500 St. Elmo branch and same-site About page when branch identity is present. Outside ticket/calendar hosts need separate approval. |
+
+The eight new exact origins raise the worker total from seven to 15. They are unscheduled. Their reviewed scopes are tied to the existing DEV venue IDs. Automated requests remain subject to explicit URL paths, robots, cooldowns and source usage restrictions. An address fragment verifies branch identity in source text. It is not a complete postal address to import. Keep Dunlap’s five existing scope entries and review more official community and venue sources separately. Do not revisit Blue Moose via the packaged worker based on operator access alone.
+
+Prioritize the 411 existing profiles. The last completeness baseline found 369 profiles without a website, 219 without an address, 408 without a description, and no verified structured hours. Prefer visible branch contact and hours evidence first because it is useful and easy to reconcile. Work toward 67 origins by deduplicating names and domains, confirming current branch identity and first-party control, reviewing access and reuse constraints, and allowing exact paths only. Youth activities, civic notices and ordinary standalone parks still use existing eligibility decisions. Hold ambiguous data and do not copy photos, promotional descriptions, or third-party listings.

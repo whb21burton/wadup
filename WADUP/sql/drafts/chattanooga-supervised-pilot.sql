@@ -15,12 +15,14 @@ end $$;
 
 alter table wadup_private.research_worker_control
   add column pilot_start_day date,
+  add column pilot_worker_id uuid references wadup_private.research_worker_devices(id),
   drop constraint research_worker_control_public_http_daily_limit_check,
   add constraint research_worker_control_public_http_daily_limit_check
     check (public_http_daily_limit between 0 and 200
       and (public_http_daily_limit<=24 or pilot_start_day is not null)),
   add constraint research_worker_control_supervised_pilot_check
-    check (pilot_start_day is null or (daily_limit<=100 and mode in ('off','supervised') and not publish_safe_facts));
+    check ((pilot_start_day is null) = (pilot_worker_id is null)
+      and (pilot_start_day is null or (daily_limit<=100 and mode in ('off','supervised') and not publish_safe_facts)));
 
 create function wadup_private.supervised_pilot_claim_allowed(start_day date, claim_day date, used bigint)
 returns boolean language sql immutable strict set search_path='' as $$
@@ -32,10 +34,18 @@ returns trigger language plpgsql security definer set search_path='' as $$
 declare
   start_day date;
   tally bigint;
+  active_device uuid;
 begin
-  select pilot_start_day into start_day from wadup_private.research_worker_control where singleton;
+  select pilot_start_day,pilot_worker_id into start_day,active_device from wadup_private.research_worker_control where singleton;
   if start_day is null then
     return new;
+  end if;
+
+  if tg_table_name <> 'regional_packet_claims' then
+    raise exception 'Legacy worker claims are paused during the supervised pilot' using errcode='23514';
+  end if;
+  if new.device_id is distinct from active_device then
+    raise exception 'Only the designated pilot worker can claim' using errcode='23514';
   end if;
 
   -- Serialize this aggregate across the existing legacy and regional ledgers.

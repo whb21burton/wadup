@@ -123,12 +123,17 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
       /2\s+West\s+Aquarium\s+Way/i.test(clean(page.html));
     const adapter=scope.id==='pucketts-chattanooga'&&/^\/chattanooga\/music\/?$/.test(url.pathname)
       ?'pucketts-chattanooga-calendar':undefined;
-    const officialScope=verifiedBranch[scope.id];
-    const address=url.href===scope.url?clean(page.html).match(officialScope??/^(?!)$/)?.[0]:null;
-    const verified=Boolean(address);
+    const visible=clean(visibleText(page.html));
+    const branchIdentity=value=>value.toLowerCase().replace(/\bsaint\b/g,'st').replace(/[.,]/g,'').replace(/\s+/g,' ').trim();
+    const normalized=branchIdentity(visible);
+    const approvedAddress=scope.branch_address&&scope.locality
+      &&normalized.includes(branchIdentity(scope.branch_address))
+      &&normalized.includes(branchIdentity(scope.locality))?scope.branch_address:null;
+    const address=url.href===scope.url?verifiedBranch[scope.id]?.exec(visible)?.[0]:null;
+    const verified=Boolean(address||approvedAddress);
     let document={access:'permitted',format:'html',channel:'site',body:page.html,adapter};
     if(verified&&scope.id==='sequatchie-brewery')document={...document,format:'notes',observations:breweryHours(visibleText(page.html))};
-    if(officialScope&&!verified)document=null;
+    if((verifiedBranch[scope.id]||scope.branch_address)&&!verified&&!branchVerified)document=null;
     return {status:'permitted',links,branchVerified:branchVerified||verified,html:page.html,document,address};
   }
   return {scopeFor,visitor,metrics};

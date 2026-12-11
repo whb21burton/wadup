@@ -179,3 +179,17 @@ test('directory builds one private batch for exact approved sources and keeps un
  assert.deepEqual(result.intake.map(packet=>[packet.role,packet.inputs.website_research.sourceScope,packet.inputs.provenance.discoveryPacket]),
    [['categorization','cookie-jar-cafe',123],['categorization','sequatchie-brewery',123]]);
 });
+
+test('linked profile extraction requires the reviewed street and locality on the approved page',async()=>{
+  const scope={id:'woodshop',url:origin+'/',origin,path_pattern:'^/(about)?$',branch_address:'5500 Saint Elmo',locality:'Chattanooga'};
+  const transport=createReviewedTransport({
+    client:async(action,data)=>action==='source_scope'?{allowed:true,source:scope}:{allowed:true,id:data.url},
+    fetcher:async url=>url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):
+      response(url.pathname==='/about'?'<p>5500 St. Elmo Ave, Chattanooga</p>':'<p>5500 St. Elmo Ave, Nashville</p>'),
+  });
+  assert.equal((await transport.visitor(job,scope.url)).document,null);
+  const scoped=await transport.visitor(job,origin+'/about');
+  assert.equal(scoped.branchVerified,true);
+  assert.equal(scoped.address,null);
+  assert.equal(scoped.document.access,'permitted');
+});
