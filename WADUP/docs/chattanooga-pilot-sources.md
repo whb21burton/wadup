@@ -117,3 +117,8 @@ Six more official origins brought the DEV registry to 68. Verified exact scope f
 ## December 11 follow-up beyond the initial source target
 
 Added three exact, unscheduled official origins for the Chattanooga branch of Agave & Rye, Alan Gold's Discotheque and Broads. DEV now has 71 approved origins. Keep identity inconsistencies, source access restrictions and branch-specific offer questions in private review. The daily reservation ceiling and each site's access and request limits still govern actual use.
+
+
+## December 11 additional attraction sources
+
+Approved four exact, unscheduled source scopes across three new origins. The City of Chattanooga provides official Coolidge Park and Tennessee Riverpark pages. The Hunter Museum and Tennessee Valley Railroad Museum provide branch-specific contact, calendar and visiting information. The registry now contains 74 origins. Retain the county trail page as operator-only under its published crawl spacing and keep departure, offsite event and branch ambiguity on hold.
