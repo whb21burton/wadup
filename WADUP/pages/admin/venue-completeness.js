@@ -81,15 +81,19 @@ export default function VenueCompleteness(){
   },[data,city,category,missing,research]);
 
   const progress=useMemo(()=>{
-    const rows=data?.rows??[];
+    const rows=filtered;
     return {
+      venueCount:rows.length,
+      researched:rows.filter(row=>row.research?.checked_on||row.research?.lead_count>0).length,
+      withValidated:rows.filter(row=>matchesResearch(row,'validated')).length,
+      withPublished:rows.filter(row=>matchesResearch(row,'published')).length,
       withMissing:rows.filter(row=>fields.some(([key])=>!row[key])).length,
       completed:rows.filter(row=>matchesResearch(row,'completed')).length,
       validated:rows.reduce((total,row)=>total+(row.research?.validated_count??0),0),
       published:rows.reduce((total,row)=>total+(row.research?.published_count??0),0),
       held:rows.filter(row=>matchesResearch(row,'held')).length,
     };
-  },[data]);
+  },[filtered]);
 
   function choose(setter){
     return event=>{setter(event.target.value);setPage(0);};
@@ -105,13 +109,6 @@ export default function VenueCompleteness(){
         {error&&<p role="alert">{error}</p>}
         {!data&&!error&&<p role="status">Loading venue inventory…</p>}
         {data&&<>
-          <div className="completeness-summary" aria-label="Progress across the venue inventory">
-            <span><strong>{progress.withMissing}</strong> of {data.rows.length} venues have missing fields</span>
-            <span><strong>{progress.completed}</strong> venues with comprehensive research</span>
-            <span><strong>{progress.validated}</strong> validated findings awaiting publication</span>
-            <span><strong>{progress.published}</strong> findings published</span>
-            <span><strong>{progress.held}</strong> venues with held or conflicting findings</span>
-          </div>
           <div className="completeness-filters">
             <label>City<select value={city} onChange={choose(setCity)}><option value="">All cities</option>{cities.map(value=><option key={value}>{value}</option>)}</select></label>
             <label>Category<select value={category} onChange={choose(setCategory)}><option value="">All categories</option>{categories.map(value=><option key={value} value={value}>{categoryLabels[value]||value}</option>)}</select></label>
@@ -119,8 +116,19 @@ export default function VenueCompleteness(){
             <label>Research status<select value={research} onChange={choose(setResearch)}><option value="">All statuses</option>{researchOptions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
           </div>
           <p role="status">{filtered.length.toLocaleString()} of {data.rows.length.toLocaleString()} venues</p>
-          <div className="completeness-summary" aria-label="Missing fields in filtered venues">
-            {fields.map(([key,label])=><span key={key}><strong>{filtered.filter(row=>!row[key]).length}</strong> missing {label.toLowerCase()}</span>)}
+          <div className="completeness-summary" aria-label="Progress for matching venues">
+            <span><strong>{progress.withMissing}</strong> of {progress.venueCount} venues have missing fields</span>
+            <span><strong>{progress.researched}</strong> venues researched</span>
+            <span><strong>{progress.completed}</strong> venues with comprehensive research</span>
+            <span><strong>{progress.withValidated}</strong> venues with validated findings ({progress.validated} findings)</span>
+            <span><strong>{progress.withPublished}</strong> venues with published findings ({progress.published} findings)</span>
+            <span><strong>{progress.held}</strong> venues with held or conflicting findings</span>
+          </div>
+          <div className="completeness-summary" aria-label="Field coverage for matching venues">
+            {fields.map(([key,label])=>{
+              const present=filtered.filter(row=>Boolean(row[key])).length;
+              return <span key={key}>{label} <strong>{present}/{filtered.length}</strong> present · {filtered.length-present} missing</span>;
+            })}
           </div>
           <div className="completeness-table">
             <table><thead><tr><th scope="col">Venue</th><th scope="col">City</th><th scope="col">Category</th>{fields.map(([key,label])=><th scope="col" key={key}>{label}</th>)}<th scope="col">Research &amp; verification</th></tr></thead>

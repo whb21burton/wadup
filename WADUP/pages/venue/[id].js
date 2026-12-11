@@ -19,6 +19,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
+import { publicWeekdayHours } from '../../lib/public-venue-hours';
 import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
@@ -1064,11 +1065,11 @@ export default function VenuePage() {
             ) : schedule.length > 0 && (
               <div className="venue-hours">
                 {DAY_NAMES.map((name, i) => {
-                  const row = schedule.find(s => s.day_of_week === i);
+                  const hours = publicWeekdayHours(schedule, i);
                   return (
                     <div key={i} className="venue-hours-row">
                       <span>{name}</span>
-                      <span>{row ? `${formatTime(row.open_time)} – ${formatTime(row.close_time)}` : 'Closed'}</span>
+                      <span>{hours}</span>
                     </div>
                   );
                 })}

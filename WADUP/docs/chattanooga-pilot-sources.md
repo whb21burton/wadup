@@ -98,3 +98,7 @@ These eight new exact origins remain unscheduled. Robots, redirects, per-path li
 | Kanti’s Bar & Grill, Jasper | [Restaurant homepage](https://www.kantisbarandgrill.com/) and About page. Performance details need separate evidence. |
 
 DEV has 47 reviewed origins, all new scopes unscheduled. Theoretical coverage is 141 reservations per Eastern day at three per domain before robots, cooldowns and access limits. Main Street Meats stays operator-only because its source terms page could not be verified. Momo Hibachi has no approved first-party source.
+
+## December 11 schedule preparation
+
+Five operator-reviewed unscheduled DEV origins raised the Chattanooga registry to 52. The new scopes cover Alleia, Brick & Vine, Lupi’s Cleveland, El Metate Soddy-Daisy and Sing It or Wing It. Lupi’s remains branch-shared. Exact reviewed paths and localities are recorded in the DEV-only migrations. Restricted or ambiguous sources stayed outside worker intake. See the [publication preview](chattanooga-publication-preview.md) for official evidence, proposed public facts and holds.

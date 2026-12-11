@@ -39,6 +39,7 @@ export default async function handler(req,res) {
     for(let i=0;i<ids.length;i+=100){
       const {data,error}=await supabaseAdmin.from('venues').select('id,lat,lng')
         .or('is_hidden.is.null,is_hidden.eq.false').or('is_private.is.null,is_private.eq.false')
+        .or('regional_excluded.is.null,regional_excluded.eq.false')
         .in('id',ids.slice(i,i+100));
       if(error)throw Error(error.message);
       publicVenues.push(...data);
