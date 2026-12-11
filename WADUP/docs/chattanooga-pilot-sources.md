@@ -112,3 +112,8 @@ The DEV registry now contains 59 approved origins. Three additional official sou
 ## December 11 evening pilot source review
 
 Six more official origins brought the DEV registry to 68. Verified exact scope for Bridgeman's Chophouse, Basecamp, Chattanooga Billiard Club East, Bud's Sports Bar, Cashew and Chattanooga Pizza Co's 23rd Street branch. All remain unscheduled. The 200-reservation pilot cap now sits below the theoretical 204 per-domain total. Each domain still has its own cap and source-policy constraints.
+
+
+## December 11 follow-up beyond the initial source target
+
+Added three exact, unscheduled official origins for the Chattanooga branch of Agave & Rye, Alan Gold's Discotheque and Broads. DEV now has 71 approved origins. Keep identity inconsistencies, source access restrictions and branch-specific offer questions in private review. The daily reservation ceiling and each site's access and request limits still govern actual use.
