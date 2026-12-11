@@ -40,3 +40,17 @@ test('unapproved documents never enter the normalizer when collected after ident
   url===schedule?{status:'permitted',document:{...embedded,access:'restricted'}}:directory[url]});
  assert.equal(result.findings.events.length,0);
 });
+
+
+test('a verified branch uses its remaining request for the full calendar before an individual showtime',async()=>{
+ const branch=root+'/chattanooga';
+ const calendar=branch+'/music';
+ const trace=await navigateVenueWebsite({homepage:branch,location:'Chattanooga',allowedOrigins:[root],maxPages:2,
+   collectAfterBranch:true,visit:async url=>url===branch?{status:'permitted',branchVerified:true,links:[
+     {label:'Jan 2',href:calendar+'/alex-christy-1227'},
+     {label:'Dec 11',href:calendar+'/jason-lyles-duo'},
+     {label:'View Full Calendar',href:calendar},
+   ]}:{status:'held',reason:'daily_cap'}});
+ assert.deepEqual(trace.paths.map(({url})=>url),[branch,calendar]);
+ assert.equal(trace.paths[1].reason,'daily_cap');
+});

@@ -21,7 +21,9 @@ export function rankWebsiteLinks({links,location,base,allowedOrigins,lessons=[],
     const isCalendar=/\b(?:schedule|calendar|music|shows?|entertainment|events?)\b/.test(content);
     const isSpecial=/\b(?:specials?|happy hour)\b/.test(content);
     const isFaq=/\bfaq\b/.test(content);
-    const scopedScore=isCalendar?95:isSpecial?90:isFaq&&approved.has('check_faq')?85:
+    // A branch's explicit calendar index is more useful than one event detail.
+    const isCalendarIndex=/\b(?:full calendar|all events|all shows|event calendar|music calendar)\b/.test(text);
+    const scopedScore=isCalendarIndex?110:isCalendar?95:isSpecial?90:isFaq&&approved.has('check_faq')?85:
       approved.has('check_linked_documents')&&/\.pdf$/i.test(url.pathname)?80:
       approved.has('check_embeds')&&channel==='embedded'?75:0;
     const score=branchVerified?scopedScore:exact?(approved.has('exact_branch')?120:100):named?80:
@@ -49,7 +51,7 @@ export async function navigateVenueWebsite({homepage,location,allowedOrigins,vis
     if(visited.has(next.url))continue;
     visited.add(next.url);
     const page=await visit(next.url,{phase:branch?'research':'identity',channel:next.channel??'html'});
-    paths.push({url:next.url,label:next.label,from:next.from,status:page.status});
+    paths.push({url:next.url,label:next.label,from:next.from,status:page.status,...(page.reason?{reason:page.reason}:{})});
     if(page.status!=='permitted')continue;
     if(page.branchVerified===true&&!branch){
       branch=next.url;

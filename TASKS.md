@@ -483,3 +483,10 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Added a supervised CLI checkpoint that exits after one real receipt is acknowledged and preserves the spool for same-device replay after Windows restart. Added peak process RSS and a regression test. The full Node suite passed 114 tests.
 - [x] Prepared the private Puckett's scoped packet, five-show reference, exact Windows restart gate, and pilot yield measures in the Chattanooga runbook. Confirmed the Manager can plan the two configured cadence sources. Independent Discovery acquisition and live evidence handoffs still need acceptance.
 - [ ] Run the live rehearsal after rollover. Complete the physical restart, replay, emergency stop, signed-in desktop and iPhone acceptance and real measurements before recommending a capacity increase.
+
+
+### December 11 live worker acceptance
+
+- [x] Hosted the first scoped Puckett's dispatch after rollover. One claim, three public HTTP requests, 510,463 bytes, 5.489 seconds elapsed, 266 ms CPU and 87.5 MiB peak RSS. Recall 0/5. Calendar navigation ranked an individual event first; regression now prioritizes the full calendar and retains hold reasons. All 115 Node tests passed.
+- [x] Verified Puckett's checkpoint is on disk and DEV has acknowledged it once. Reviewed two Dunlap leads through the Chamber and official venues without publishing either.
+- [ ] Verify physical restart, receipt replay, duplicate prevention and Emergency Stop. Confirm fresh extraction, independent Venue Discovery and live handoffs before starting the seven-day supervised pilot.
