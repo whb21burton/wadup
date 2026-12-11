@@ -166,13 +166,39 @@ function blueMooseChattanooga(text){
   return rows;
 }
 
-function adapter(document,venue){
+function puckettsCalendar(html,checkedOn){
+  const rows=[];
+  for(const [,article] of html.matchAll(/<article\b[^>]*class=["'][^"']*\beventlist-event\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)){
+    if(!/2\s+(?:West|W\.?)\s+Aquarium\s+Way/i.test(article.replace(/<[^>]+>/g,' ')))continue;
+    const heading=article.match(/<a\b[^>]*class=["'][^"']*\beventlist-title-link\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/i)?.[1];
+    const title=clean(heading?.replace(/<[^>]+>/g,' ').replace(/&amp;/gi,'&').replace(/&#39;|&apos;/gi,"'")
+      .replace(/\s*[-–—]\s*\d{1,2}\.\d{1,2}\.\d{2,4}\s*$/,''));
+    if(!title)continue;
+    const clocks=[...article.matchAll(/<time\b([^>]*)>([^<]*)<\/time>/gi)].flatMap(([,attrs,body])=>{
+      const kind=attrs.match(/\bevent-time-localized-(start|end)\b/i)?.[1]?.toLowerCase();
+      const date=attrs.match(/\bdatetime=["'](\d{4}-\d{2}-\d{2})["']/i)?.[1];
+      const localTime=time(body.replace(/&(?:nbsp|#8239);/gi,' '));
+      return kind&&validDate(date)&&localTime?[{kind,date,localTime}]:[];
+    });
+    const start=clocks.find(value=>value.kind==='start');
+    if(!start){rows.push({type:'complex',title,reason:'verify_time_or_status'});continue;}
+    if(start.date<checkedOn)continue;
+    const end=clocks.find(value=>value.kind==='end');
+    const state=/\bcancell?ed\b/i.test(title)?'canceled':/\bpostponed\b/i.test(title)?'postponed':undefined;
+    const name=state?title.replace(/\s*[-–—:()]?\s*\b(?:cancell?ed|postponed)\b\s*[():-]?\s*/gi,' ').trim():title;
+    rows.push({type:'event',title:name,start:start.date+'T'+start.localTime,end:end?end.date+'T'+end.localTime:undefined,state});
+  }
+  return rows;
+}
+
+function adapter(document,venue,checkedOn){
   const html=document.body??'';
   if(document.format==='text'&&document.adapter==='blue-moose-chattanooga')return blueMooseChattanooga(html);
   if(document.format==='notes')return Array.isArray(document.observations)?document.observations:[];
   if(document.format==='ical')return iCalendar(html,venue);
   if(document.format==='jsonld')return structured(document.data,venue);
   if(document.format!=='html')return [];
+  if(document.adapter==='pucketts-chattanooga-calendar')return puckettsCalendar(html,checkedOn);
   const known=document.adapter==='signal'?parseSignalSchedule(html,venue):
     document.adapter==='tivoli'?parseTivoliSchedule(html,venue):
     document.adapter==='fox'?parseFoxShowings(html,venue.id):
@@ -213,7 +239,7 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
     }
     if((document.body?.length??0)>4_000_000){result.coverage.push({url:url.href,status:'too_large'});continue;}
     let input;
-    try{input=adapter(document,venue).slice(0,500);}
+    try{input=adapter(document,venue,checkedOn).slice(0,500);}
     catch{result.coverage.push({url:url.href,status:'parse_failed'});continue;}
     result.coverage.push({url:url.href,status:input.length?'checked':'inconclusive'});
     const evidence={url:url.href,channel:document.channel,verifiedOn:checkedOn,locator:clean(document.locator,220)||null};

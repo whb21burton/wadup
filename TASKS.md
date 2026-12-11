@@ -489,4 +489,7 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 
 - [x] Hosted the first scoped Puckett's dispatch after rollover. One claim, three public HTTP requests, 510,463 bytes, 5.489 seconds elapsed, 266 ms CPU and 87.5 MiB peak RSS. Recall 0/5. Calendar navigation ranked an individual event first; regression now prioritizes the full calendar and retains hold reasons. All 115 Node tests passed.
 - [x] Verified Puckett's checkpoint is on disk and DEV has acknowledged it once. Reviewed two Dunlap leads through the Chamber and official venues without publishing either.
-- [ ] Verify physical restart, receipt replay, duplicate prevention and Emergency Stop. Confirm fresh extraction, independent Venue Discovery and live handoffs before starting the seven-day supervised pilot.
+- [ ] Confirm fresh extraction, independent Venue Discovery and live handoffs before starting the seven-day supervised pilot.
+
+- [x] Verified physical Windows restart, receipt replay and Emergency Stop in DEV. Replay added zero claims, website requests, receipts or handoffs. Worker OFF and test credential revoked.
+- [x] Added scoped Puckett’s calendar extraction and dormant Dunlap Chamber private discovery intake. The fixtures passed five reference slots and directory access/deduplication. DEV migration 20261211113429 adds the unscheduled discovery scope. Live extraction and live discovery-to-categorization remain open.

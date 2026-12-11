@@ -91,9 +91,24 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
     const links=observedLinks(page.html,url).filter(link=>permittedUrl(scope,link.href));
     const branchVerified=scope.id==='pucketts-chattanooga'&&url.pathname.replace(/\/$/,'')==='/chattanooga'&&
       /2\s+West\s+Aquarium\s+Way/i.test(clean(page.html));
-    return {status:'permitted',links,branchVerified,html:page.html,document:{access:'permitted',format:'html',channel:'site',body:page.html}};
+    const adapter=scope.id==='pucketts-chattanooga'&&/^\/chattanooga\/music\/?$/.test(url.pathname)
+      ?'pucketts-chattanooga-calendar':undefined;
+    return {status:'permitted',links,branchVerified,html:page.html,document:{access:'permitted',format:'html',channel:'site',body:page.html,adapter}};
   }
   return {scopeFor,visitor,metrics};
+}
+
+export function observeDunlapDirectory(html,url){
+  const candidates=new Map();
+  for(const [,heading] of html.matchAll(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/gi)){
+    const link=observedLinks(heading,url)[0];
+    if(!link?.label)continue;
+    const page=new URL(link.href);
+    if(page.origin!==url.origin||page.search||!/^\/connections\/\d+-[a-z0-9-]+\/$/.test(page.pathname))continue;
+    candidates.set(page.href,{name:link.label,sourceUrl:page.href});
+    if(candidates.size>=25)break;
+  }
+  return [...candidates.values()];
 }
 
 export async function acquireCommunitySource(job,transport){
@@ -101,6 +116,12 @@ export async function acquireCommunitySource(job,transport){
   if(!scope)return {status:'held',reason:'source_policy_required'};
   const page=await transport.visitor(job,scope.url);
   if(page.status!=='permitted')return {status:'held',reason:page.reason??'source_unavailable'};
+  if(scope.role==='venue_discovery'){
+    if(scope.id!=='dunlap-chamber-directory')return {status:'held',reason:'directory_adapter_required'};
+    const leads=observeDunlapDirectory(page.html,new URL(scope.url));
+    return {status:'held',reason:leads.length?'verify_directory_leads':'directory_no_verified_leads',
+      sourceChecked:true,sourceUrl:scope.url,leads};
+  }
   if(scope.role==='maintenance'){
     const body=clean(page.html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' '));
     const opening=body.match(/(February\s+18,\s+2026).{0,120}Grand Opening Day/i)?.[1];
