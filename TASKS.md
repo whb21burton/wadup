@@ -563,3 +563,12 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Added four reviewed unscheduled origins and 14 private leads for Brewhaus, Mike’s Hole in the Wall, Fiamma and Little Coyote. WADUP-DEV has 56 approved origins. Migration 20261211184744 only changes the private source registry and evidence.
 - [x] Recorded authenticated provider headroom and draft pilot controls. Rolled-back fixtures verified a designated device, the 500-claim predicate, expiry and OFF for claims and website reservations.
 - [ ] Obtain a verified overlapping last-slot test, then run packets 21 and 18 after the December 12 Eastern rollover at existing limits before arming the supervised pilot.
+
+
+## December 11 pilot acceptance and private venue research
+
+- [x] Passed independent PostgreSQL session races at 99→100 daily and 499→500 across seven Eastern days. Observed blocking between distinct backends. One winner per boundary. The loopback test used PostgreSQL 17.12 and an isolated fixture with the live claim branches. Live DEV remained OFF at 12/24/3 with 12 claims and 16 reservations. [Operational check and dispatch sequence](WADUP/docs/chattanooga-activation.md#december-11-last-slot-verification-and-next-day-dispatch)
+- [x] Added three exact operator scopes, taking the Chattanooga directory from 56 to 59 distinct approved origins. Staged 42 private evidence records covering 12 existing venues, with three holds. The remaining 39 records are useful evidence, including ordinary operating hours, explicit closed days, contacts and a verified branch menu. Separately inspected additional applicants where operator control, robot permissions or conflicting hours were unverified. No new scopes for those sources. No public data changes.
+- [x] Read-only fingerprint replays passed for two next routine batches of 23 and 19 fields. They remain private and the publication switch is off. The review and exact fingerprints are kept in the local WADUP workspace. No new schedule or Hot Deal was published.
+- [x] Completed read-only Windows power, crash and RDP checks. Detailed host diagnostics are in the private WADUP workspace.
+- [ ] After midnight Eastern December 12, run packets 21 and 18 under existing limits with a present operator. Refresh current quota usage, designated worker and stop safeguards before arming the conditionally approved December 12–18 window. Record useful facts per venue, claim, request and hour. Leave public publication disabled.

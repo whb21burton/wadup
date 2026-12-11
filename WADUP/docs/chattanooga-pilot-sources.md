@@ -102,3 +102,8 @@ DEV has 47 reviewed origins, all new scopes unscheduled. Theoretical coverage is
 ## December 11 schedule preparation
 
 Five operator-reviewed unscheduled DEV origins raised the Chattanooga registry to 52. The new scopes cover Alleia, Brick & Vine, Lupi’s Cleveland, El Metate Soddy-Daisy and Sing It or Wing It. Lupi’s remains branch-shared. Exact reviewed paths and localities are recorded in the DEV-only migrations. Restricted or ambiguous sources stayed outside worker intake. See the [publication preview](chattanooga-publication-preview.md) for official evidence, proposed public facts and holds.
+
+
+## December 11 supervised research follow-up
+
+The DEV registry now contains 59 approved origins. Three additional official sources cover City Cafe Diner Cleveland, El Jinete Cleveland and Rafael's Soddy-Daisy. All three have exact approved paths and remain unscheduled. At three per origin, 59 origins permit at most 177 daily reservations before cooldowns and eligibility checks. The ceiling of 200 does not require using 200 requests. Keep sources with unverified access or operator ownership outside automatic ingestion.

@@ -209,3 +209,22 @@ Record provider usage before and after each attended session. For the pilot, pau
 The capacity draft passed a temporary-table DEV rollback rehearsal for 499 used claims permitting the next claim, 500 rejecting the next claim, date boundaries, a second device rejected for claims and reservations, and OFF preventing both operations. The late bucket and a genuinely overlapping last-slot claim/reservation test through independent database sessions remain open. The global control and both ledgers remained unchanged. Record unique useful fields per claim, accuracy against reviewed samples, publications, schedule types, CPU, peak memory, wall time, bytes and website reservations by domain.
 
 For operator shutdown, set the mode OFF and end the session first. In the same transaction, restore daily claims to 12 and public reservations to 24, keep three per domain, and clear the pilot start and assigned device. Verify both ledgers, receipts and handoffs remain present and the public fact flag stays off. No history reset belongs in the rollback.
+
+
+## December 11 last-slot verification and next-day dispatch
+
+Two independent PostgreSQL 17.12 backend sessions ran the live DEV heartbeat and regional claim branches against an isolated loopback database with synthetic rows and the unchanged capacity draft. During both races, `pg_blocking_pids` confirmed that the second backend waited for the first:
+
+| Ceiling | Ledger before | Ledger after | Second request |
+| --- | ---: | ---: | --- |
+| Daily | 99 | 100 | No job |
+| Seven Eastern days | 499 | 500 | Rejected by the combined claim-cap trigger |
+
+The same-version harness isolates the claimed branch and does not exercise production or hosted pilot claims. Both combined ledgers were counted. The portable local PostgreSQL binaries were checksum- and signature-verified and the test database was stopped afterward. The fixture and runner are in the local WADUP workspace under `WADUP Regional AI Agent/pilot-race-fixture.sql` and `pilot-race.mjs`.
+
+December 11 at 2:32 PM Eastern, live DEV showed 12 claims, 16 public website reservations, worker OFF and its original limits of 12/24/3. No pilot was armed. The next bucket begins December 12 at 12:00 AM Eastern (05:00 UTC). At the start of the next attended session:
+
+1. Confirm the new Eastern bucket and the per-domain balance. Check out and use the packaged supervised worker with its designated credential. Verify the control is OFF, publication is disabled and no stale leases are active.
+2. Run packet 21 under 12/24/3. For the December reference window, require four distinct Chattanooga performances: Justin & Tab (Dec 12), The Briars (Dec 18), Jessamyn Rains (Dec 19) and Josh Driver (Dec 26). Each runs 7:30–9 PM Eastern. Exclude the expired Dec 11 show from upcoming results. Keep dining reservations separate from ticket links. The calendar also lists future January shows, which are outside the bounded December comparison. Record recall, false findings, duplicates, elapsed time, CPU, peak memory and actual reservations. [Official calendar](https://www.puckettsrestaurant.com/chattanooga/music)
+3. Complete packet 18 under the same limits. Accept the existing Events category without creating a subcategory. Keep disputed location material private. Local coverage identifies the bank lot for the separately described Cruise-In and the federal register gives the bank address as 15699 Rankin Avenue. Neither establishes the location of the Byway item in packet 18. [Local coverage](https://www.thedunlap-tribune.com/2026/12/01/christmas-events-december-giving-opportunities/) · [Bank registry](https://www.ffiec.gov/npw/Institution/Profile/162337)
+4. Refresh authenticated quota readings and check one approved device, source permissions, emergency stop, reservation enforcement and rollback at the actual activation checkpoint. Only after both hosted packets and the remaining checks pass, apply the dormant DEV constraint change and arm the authorized December 12–18 limits with the worker OFF. Count December 12 preflight claims against the 500 total. Switch on only for short attended sessions. Zero additional metered API and inference allowance.
