@@ -1,5 +1,6 @@
-import {readFileSync} from 'node:fs';
+import {appendFileSync,readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {freemem,totalmem} from 'node:os';
 
 export const websiteCases=JSON.parse(readFileSync(new URL('./local-website-cases.json',import.meta.url),'utf8'));
 
@@ -80,10 +81,18 @@ export function scoreWebsiteRun(outputs){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [command,path]=process.argv.slice(2);
   try{
-    const result=command==='--prompts'&&!path?benchmarkPrompts():
-      command==='--score'&&path?scoreWebsiteRun(JSON.parse(readFileSync(path,'utf8'))):null;
-    if(result===null)throw Error('Usage: node scripts/local-website-benchmark.mjs --prompts | --score results.json');
-    console.log(JSON.stringify(result,null,2));
+    if(command==='--sample-memory'&&path){
+      const sample=()=>appendFileSync(path,freemem()+String.fromCharCode(10),{encoding:'ascii'});
+      appendFileSync(path,totalmem()+String.fromCharCode(10),{encoding:'ascii'});
+      sample();
+      const sampling=setInterval(sample,250);
+      setTimeout(()=>clearInterval(sampling),5*60_000);
+    }else{
+      const result=command==='--prompts'&&!path?benchmarkPrompts():
+        command==='--score'&&path?scoreWebsiteRun(JSON.parse(readFileSync(path,'utf8'))):null;
+      if(result===null)throw Error('Usage: node scripts/local-website-benchmark.mjs --prompts | --score results.json');
+      console.log(JSON.stringify(result,null,2));
+    }
   }catch(error){
     console.error(error.message);
     process.exitCode=1;

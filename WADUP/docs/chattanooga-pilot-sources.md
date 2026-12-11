@@ -53,3 +53,19 @@ Prioritize the 411 existing profiles. The last completeness baseline found 369 p
 | Mayfly Coffee, Signal Mountain | [Homepage](https://www.mayflycoffee.com/), Signal Mountain branch only. |
 
 Eight unscheduled scope records raise the distinct origins from 15 to 23. The pages were accessible for supervised factual review. The packaged worker must still resolve robots and per-path requests at runtime. No worker request verified these new paths yet, and no protected text or imagery was imported. Kept [Lupi’s shared branch page](https://www.lupi.com/), [AJ’s tourism-directory entry](https://visitmarioncountytn.com/food-and-drink/all-restaurants/), and the [Red Clay National Park Service reference](https://www.nps.gov/places/red-clay-state-historic-park.htm) in operator review. Cookie Jar and Sequatchie Valley Brewing in Dunlap use existing private source scopes. A single operator visit does not establish an unattended permission or a fresh eligible WADUP inventory match.
+
+## Third DEV scope batch
+
+| Existing profile | Reviewed first-party path |
+| --- | --- |
+| Cleveland Naan House | [Location and contact](https://naanhouseclevelandtn.com/contact/). |
+| Farmhouse Cleveland | [Homepage and location](https://farmhouserestaurantcleveland.com/). |
+| Mash & Hops, Cleveland | [Venue homepage](https://www.mashandhops.com/). |
+| Massey's Kitchen, Lookout Mountain | [Contact](https://www.masseyskitchen.com/contact-us) and [menus](https://www.masseyskitchen.com/menus). Hold conflicting closing times. |
+| Steve’s Landing, Soddy-Daisy | [Official restaurant site](https://steveslandingsoddy.com/). |
+| Fresh Burger Grill, Soddy-Daisy | [Official location list](https://www.freshburgergrill.com/). Shared branch page, with conflicting closing times. |
+| Chencho’s Cocina & Cantina, South Pittsburg | [Official restaurant site](https://chenchoscocina.com/). |
+| Blue Hole BBQ, Ocoee | [Dedicated operator branch page](https://ocoeeriverexperience.com/bbq). The reported move requires reconciliation. The operator's lodge hours do not apply. |
+| Classic Arcade Pinball Museum | [Official hours, admission and events](https://www.chattanoogapinballmuseum.com/). |
+
+Added nine dormant browser-reviewed sources, bringing DEV from 23 to 32 exact origins. The worker will still check robots and access restrictions at request time. The [National Park Service Point Park hours page](https://www.nps.gov/chch/planyourvisit/hours.htm) is retained for supervised review only. Stevarino’s terms restrict site-content downloading and republication, so it was not added to the worker registry. No site media or promotional copy was imported.

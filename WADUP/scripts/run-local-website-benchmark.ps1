@@ -32,11 +32,29 @@ $device = if ($Backend -eq 'cpu') { '--device none -ngl 0' } else { '--device Vu
 $port = Get-Random -Minimum 45000 -Maximum 61000
 $base = "http://127.0.0.1:$port"
 
-$clock = [Diagnostics.Stopwatch]::StartNew()
-$arguments = '-m "' + $modelPath + '" --host 127.0.0.1 --port ' + $port +' --no-webui -t 4 -c 2048 --parallel 1 '+$device
-$process = Start-Process -FilePath $runtimePath -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-
+$memoryPath = Join-Path $benchmarkDir 'physical-memory.txt'
+$node = (Get-Command node).Source
+$monitorArgs = '"' + $benchmarkScript + '" --sample-memory "' + $memoryPath + '"'
+$monitor = Start-Process -FilePath $node -ArgumentList $monitorArgs -WindowStyle Hidden -PassThru
+$process = $null
 try {
+  $memory = @()
+  for ($sampleAttempt=0; $sampleAttempt -lt 60; $sampleAttempt++) {
+    if ($monitor.HasExited) { throw 'Physical memory sampler exited unexpectedly' }
+    if (Test-Path -LiteralPath $memoryPath) {
+      $memory = @(Get-Content -LiteralPath $memoryPath)
+      if ($memory.Count -ge 2) { break }
+    }
+    Start-Sleep -Milliseconds 100
+  }
+  if ($memory.Count -lt 2) { throw 'Physical memory baseline unavailable' }
+  if ((Get-Item -LiteralPath $modelPath).Length -gt 1GB -and [long]$memory[1] -lt 4.5GB) {
+    throw 'At least 4.5 GiB available physical memory is required for the larger model benchmark'
+  }
+
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $arguments = '-m "' + $modelPath + '" --host 127.0.0.1 --port ' + $port + ' --no-webui -t 4 -c 2048 --parallel 1 ' + $device
+  $process = Start-Process -FilePath $runtimePath -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
   $ready = $false
   for ($attempt=0; $attempt -lt 48; $attempt++) {
     if ($process.HasExited) { throw "Local benchmark process exited. See $stderr" }
@@ -75,7 +93,14 @@ try {
     }
   }
   $process.Refresh()
+  if (!$monitor.HasExited) { Stop-Process -Id $monitor.Id }
+  $memory = @(Get-Content -LiteralPath $memoryPath | Where-Object { $_ -match '^[0-9]+$' } | ForEach-Object { [long]$_ })
+  $minAvailable = ($memory | Select-Object -Skip 1 | Measure-Object -Minimum).Minimum
   $metrics = @{
+    memorySamples=$memory.Count-1
+    baselineAvailableMiB=[math]::Round($memory[1] / 1MB,1)
+    minAvailableMiB=[math]::Round($minAvailable / 1MB,1)
+    peakSystemPhysicalUsedMiB=[math]::Round(($memory[0]-$minAvailable) / 1MB,1)
     backend=$Backend; modelSha256=$modelDigest; startupSeconds=$startup
     elapsedSeconds=[math]::Round($clock.Elapsed.TotalSeconds,3)
     cpuSeconds=[math]::Round($process.TotalProcessorTime.TotalSeconds,3)
@@ -88,5 +113,6 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Benchmark scoring failed. See $resultsFile" }
   Write-Output "Local metrics, outputs and logs: $benchmarkDir"
 } finally {
-  if (!$process.HasExited) { Stop-Process -Id $process.Id }
+  if ($process -and !$process.HasExited) { Stop-Process -Id $process.Id }
+  if (!$monitor.HasExited) { Stop-Process -Id $monitor.Id }
 }
