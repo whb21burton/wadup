@@ -107,3 +107,8 @@ Five operator-reviewed unscheduled DEV origins raised the Chattanooga registry t
 ## December 11 supervised research follow-up
 
 The DEV registry now contains 59 approved origins. Three additional official sources cover City Cafe Diner Cleveland, El Jinete Cleveland and Rafael's Soddy-Daisy. All three have exact approved paths and remain unscheduled. At three per origin, 59 origins permit at most 177 daily reservations before cooldowns and eligibility checks. The ceiling of 200 does not require using 200 requests. Keep sources with unverified access or operator ownership outside automatic ingestion.
+
+
+## December 11 evening pilot source review
+
+Six more official origins brought the DEV registry to 68. Verified exact scope for Bridgeman's Chophouse, Basecamp, Chattanooga Billiard Club East, Bud's Sports Bar, Cashew and Chattanooga Pizza Co's 23rd Street branch. All remain unscheduled. The 200-reservation pilot cap now sits below the theoretical 204 per-domain total. Each domain still has its own cap and source-policy constraints.
