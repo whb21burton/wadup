@@ -54,3 +54,22 @@ test('a verified branch uses its remaining request for the full calendar before 
  assert.deepEqual(trace.paths.map(({url})=>url),[branch,calendar]);
  assert.equal(trace.paths[1].reason,'daily_cap');
 });
+
+test('a verified branch can reach dining hours without promoting a phone or ticket window',async()=>{
+ const home=root+'/branch';
+ const hours=root+'/visit/location';
+ const reported=[];
+ const visits={
+   [home]:{status:'permitted',branchVerified:true,links:[
+     {label:'Hours',href:'/phone-hours'},
+     {label:'Box office hours',href:'/visit/tickets'},
+     {label:'Hours & Location',href:'/visit/location'},
+     {label:'Contact',href:'/contact'},
+   ]},
+   [hours]:{status:'permitted',document:{access:'permitted',format:'notes',channel:'site',observations:[]}},
+ };
+ const result=await navigateVenueWebsite({homepage:home,location:'Chattanooga',allowedOrigins:[root],maxPages:2,
+   collectAfterBranch:true,visit:async url=>{reported.push(url);return visits[url];}});
+ assert.deepEqual(reported,[home,hours]);
+ assert.deepEqual(result.documents.map(doc=>doc.url),[hours]);
+});

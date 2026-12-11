@@ -21,11 +21,13 @@ export function rankWebsiteLinks({links,location,base,allowedOrigins,lessons=[],
     const isCalendar=/\b(?:schedule|calendar|music|shows?|entertainment|events?)\b/.test(content);
     const isSpecial=/\b(?:specials?|happy hour)\b/.test(content);
     const isFaq=/\bfaq\b/.test(content);
+    const isServiceHours=/\b(?:box office|kitchen|phone|tickets?|holiday)\b/.test(content);
+    const venueHours=!isServiceHours && /^(?:hours|business hours|opening hours|operating hours|hours and location|hours location)$/.test(text);
     // A branch's explicit calendar index is more useful than one event detail.
     const isCalendarIndex=/\b(?:full calendar|all events|all shows|event calendar|music calendar)\b/.test(text);
     const scopedScore=isCalendarIndex?110:isCalendar?95:isSpecial?90:isFaq&&approved.has('check_faq')?85:
       approved.has('check_linked_documents')&&/\.pdf$/i.test(url.pathname)?80:
-      approved.has('check_embeds')&&channel==='embedded'?75:0;
+      approved.has('check_embeds')&&channel==='embedded'?75:venueHours?70:0;
     const score=branchVerified?scopedScore:exact?(approved.has('exact_branch')?120:100):named?80:
       directory?(approved.has('follow_location_menu')?60:45):doc?25:0;
     if(score>(unique.get(url.href)?.score??0))unique.set(url.href,{url:url.href,label,score,channel:channel??'html'});

@@ -61,3 +61,9 @@ The territory proposal is an offline spherical nearest-anchor calculation with s
 - Follow the official event detail and verify the physical location separately from the organizer. Reconcile against both imported events and venue-calendar entries, including existing one-time records. Compare exact source, venue and local date/time before proposing an insert. [Hunter Museum calendar](https://www.huntermuseum.org/events)
 
 For a supervised replay, ask for the location's operating hours, separately labeled service hours, exact event occurrences and the decision for each proposed row. Score explicit closures, the original dates of existing one-time programs, correct offsite attribution, held departure times and duplicates separately. Approve reusable runtime lessons through the Training Center after an unfamiliar-site comparison.
+
+### Finding the venue's own hours
+
+After confirming the branch, use explicitly labeled opening, operating, or Hours & Location links when venue hours are missing. Keep full calendars and dated entertainment ahead of the hours link under a shared page limit. Treat phone, box-office, kitchen, ticket, and holiday windows as separate evidence. The navigation score only chooses an eligible page; the visit adapter still checks the approved origins, paths and access constraints, and an hours finding still requires evidence and scope validation.
+
+An offline baseline comparison used two held-out link layouts and a two-page budget per layout. The baseline found zero hours pages with two visits total. The improved navigation found both pages with four visits total. Neither selected an incorrect page. This measures navigation on fixtures. Live unfamiliar-site recall and the effect on complete schedule extraction remain unverified.
