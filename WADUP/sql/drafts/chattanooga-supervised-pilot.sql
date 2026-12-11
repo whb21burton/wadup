@@ -22,7 +22,8 @@ alter table wadup_private.research_worker_control
       and (public_http_daily_limit<=24 or pilot_start_day is not null)),
   add constraint research_worker_control_supervised_pilot_check
     check ((pilot_start_day is null) = (pilot_worker_id is null)
-      and (pilot_start_day is null or (daily_limit<=100 and mode in ('off','supervised') and not publish_safe_facts)));
+      and (pilot_start_day is null or (daily_limit<=100 and mode in ('off','supervised') and not publish_safe_facts
+        and (mode='off' or (until_at is not null and until_at<=(pilot_start_day+7)::timestamp at time zone 'America/New_York')))));
 
 create function wadup_private.supervised_pilot_claim_allowed(start_day date, claim_day date, used bigint)
 returns boolean language sql immutable strict set search_path='' as $$
@@ -35,14 +36,20 @@ declare
   start_day date;
   tally bigint;
   active_device uuid;
+  worker_mode text;
+  lease_stop timestamptz;
 begin
-  select pilot_start_day,pilot_worker_id into start_day,active_device from wadup_private.research_worker_control where singleton;
+  select pilot_start_day,pilot_worker_id,mode,until_at into start_day,active_device,worker_mode,lease_stop
+  from wadup_private.research_worker_control where singleton;
   if start_day is null then
     return new;
   end if;
 
   if tg_table_name <> 'regional_packet_claims' then
     raise exception 'Legacy worker claims are paused during the supervised pilot' using errcode='23514';
+  end if;
+  if worker_mode<>'supervised' or lease_stop is null or lease_stop<=clock_timestamp() then
+    raise exception 'Supervised pilot is stopped' using errcode='23514';
   end if;
   if new.device_id is distinct from active_device then
     raise exception 'Only the designated pilot worker can claim' using errcode='23514';
@@ -68,5 +75,24 @@ create trigger enforce_supervised_pilot_claim_cap before insert on wadup_private
 for each row execute function wadup_private.enforce_supervised_pilot_claim_cap();
 create trigger enforce_supervised_pilot_claim_cap before insert on wadup_private.regional_packet_claims
 for each row execute function wadup_private.enforce_supervised_pilot_claim_cap();
+
+create function wadup_private.enforce_supervised_pilot_reservation()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare
+  settings wadup_private.research_worker_control;
+begin
+  select * into settings from wadup_private.research_worker_control where singleton for update;
+  if settings.pilot_start_day is null then return new; end if;
+  if tg_table_name<>'regional_source_requests' or new.device_id is distinct from settings.pilot_worker_id
+    or settings.mode<>'supervised' or settings.until_at is null or settings.until_at<=clock_timestamp()
+    or new.eastern_day<settings.pilot_start_day or new.eastern_day>=settings.pilot_start_day+7
+  then raise exception 'Supervised pilot reservation is stopped or unassigned' using errcode='23514'; end if;
+  return new;
+end $$;
+revoke all on function wadup_private.enforce_supervised_pilot_reservation() from public,anon,authenticated,service_role;
+create trigger enforce_supervised_pilot_reservation before insert on wadup_private.regional_source_requests
+for each row execute function wadup_private.enforce_supervised_pilot_reservation();
+create trigger enforce_supervised_pilot_reservation before insert on wadup_private.research_worker_requests
+for each row execute function wadup_private.enforce_supervised_pilot_reservation();
 
 commit;
