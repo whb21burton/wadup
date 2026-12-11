@@ -19,14 +19,21 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
     const scope=await transport.scopeFor(job);
     if(!scope)return {status:'held',reason:'source_policy_required'};
     const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const branchStart=new URL('/chattanooga',scope.url).href;
-    const trace=await collectVenueResearch({homepage:branchStart,location:'Chattanooga',
+    const pucketts=scope.id==='pucketts-chattanooga';
+    const branchStart=pucketts?new URL('/chattanooga',scope.url).href:scope.url;
+    let identity;
+    const trace=await collectVenueResearch({homepage:branchStart,location:pucketts?'Chattanooga':'Dunlap',
       allowedOrigins:[scope.origin],checkedOn,maxPages:3,
       venue:{id:scope.id,timeZone:scope.time_zone,officialHosts:[new URL(scope.origin).hostname],
-        aliases:["Puckett's Restaurant","Puckett's Chattanooga"],sharedSchedule:true},
-      visit:url=>transport.visitor(job,url),
+        aliases:pucketts?["Puckett's Restaurant","Puckett's Chattanooga"]:[scope.label],sharedSchedule:pucketts},
+      visit:async url=>{
+        const page=await transport.visitor(job,url);
+        if(page.address)identity={name:scope.label,address:page.address,sourceUrl:url};
+        return page;
+      },
     });
-    return {...websiteReceipt(trace.findings),path:trace.paths,browseMs:trace.elapsedMs};
+    return {...websiteReceipt(trace.findings),...(identity?{status:'completed',sourceChecked:true,identity}:{}),
+      path:trace.paths,browseMs:trace.elapsedMs};
   }
   if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);
   if(!visitReviewedPage)return {status:'held',reason:'reviewed_acquisition_transport_required'};

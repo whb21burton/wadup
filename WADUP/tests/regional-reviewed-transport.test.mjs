@@ -100,6 +100,22 @@ test('scoped discovery parses only bounded local detail links and leaves them pr
   assert.equal(result.status,'held');
   assert.equal(result.reason,'verify_directory_leads');
   assert.equal(result.leads.length,1);
+ assert.equal(result.leads[0].name,'Sequatchie Valley Brewing Co.');
   assert.equal(result.leads[0].sourceUrl,origin+'/connections/51477-sequatchie-valley-brewing-co/');
   assert.deepEqual(urls,[origin+'/robots.txt',scope.url]);
+});
+
+
+test('Byway event uses the dated index and explicit Central showtimes, and decodes the title',async()=>{
+ const origin='https://sequatchievalleyscenicbyway.com';
+ const scope={id:'sequatchie-byway-events',role:'local_events',url:origin+'/events/2026-12-12/',time_zone:'America/Chicago'};
+ const href=origin+'/event/cruise-in-toy-drive-finale/';
+ const html='<h1>Cruise-In Toy Drive &#038; Finale</h1><p>December 12</p><p>12:00 pm - 4:00 pm</p><p>15643 Rankin Ave</p>';
+ const result=await acquireCommunitySource({input:{}},{
+   scopeFor:async()=>scope,
+   visitor:async(job,url)=>url===scope.url?{status:'permitted',links:[{href}]}:{status:'permitted',html},
+ });
+ assert.equal(result.status,'completed');
+ assert.deepEqual(result.discoveries.map(({title,date,start,end,timeZone})=>[title,date,start,end,timeZone]),
+   [['Cruise-In Toy Drive & Finale','2026-12-12','12:00','16:00','America/Chicago']]);
 });

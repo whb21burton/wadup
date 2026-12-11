@@ -493,3 +493,7 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 
 - [x] Verified physical Windows restart, receipt replay and Emergency Stop in DEV. Replay added zero claims, website requests, receipts or handoffs. Worker OFF and test credential revoked.
 - [x] Added scoped Puckett’s calendar extraction and dormant Dunlap Chamber private discovery intake. The fixtures passed five reference slots and directory access/deduplication. DEV migration 20261211113429 adds the unscheduled discovery scope. Live extraction and live discovery-to-categorization remain open.
+
+- [x] Ran 11 additional supervised claims across all six roles. Verified the brewery Discovery → Categorization → Website Research → Schedule and Deals path, live Byway Local Events and Deli Maintenance, and Blue Moose operator-evidence referral. Zero duplicate receipts. Logged source holds, 13 additional HTTP requests and resource measurements in the Chattanooga runbook.
+- [x] Added the reviewed source scopes in DEV migration 20261211114126 and a numeric-entity regression for the event title. All 118 Node tests passed. Worker OFF, roles paused and the credential revoked.
+- [ ] Dispatch Puckett’s packet 21 after the December 12 Eastern rollover, finish Byway Categorization, revisit Cookie Jar access and complete signed-in Edge/iPhone acceptance before the seven-day pilot.
