@@ -69,3 +69,18 @@ Eight unscheduled scope records raise the distinct origins from 15 to 23. The pa
 | Classic Arcade Pinball Museum | [Official hours, admission and events](https://www.chattanoogapinballmuseum.com/). |
 
 Added nine dormant browser-reviewed sources, bringing DEV from 23 to 32 exact origins. The worker will still check robots and access restrictions at request time. The [National Park Service Point Park hours page](https://www.nps.gov/chch/planyourvisit/hours.htm) is retained for supervised review only. Stevarino’s terms restrict site-content downloading and republication, so it was not added to the worker registry. No site media or promotional copy was imported.
+
+## Fourth DEV scope batch
+
+| Existing profile | Reviewed first-party path |
+| --- | --- |
+| Reeko’s Sushi & Thai Cuisine, Cleveland | [Location, phone and hours](https://www.reekosthaisushicleveland.com/). |
+| First Bloom Coffee & Bakery, Cleveland | [Old Woolen Mill branch](https://www.firstbloomcoffee.com/). |
+| Ruddle’s Bread & Book, Cleveland | [Hours and contact](https://www.ruddlesbreadandbook.com/). The advertised farmers market has its own site location. |
+| Gondolier Restaurant, Cleveland | [Official branch listing](https://gondoliertn.com/). Shared listing. Conflicting hours remain held. |
+| The Boneyard, Chattanooga | [Station Street contact](https://www.boneyardbar.com/contact). |
+| Creative Discovery Museum, Chattanooga | [Visitor information](https://www.cdmfun.org/visit). Use school-year and holiday dates with their conditions. |
+| Reflection Riding, Chattanooga | [Visitor information](https://reflectionriding.org/plan-your-visit) and [calendar](https://reflectionriding.org/events/). |
+| Chattanooga Zoo | [Visitor contact and ride schedules](https://www.chattzoo.org/visit/tickets). A daily snapshot cannot establish weekly hours. |
+
+These eight new exact origins remain unscheduled. Robots, redirects, per-path limits and reuse restrictions still apply. Tennessee Aquarium remains operator-only while exact automated branch capture is unresolved. Do not copy site prose, photos, flyers or ticketing pages.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {benchmarkPrompts,scoreWebsiteRun,websiteCases} from '../scripts/local-website-benchmark.mjs';
+import {benchmarkPrompts,narrowPrompts,scoreNarrowRun,scoreWebsiteRun,websiteCases} from '../scripts/local-website-benchmark.mjs';
 
 test('benchmark shows the original evidence without exposing its normalized answer key',()=>{
   const prompts=benchmarkPrompts();
@@ -21,4 +21,16 @@ test('benchmark counts model errors, fabricated citations, omissions and repeats
   assert.deepEqual(report.comparison[0],{id,expected:3,matched:1,missed:2,incorrect:1,unsupported:2,duplicates:1});
   assert.throws(()=>scoreWebsiteRun([{id,facts:[]},{id,facts:[]}]),/repeated/);
   assert.throws(()=>scoreWebsiteRun([{id,facts:[],publish:true}]),/Invalid/);
+});
+
+test('narrow prompts omit answers and reject conflict labels without both source statements',()=>{
+  const id='blue-moose-conflict';
+  const narrow=narrowPrompts().find(row=>row.id===id);
+  assert.deepEqual(Object.keys(narrow),['id','choices','prompt']);
+  const concise={id,answer:'conflict',excerpt:'weekday happy hour 2–6 PM'};
+  assert.deepEqual(scoreNarrowRun([concise]).find(row=>row.id===id),
+    {id,valid:true,labelCorrect:true,supported:false});
+  const full={...concise,excerpt:websiteCases.find(row=>row.id===id).evidence};
+  assert.equal(scoreNarrowRun([full]).find(row=>row.id===id).supported,true);
+  assert.equal(scoreNarrowRun([full,full]).find(row=>row.id===id).valid,false);
 });

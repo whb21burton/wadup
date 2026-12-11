@@ -528,3 +528,10 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Added private capture validation and regressions for source scope, ownership, conflict, contact, suite-aware address, timezone and simple hours. No model or public write is enabled. All 132 Node tests passed.
 - [x] Diagnosed tiny-model prompt, format, extraction and reasoning failures. The narrower enum test yielded 1/4 evidence-supported answers. Verified whole-system memory sampling on CPU and Radeon Vulkan. [Benchmark and validation notes](WADUP/docs/chattanooga-hybrid-research.md)
 - [ ] Run the 2.50 GB Qwen3 4B portable benchmark after download approval. Confirm actual cloud quota headroom before pilot approval. Puckett's packet 21 and Byway packet 18 remain staged for the legitimate December 12 Eastern rollover.
+
+## Qwen3 4B, validated publication draft, and venue research (December 11, 2026)
+
+- [x] Verified approved 2.50 GB Qwen3 4B Q4_K_M model and ran guarded CPU and Radeon benchmarks. Both scored 5/19 combined and 5/6 narrow. Recorded physical and shared GPU memory, CPU and elapsed time. All 133 Node tests passed. Keep the model outside production and autonomous research. [Measured results](WADUP/docs/chattanooga-hybrid-research.md)
+- [x] Applied DEV scope migration `20261211130407`. Added eight approved unscheduled origins for a total of 40. Staged 40 private evidence records across 12 existing profiles, 13 passing routine automation. The 411-venue inventory is unchanged.
+- [x] Prepared the disabled, uninstalled DEV publication draft. Rolled-back smoke tests verified the gates, protected listings, provenance fingerprints, duplicates, approved fixture update/audit, and replay controls. Previewed nine ready low-risk fields and four hours records requiring separate handling. No live venue data was written.
+- [ ] Confirm remaining account egress and Vercel/Google quota headroom with authenticated dashboards. Keep capacity and publication off until separately approved. Puckett’s packet 21 and Byway packet 18 still await rollover.

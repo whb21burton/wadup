@@ -45,6 +45,37 @@ export function benchmarkPrompts(){
   ].join('\n')}));
 }
 
+const narrow=[
+  ['Which two days are explicitly closed?', ['Sun and Mon','Fri and Sat','Mon and Tue'],0,['Closed Sun and Mon']],
+  ['What time does Sunday dinner end? Use 24-hour time.', ['21:00','22:00','15:00'],0,['Sun brunch','dinner 3–9 PM']],
+  ['What activity takes place on Thursday?', ['Singo','Trivia','Dinner with the Dolls'],0,['Thursday Singo']],
+  ['Which Saturday ordinals recur in a month?', ['first and third','first and second','second and fourth'],0,['first and third Saturdays']],
+  ['Are the two happy-hour accounts consistent?', ['agree','conflict','unspecified'],1,['2–6 PM','FAQ gives a different start time']],
+  ['Which category best matches the Signal Mountain venue?', ['activities','restaurant','coffee'],2,['coffee roaster and café','Signal Mountain']],
+];
+
+export function narrowPrompts(){
+  return websiteCases.map(({id,evidence},index)=>{
+    const [question,choices]=narrow[index];
+    return {id,choices,prompt:'Answer only the question. Copy the exact source words that support your answer.\n'
+      +question+'\nSource: '+evidence};
+  });
+}
+
+export function scoreNarrowRun(outputs){
+  if(!Array.isArray(outputs))throw Error('Provide narrow model outputs as an array');
+  return websiteCases.map(({id,evidence},index)=>{
+    const trials=outputs.filter(row=>row?.id===id);
+    if(trials.length!==1)return {id,valid:false,labelCorrect:false,supported:false};
+    const {answer,excerpt}=trials[0];
+    const [,choices,correct,anchors]=narrow[index];
+    const valid=choices.includes(answer)&&typeof excerpt==='string';
+    const labelCorrect=valid&&answer===choices[correct];
+    const supported=labelCorrect&&evidence.includes(excerpt)&&anchors.every(anchor=>excerpt.includes(anchor));
+    return {id,valid,labelCorrect,supported};
+  });
+}
+
 const hasKeys=(item,keys)=>item&&typeof item==='object'&&!Array.isArray(item)
   &&Object.keys(item).length===keys.length&&keys.every(key=>Object.hasOwn(item,key));
 
@@ -79,18 +110,35 @@ export function scoreWebsiteRun(outputs){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const [command,path]=process.argv.slice(2);
+  const [command,path,childFile]=process.argv.slice(2);
   try{
     if(command==='--sample-memory'&&path){
-      const sample=()=>appendFileSync(path,freemem()+String.fromCharCode(10),{encoding:'ascii'});
+      let consecutive=0;
+      const sample=()=>{
+        const free=freemem();
+        appendFileSync(path,free+String.fromCharCode(10),{encoding:'ascii'});
+        consecutive=free<1.5*1024**3?consecutive+1:0;
+        if(!childFile||consecutive<3)return;
+        try{
+          const pid=Number(readFileSync(childFile,'ascii'));
+          if(Number.isInteger(pid)&&pid>0){
+            process.kill(pid);
+            appendFileSync(path,'memory_guard_stop'+String.fromCharCode(10),{encoding:'ascii'});
+          }
+        }catch(error){
+          if(!['ENOENT','ESRCH'].includes(error.code))throw error;
+        }
+      };
       appendFileSync(path,totalmem()+String.fromCharCode(10),{encoding:'ascii'});
       sample();
       const sampling=setInterval(sample,250);
       setTimeout(()=>clearInterval(sampling),5*60_000);
     }else{
       const result=command==='--prompts'&&!path?benchmarkPrompts():
-        command==='--score'&&path?scoreWebsiteRun(JSON.parse(readFileSync(path,'utf8'))):null;
-      if(result===null)throw Error('Usage: node scripts/local-website-benchmark.mjs --prompts | --score results.json');
+        command==='--narrow-prompts'&&!path?narrowPrompts():
+        command==='--score'&&path?scoreWebsiteRun(JSON.parse(readFileSync(path,'utf8'))):
+        command==='--score-narrow'&&path?scoreNarrowRun(JSON.parse(readFileSync(path,'utf8'))):null;
+      if(result===null)throw Error('Usage: node scripts/local-website-benchmark.mjs --prompts | --narrow-prompts | --score results.json | --score-narrow results.json');
       console.log(JSON.stringify(result,null,2));
     }
   }catch(error){
