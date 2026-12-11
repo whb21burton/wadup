@@ -72,3 +72,12 @@ export function ticketFallback(e) {
   if(id==='Z7r9jZ1A70gug') return {url:'https://www.alliancetheatre.org/',label:'Check with Alliance Theatre'};
   return null;
 }
+
+// This host is shared by many organizers. Only these venue-verified series links are approved.
+const woodshopTickets = new Set([
+  'https://kickassconcerts.ticketspice.com/tuesday-bluesday',
+  'https://kickassconcerts.ticketspice.com/foreverbluegrass',
+]);
+export function reviewedRecurringTicket(sourceUrl) {
+  return woodshopTickets.has(sourceUrl) ? sourceUrl : null;
+}

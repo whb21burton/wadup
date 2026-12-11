@@ -3,11 +3,12 @@ import {formatSchedulePrice} from './schedule-prices.js';
 import {shiftScheduleDate} from './schedule-publication.js';
 import {matchesPerformerOccurrence} from './performers.js';
 import {liveOccurrenceState} from './performer-live.js';
+import {reviewedRecurringTicket} from './ticket-quality.js';
 import {getEventIcon} from './event-icons.js';
 
 export function buildVenueCalendar(date, schedule, events, offers, liveRows={}) {
   const entries = schedule.flatMap(item => scheduleOccurrencesOn(item,date).map(occurrence=>({
-    ...occurrence,price:formatSchedulePrice(item),
+    ...occurrence,price:formatSchedulePrice(item),ticketUrl:occurrence.source==='owner_correction' ? null : reviewedRecurringTicket(item.source_url),
   })));
   for (const event of events) {
     if (event.canceled || event.start_time?.slice(0,10)!==date) continue;

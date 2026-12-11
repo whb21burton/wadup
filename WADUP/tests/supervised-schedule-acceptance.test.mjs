@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {publicWeekdayHours} from '../lib/public-venue-hours.js';
+import {publicWeekdayHours,researchedVenueHours} from '../lib/public-venue-hours.js';
 import {businessVenueClock} from '../lib/business-dashboard.js';
 import {calendarMapEvents} from '../lib/schedule-publication.js';
 import {chooseActivityIndicator} from '../lib/hot-deals.js';
 import {previewResearchedSchedule} from '../lib/research-schedule-preview.js';
+import {buildVenueCalendar} from '../lib/venue-calendar.js';
 import {getEventIcon} from '../lib/event-icons.js';
 
 test('legacy weekly hours show missing periods as unknown and render both split shifts', () => {
@@ -52,4 +53,21 @@ test('approval preview keeps both real matinee and evening ticket slots and reje
   const result = previewResearchedSchedule({venue,documents,checkedOn:'2026-12-11'});
   assert.deepEqual(result.events.map(show=>[show.time,show.ticketUrl]),[['14:00',first.ticket],['19:30',second.ticket]]);
   assert.equal(result.duplicates,1);
+});
+
+test('reviewed weekly hours keep explicit closures, blank weekdays, and exact future exceptions', () => {
+  const hours=researchedVenueHours({research_version:1,weekly:['Closed',null,'5:00 PM – 10:00 PM',null,null,null,null],
+    exceptions:{'2026-12-25':'Closed','2026-12-24':'7:00 AM – 11:00 AM'}},'2026-12-25');
+  assert.equal(hours.weekly[0],'Closed');
+  assert.equal(hours.weekly[1],null);
+  assert.deepEqual(hours.holidays,[{date:'2026-12-25',hours:'Closed'}]);
+  assert.equal(researchedVenueHours({weekly:hours.weekly},'2026-12-25'),null);
+});
+
+test('Woodshop series ticket appears on its original show and canceled dates have no entry', () => {
+  const row={id:'woodshop',recurrence:'weekly',weekdays:[2],kind:'live_music',title:'Tuesday Bluesday',start_time:'18:00',end_time:'20:30',
+    source_url:'https://kickassconcerts.ticketspice.com/tuesday-bluesday',occurrence_overrides:{'2026-12-22':'canceled'}};
+  assert.equal(buildVenueCalendar('2026-12-15',[row],[],[])[0].ticketUrl,row.source_url);
+  assert.deepEqual(buildVenueCalendar('2026-12-22',[row],[],[]),[]);
+  assert.equal(buildVenueCalendar('2026-12-15',[{...row,source_url:row.source_url+'?other=1'}],[],[])[0].ticketUrl,null);
 });

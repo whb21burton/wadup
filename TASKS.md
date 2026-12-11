@@ -552,3 +552,10 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Verified authenticated Supabase uncached/database usage, Vercel included credit and spend budget, and Google SKU volumes. The worker and publication remain OFF. Higher limits remain separate and inactive. The existing December 11 ledger is 12 claims and 16 reservations, at 12/24/3 limits.
 - [x] All 140 Node tests passed, including selected date glyphs, calendar cancellation, clock eligibility, split hours and separate ticket targets.
 - [ ] After owner approval, rehearse exact schedule writes in a rollback-only transaction and recheck freshness and calendar conflicts. After midnight Eastern December 12, verify ledger headroom and perform Puckett’s packet 21 and Byway packet 18. Signed-in browser and full desktop/mobile map acceptance remain open.
+
+## Approved DEV routine fields and schedule rehearsal (December 11, 2026)
+
+- [x] Reverified four official branch pages and all 12 fingerprints. Published exactly 12 blank DEV contact fields. A rollback-only rehearsal restored all 12 prior values. The live audit matches all 12 fields, and the publication gate is closed.
+- [x] Reverified the approved publication evidence. Rehearsed 4 hours, 7 recurring and 3 dated event writes in one rolled-back transaction; read the empty baseline afterward. Then published exactly those 14 records in DEV with independent audit snapshots. No owner or administrator data changed.
+- [x] Connected reviewed hours, holiday exceptions and exact Woodshop series ticket links to the existing public venue profile. Owner listing fields retain priority. The selected-day calendar and agenda continue to use existing recurrence and correction rules. All 142 Node tests passed.
+- [ ] Complete provider-free visual map and hosted browser acceptance. Keep pilot inactive until Puckett’s packet 21 and Byway packet 18 run in the December 12 Eastern bucket under existing limits. The owner conditionally approved the 100/200/3 and 500 aggregate ceilings for December 12–18.

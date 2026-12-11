@@ -19,7 +19,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { publicWeekdayHours } from '../../lib/public-venue-hours';
+import { publicWeekdayHours, researchedVenueHours } from '../../lib/public-venue-hours';
 import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
 import AuthSidebar from '../../components/AuthSidebar';
@@ -788,6 +788,10 @@ export default function VenuePage() {
   const website=businessDetails?.website ?? venue.website;
   const phone=businessDetails?.phone ?? venue.phone;
   const description=businessDetails?.description ?? venue.description;
+  const researchedHours=businessDetails ? null : researchedVenueHours(venue.hours,agendaClock.date);
+  const weeklyHours=businessDetails?.hours ?? researchedHours?.weekly;
+  const holidayHours=businessDetails?.holidays ?? researchedHours?.holidays;
+  const selectedHoliday=calendarDay && holidayHours?.find(holiday=>holiday.date===monthKey+'-'+String(calendarDay).padStart(2,'0'));
 
   return (
     <>
@@ -1054,13 +1058,13 @@ export default function VenuePage() {
               Temporary closure from {businessDetails.closure.start} through {businessDetails.closure.end}.
               {businessDetails.closure.note && ` ${businessDetails.closure.note}`}
             </p>}
-            {businessDetails?.holidays?.length>0 && <ul aria-label="Holiday hours">
-              {businessDetails.holidays.map(holiday=><li key={holiday.date}>{holiday.date} · {holiday.hours}</li>)}
+            {holidayHours?.length>0 && <ul aria-label="Holiday hours">
+              {holidayHours.map(holiday=><li key={holiday.date}>{holiday.date} · {holiday.hours}</li>)}
             </ul>}
 
-            {businessDetails?.hours?.some(Boolean) ? (
+            {weeklyHours?.some(Boolean) ? (
               <div className="venue-hours">{DAY_NAMES.map((name,index)=><div className="venue-hours-row" key={name}>
-                <span>{name}</span><span>{businessDetails.hours[index] || 'Hours unavailable'}</span>
+                <span>{name}</span><span>{weeklyHours[index] || 'Hours unavailable'}</span>
               </div>)}</div>
             ) : schedule.length > 0 && (
               <div className="venue-hours">
@@ -1144,6 +1148,7 @@ export default function VenuePage() {
               })}
             </div>
             <h3>{new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),calendarDay).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>
+            {selectedHoliday&&<p>Holiday hours · {selectedHoliday.hours}</p>}
             {selectedMonth?.error&&<p role="status">Some calendar entries could not be loaded.</p>}
             {selectedEntries.length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:selectedEntries.map(e=><div className="wu-calendar-entry" key={e.id}>
               <div className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title}</strong></div>
