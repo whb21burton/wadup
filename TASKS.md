@@ -497,3 +497,7 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Ran 11 additional supervised claims across all six roles. Verified the brewery Discovery → Categorization → Website Research → Schedule and Deals path, live Byway Local Events and Deli Maintenance, and Blue Moose operator-evidence referral. Zero duplicate receipts. Logged source holds, 13 additional HTTP requests and resource measurements in the Chattanooga runbook.
 - [x] Added the reviewed source scopes in DEV migration 20261211114126 and a numeric-entity regression for the event title. All 118 Node tests passed. Worker OFF, roles paused and the credential revoked.
 - [ ] Dispatch Puckett’s packet 21 after the December 12 Eastern rollover, finish Byway Categorization, revisit Cookie Jar access and complete signed-in Edge/iPhone acceptance before the seven-day pilot.
+
+- [x] Prepared the 100/200 supervised pilot and separate infrastructure and inference estimates. Confirmed the existing public HTTP constraint tops out at 24. Neither limit changed and no new claims were consumed.
+- [x] Added explicit closed-day evidence, safe unusable-page outcomes and private reviewed-source directory intake. Verified the December 12 Puckett’s fixture has exactly four expected shows and no expired December 11 show. All 122 tests passed.
+- [x] Corrected pending DEV packet 18 to the existing Events category. Live Byway Categorization and Puckett’s packet 21 await rollover. Held schedule conflicts require authoritative evidence. Signed-in UI checks await an authenticated session.

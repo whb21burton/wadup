@@ -23,6 +23,7 @@ function breweryHours(text){
   for(const [,day,slot] of text.matchAll(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday):\s*(.+)/gi)){
     const hours=slot.match(/^\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\s*[-–]\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\s*$/i);
     if(hours)result.push({type:'series',kind:'business_hours',title:'Business hours',recurrence:'weekly',days:[day],startTime:hours[1],endTime:hours[2]});
+    else if(/^\s*closed\s*$/i.test(slot))result.push({type:'closed_day',day});
     else if(/\b(?:summer|winter)\b/i.test(slot))result.push({type:'complex',title:day+' seasonal hours',reason:'seasonal_hours_require_dates'});
   }
   return result;
@@ -86,14 +87,21 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
       if(!response.ok||!(robot?/^text\/plain\b/i:/^(?:text\/html|application\/xhtml\+xml)\b/i).test(mime)){
         await response.body?.cancel();
         outcome='held';
-        return {status:outcome};
+        const reason=response.status>=300&&response.status<400?'redirect_requires_review':
+          [401,403,451].includes(response.status)?'access_restricted':response.status===429?'source_rate_limited':
+          !response.ok?'source_http_error':'unsupported_content_type';
+        return {status:outcome,reason,httpStatus:response.status};
       }
       const body=await readBounded(response,524288);
       bytes=body.bytes;
       metrics.bytes+=bytes;
+      if(!robot&&!visibleText(body.text)){
+        outcome='held';
+        return {status:outcome,reason:'empty_visible_page'};
+      }
       outcome='checked';
       return {status:outcome,html:body.text};
-    }catch{return {status:outcome};}
+    }catch(error){return {status:outcome,reason:/exceed|limit|budget/i.test(error.message)?'response_too_large':'source_fetch_failed'};}
     finally{await client('source_result',{id:permit.id,result:outcome,bytes});}
   }
   async function visitor(job,value){
@@ -140,6 +148,24 @@ export function observeDunlapDirectory(html,url){
   return [...candidates.values()];
 }
 
+// Route only exact directory identities with a separately approved official source.
+const approvedDirectorySources=new Map([
+  ['https://www.dunlapmercantile.com/restaurants/sequatchie-valley-brewing-company',
+    {category:'nightlife',subcategory:'Brewery',sourceScope:'sequatchie-brewery'}],
+  ['https://www.dunlapmercantile.com/restaurants/cookie-jar-cafe',
+    {category:'restaurant',sourceScope:'cookie-jar-cafe'}],
+]);
+
+function directoryIntake(leads,job,scope){
+  return leads.flatMap(lead=>{
+    const official=approvedDirectorySources.get(lead.sourceUrl.replace(/\/$/,''));
+    if(!official)return [];
+    const {sourceScope,...category}=official;
+    return [{area:scope.area,subject:lead.name,sourceUrl:lead.sourceUrl,role:'categorization',
+      inputs:{categorization:category,website_research:{sourceScope},provenance:{discoveryPacket:job.id,directory:scope.url}}}];
+  });
+}
+
 export async function acquireCommunitySource(job,transport){
   const scope=await transport.scopeFor(job);
   if(!scope)return {status:'held',reason:'source_policy_required'};
@@ -150,8 +176,9 @@ export async function acquireCommunitySource(job,transport){
     const leads=observeDunlapDirectory(page.html,new URL(scope.url));
     const target=leads.find(lead=>lead.sourceUrl===job.input?.reviewedTarget);
     if(target)return {status:'completed',reason:'reviewed_directory_match',sourceChecked:true,sourceUrl:scope.url,target,leadCount:leads.length};
+    const intake=directoryIntake(leads,job,scope);
     return {status:'held',reason:leads.length?'verify_directory_leads':'directory_no_verified_leads',
-      sourceChecked:true,sourceUrl:scope.url,leads};
+      sourceChecked:true,sourceUrl:scope.url,leads,intake};
   }
   if(scope.role==='maintenance'){
     const body=clean(page.html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' '));

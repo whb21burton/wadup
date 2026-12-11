@@ -99,3 +99,15 @@ test('requires exact verified source and does not process restricted input',()=>
   assert.equal(r.events.length,0);
   assert.deepEqual(r.coverage.map(x=>x.status),['restricted','unverified']);
 });
+
+
+test('reviewed rendered evidence preserves a closure without accepting an unapproved alternative',()=>{
+ const source='https://example.org/visit';
+ const proposal={url:source,channel:'rendered',format:'notes',access:'permitted',observations:[
+   {type:'closed_day',day:'Wednesday'},
+ ]};
+ const checked=researchWebsite({venue:{...venue,sources:[{url:source,channel:'rendered'}]},
+   checkedOn:'2026-12-11',documents:[proposal,{...proposal,url:'https://unapproved.example/visit',observations:[{type:'closed_day',day:'Friday'}]}]});
+ assert.deepEqual(checked.closedDays.map(item=>[item.day,item.evidence.channel,item.evidence.url]),[['wed','rendered',source]]);
+ assert.deepEqual(checked.coverage.map(item=>item.status),['checked','unverified']);
+});

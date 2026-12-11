@@ -226,8 +226,8 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
     throw Error('Verified venue, date, source documents and existing records are required');
   }
   localAt(0,venue.timeZone);
-  const result={venueId:venue.id,verifiedOn:checkedOn,events:[],series:[],cancellations:[],holds:[],coverage:[],existingMatches:[],suppressedDuplicates:0};
-  const records=new Map(),repeats=new Map();
+  const result={venueId:venue.id,verifiedOn:checkedOn,events:[],series:[],closedDays:[],cancellations:[],holds:[],coverage:[],existingMatches:[],suppressedDuplicates:0};
+  const records=new Map(),repeats=new Map(),closedDays=new Map();
   const existingBySlot=new Map(existing.filter(row=>row.venueId===venue.id).map(row=>[keyFor(venue.id,row.title,row.date,row.time),row]));
   const protectedSources=new Map(existing.filter(row=>row.venueId===venue.id&&row.sourceId&&(row.ownerCorrected||row.withdrawn)).map(row=>[row.sourceId,row]));
   for(const document of documents.slice(0,40)){
@@ -244,6 +244,11 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
     result.coverage.push({url:url.href,status:input.length?'checked':'inconclusive'});
     const evidence={url:url.href,channel:document.channel,verifiedOn:checkedOn,locator:clean(document.locator,220)||null};
     for(const raw of input){
+      if(raw?.type==='closed_day'){
+        const day=clean(raw.day).slice(0,3).toLowerCase();
+        if(weekdays.includes(day)&&!closedDays.has(day))closedDays.set(day,{day,evidence});
+        continue;
+      }
       const title=clean(raw?.title);
       if(!title)continue;
       if(raw.type==='complex'){result.holds.push({title,reason:raw.reason||'schedule_review',route:'schedule_and_deals',evidence,...(raw.candidate?{candidate:{...raw.candidate,timeZone:venue.timeZone}}:{})});continue;}
@@ -309,7 +314,15 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
     else if(event.status==='scheduled')result.events.push(event);
     else result.holds.push({title:event.title,reason:event.status,route:'schedule_and_deals',evidence:event.evidence});
   }
-  result.series=[...repeats.values()].filter(Boolean);
+  result.series=[...repeats.values()].filter(Boolean).flatMap(row=>{
+    if(row.kind!=='business_hours')return [row];
+    const conflict=row.days.filter(day=>closedDays.has(day));
+    for(const day of conflict)result.holds.push({title:'Business hours',reason:'conflicting_closed_day',day,route:'schedule_and_deals',evidence:row.evidence});
+    const days=row.days.filter(day=>!closedDays.has(day));
+    return days.length?[{...row,days}]:[];
+  });
+  const conflictedDays=new Set(result.holds.filter(item=>item.reason==='conflicting_closed_day').map(item=>item.day));
+  result.closedDays=weekdays.filter(day=>closedDays.has(day)&&!conflictedDays.has(day)).map(day=>closedDays.get(day));
   result.events.sort((a,b)=>a.instant.localeCompare(b.instant)||a.id.localeCompare(b.id));
   result.existingMatches=[...new Map(result.existingMatches.map(x=>[x.id,x])).values()];
   return result;

@@ -9,7 +9,7 @@ function websiteReceipt(outcome){
   const needsSchedule=findings.some(item=>item.route==='schedule_and_deals');
   return {reason:'source_evidence',status:sourceChecked?'completed':'held',sourceChecked,needsSchedule,
     findings,events:outcome.events.length,series:outcome.series.length,duplicates:outcome.suppressedDuplicates,
-    reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),cancellations:outcome.cancellations.slice(0,8)}};
+    reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),closedDays:outcome.closedDays,cancellations:outcome.cancellations.slice(0,8)}};
 }
 
 async function acquireRegionalReceipt(job,visitReviewedPage,transport){
@@ -32,8 +32,10 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
         return page;
       },
     });
+    const unavailable=trace.paths.find(page=>page.status!=='permitted');
+    const renderReview=unavailable?.reason==='empty_visible_page'&&{reason:unavailable.reason,url:unavailable.url,method:'review_public_rendered_page'};
     return {...websiteReceipt(trace.findings),...(identity?{status:'completed',sourceChecked:true,identity}:{}),
-      path:trace.paths,browseMs:trace.elapsedMs};
+      ...(renderReview?{recovery:renderReview}:{}),path:trace.paths,browseMs:trace.elapsedMs};
   }
   if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);
   if(!visitReviewedPage)return {status:'held',reason:'reviewed_acquisition_transport_required'};

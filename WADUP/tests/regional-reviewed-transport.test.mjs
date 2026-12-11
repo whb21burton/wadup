@@ -82,8 +82,11 @@ test('scoped calendar adapter recovers five reference slots from explicit venue-
     shows.map(([name,day])=>[name.replace('&amp;','&'),'2026-12-'+day,'19:30','2026-12-'+String(Number(day)+1).padStart(2,'0')+'T02:00:00.000Z',null]));
   assert.equal(result.findings.suppressedDuplicates,1);
   assert.equal(result.findings.holds[0].title,'Incomplete');
+  const nextDay=await collectVenueResearch({homepage:branch,location:'Chattanooga',allowedOrigins:[origin],maxPages:2,
+    checkedOn:'2026-12-12',visit:url=>transport.visitor(job,url),venue:{id:'pucketts-chattanooga',timeZone:'America/New_York',officialHosts:['www.puckettsrestaurant.com']}});
+  assert.deepEqual(nextDay.findings.events.map(item=>item.date),['2026-12-12','2026-12-18','2026-12-19','2026-12-26']);
   assert.deepEqual(result.paths.map(item=>item.url),[branch,calendar]);
-  assert.equal(transport.metrics.requests,3);
+  assert.equal(transport.metrics.requests,5);
 });
 
 test('scoped discovery parses only bounded local detail links and leaves them private for verification',async()=>{
@@ -118,4 +121,61 @@ test('Byway event uses the dated index and explicit Central showtimes, and decod
  assert.equal(result.status,'completed');
  assert.deepEqual(result.discoveries.map(({title,date,start,end,timeZone})=>[title,date,start,end,timeZone]),
    [['Cruise-In Toy Drive & Finale','2026-12-12','12:00','16:00','America/Chicago']]);
+});
+
+
+test('weekday closures retain evidence without publishing conflicting open hours',async()=>{
+ const origin='https://www.svbrewco.com',scope={id:'sequatchie-brewery',origin,url:origin+'/',path_pattern:'^/$'};
+ const website='<p>15662 Rankin Avenue</p><p>Monday: 4PM-8PM</p><p>Wednesday: Closed</p>';
+ const transport=createReviewedTransport({
+   client:async(action,data)=>action==='source_scope'?{allowed:true,source:scope}:{allowed:true,id:data.url},
+   fetcher:async url=>url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):response(website),
+ });
+ const options={homepage:scope.url,location:'Dunlap',allowedOrigins:[origin],maxPages:1,checkedOn:'2026-12-11',
+   venue:{id:scope.id,timeZone:'America/Chicago',officialHosts:['www.svbrewco.com']}};
+ const results=await collectVenueResearch({...options,visit:url=>transport.visitor(job,url)});
+ assert.deepEqual(results.findings.closedDays.map(item=>[item.day,item.evidence.url]),[['wed',scope.url]]);
+ const conflict=await collectVenueResearch({...options,visit:async()=>({status:'permitted',branchVerified:true,document:{
+   format:'notes',channel:'site',access:'permitted',observations:[
+     {type:'closed_day',day:'wed'},
+     {type:'series',kind:'business_hours',title:'Business hours',recurrence:'weekly',days:['tue','wed'],startTime:'4 PM',endTime:'8 PM'},
+   ],
+ }})});
+ assert.deepEqual(conflict.findings.closedDays,[]);
+ assert.deepEqual(conflict.findings.series[0].days,['tue']);
+ assert.equal(conflict.findings.holds[0].reason,'conflicting_closed_day');
+});
+
+test('unusable public pages produce explicit outcomes and never follow redirects or retry',async()=>{
+ const cases=[
+   [()=>new Response(null,{status:301,headers:{location:'https://elsewhere.example/'}}),'redirect_requires_review'],
+   [()=>new Response(null,{status:403}),'access_restricted'],
+   [()=>new Response(null,{status:429}),'source_rate_limited'],
+   [()=>response('<script>document.write("Wait")</script>'),'empty_visible_page'],
+   [()=>response('data','application/pdf'),'unsupported_content_type'],
+ ];
+ for(const [make,reason] of cases){
+   const calls=[];
+   const transport=createReviewedTransport({
+     client:async(action,data)=>action==='source_scope'?{allowed:true,source:policy}:{allowed:true,id:data.url},
+     fetcher:async url=>{calls.push(url.href);return url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):make();},
+   });
+   const result=await transport.visitor(job,detail);
+   assert.equal(result.status,'held');
+   assert.equal(result.reason,reason);
+   assert.deepEqual(calls,[origin+'/robots.txt',detail]);
+ }
+});
+
+test('directory builds one private batch for exact approved sources and keeps unmatched names as leads',async()=>{
+ const origin='https://www.dunlapmercantile.com',url=origin+'/restaurants';
+ const listings=['cookie-jar-cafe','sequatchie-valley-brewing-company','same-name-unreviewed'].map(name=>
+   '<h2><a href="/restaurants/'+name+'">'+name+'</a></h2>').join('');
+ const result=await acquireCommunitySource({id:123,input:{}},{
+   scopeFor:async()=>({id:'dunlap-visitor-guide',role:'venue_discovery',area:'dunlap',url}),
+   visitor:async()=>({status:'permitted',html:listings+listings}),
+ });
+ assert.equal(result.leads.length,3);
+ assert.deepEqual(result.intake.map(packet=>[packet.role,packet.inputs.website_research.sourceScope,packet.inputs.provenance.discoveryPacket]),
+   [['categorization','cookie-jar-cafe',123],['categorization','sequatchie-brewery',123]]);
 });
