@@ -6,7 +6,7 @@ const normalize=value=>value.replace(/\s+/g,' ').trim();
 
 // The operator supplies permitted visible text and separately generated proposals.
 // A matching excerpt is a review aid, never evidence that the proposed facts are correct.
-export function reviewAssistedWebsiteProposals({venue,documents,proposals,checkedOn,existing=[]}){
+export function reviewAssistedWebsiteProposals({venue,documents,proposals,checkedOn,existing=[],verifyTicket}){
   const permitted=new Map(documents.filter(doc=>doc.access==='permitted'
     &&venue.sources?.some(source=>source.url===doc.url&&source.channel===doc.channel)
     &&(Array.isArray(doc.blocks)?doc.blocks.length<=400:true)
@@ -36,6 +36,9 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     const ticket=observation.ticket;
     if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){
       rejected.push({index,reason:'unverified_ticket_link'});continue;
+    }
+    if(ticket&&verifyTicket&&!verifyTicket(ticket)){
+      rejected.push({index,reason:'unapproved_ticket_destination'});continue;
     }
     if(!grouped.has(doc.url))grouped.set(doc.url,{url:doc.url,channel:doc.channel,access:'permitted',format:'notes',observations:[]});
     grouped.get(doc.url).observations.push(observation);

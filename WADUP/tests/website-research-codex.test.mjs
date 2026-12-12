@@ -3,8 +3,8 @@ import test from 'node:test';
 import {createWebsiteResearchSession,interpretWebsiteWithCodex} from '../scripts/website-research-codex.mjs';
 
 const fixtures=[
-  {label:'Spool House',entry:'/whats-on',caption:'Full performance calendar',body:'<h1>December performances</h1><table><tr><th>Artist</th><th>Day</th><th>Time</th></tr><tr><td>Ribbon Quartet</td><td>December 21, 2026</td><td>6:30 PM</td></tr><tr><td>Ribbon Quartet</td><td>December 21, 2026</td><td>9:00 PM</td></tr></table>',
-    expected:['Ribbon Quartet 2026-12-21 18:30','Ribbon Quartet 2026-12-21 21:00']},
+  {label:'Spool House',entry:'/whats-on',caption:'Full performance calendar',body:'<h1>December performances</h1><table><tr><th>Artist</th><th>Day</th><th>Time</th></tr><tr><td>Ribbon Quartet</td><td>December 21, 2026</td><td>6:30 PM</td><td>$22, 18+ only <a href="https://www.ticketmaster.com/event/FIRST">Tickets</a></td></tr><tr><td>Ribbon Quartet</td><td>December 21, 2026</td><td>9:00 PM</td><td>$25 <a href="https://www.ticketmaster.com/event/SECOND">Tickets</a></td></tr></table><p><a href="https://www.ticketmaster.com/venue/example">Tickets for the venue</a> <a href="/dining-reservations">Dinner reservations</a></p>',
+    expected:['Ribbon Quartet 2026-12-21 18:30 2200 USD https://www.ticketmaster.com/event/FIRST 18+ only','Ribbon Quartet 2026-12-21 21:00 2500 USD https://www.ticketmaster.com/event/SECOND']},
   {label:'Paper Mill Tavern',entry:'/visit/weekly',caption:'Weekly activities and food specials',body:'<h1>Weekly events</h1><ul><li>Puzzle Night happens every Tuesday from 6:30 PM to 8:00 PM.</li><li>River Hour happy hour runs every Thursday from 4:00 PM to 6:00 PM. Get $2 off draft beer. Dine-in only.</li></ul>',
     expected:['Puzzle Night tue 18:30 20:00','River Hour thu 16:00 18:00 200 draft beer Dine-in only.']},
   {label:'Hollow Oak Room',entry:'/shows',caption:'Upcoming shows and cancellations',body:'<h1>Upcoming events</h1><h2>Marrow Street Band</h2><p>The December 29, 2026 Marrow Street Band performance at 7:00 PM is canceled.</p><h2>Open Stage</h2><p>Open Stage karaoke takes place every Saturday at 8:00 PM.</p>',
@@ -37,9 +37,16 @@ test('scoped tools deny arbitrary links and keep cited results private',async()=
   assert.equal(options.reads.length,2);
   const row=details.blocks.find(block=>block.text.includes('6:30 PM'));
   const proposal={url:details.url,blockIds:[row.id],excerpt:row.text,observation:{type:'event',title:'Ribbon Quartet',start:'2026-12-21',startTime:'18:30'}};
-  const summary=await session.call('submit_findings',{proposals:[proposal,proposal,{...proposal,url:'https://unknown.example/'}]});
-  assert.deepEqual(summary,{status:'private_review',referenced:2,rejected:1,events:1,series:0,holds:0});
+  proposal.observation.ticket='https://www.ticketmaster.com/event/FIRST';
+  proposal.observation.restrictions='18+ only';
+  const unverified=details.blocks.find(block=>block.text.includes('Tickets for the venue'));
+  const summary=await session.call('submit_findings',{proposals:[proposal,proposal,{...proposal,url:'https://unknown.example/'},
+    {...proposal,excerpt:unverified.text,blockIds:[unverified.id],observation:{...proposal.observation,ticket:'https://www.ticketmaster.com/venue/example'}}]});
+  assert.deepEqual(summary,{status:'private_review',referenced:2,rejected:2,events:1,series:0,holds:0});
   assert.equal(session.result().findings.suppressedDuplicates,1);
+  assert.equal(session.result().findings.events[0].ticketUrl,'https://www.ticketmaster.com/event/FIRST');
+  assert.equal(session.result().findings.events[0].restrictions,'18+ only');
+  assert.equal(session.result().rejected[1].reason,'unapproved_ticket_destination');
   await assert.rejects(session.call('open_homepage'));
 });
 
@@ -76,7 +83,7 @@ test('Codex uses the loopback tools to independently navigate three offline webs
       const {findings,rejected}=outcome.result??{};
       assert.ok(findings,JSON.stringify(outcome));
       const timeRow=row=>[row.title,row.date,row.time].join(' ');
-      const actual=[...findings.events.map(timeRow),...findings.series.map(row=>[row.title,row.days.join(','),row.start,row.end,
+      const actual=[...findings.events.map(row=>[timeRow(row),row.price?.lowCents,row.price?.currency,row.ticketUrl,row.restrictions].filter(Boolean).join(' ')),...findings.series.map(row=>[row.title,row.days.join(','),row.start,row.end,
         ...row.discounts.flatMap(discount=>[discount.cents,discount.appliesTo?.toLowerCase()]),row.restrictions].filter(Boolean).join(' ')),
         ...findings.cancellations.map(row=>timeRow(row)+' canceled')];
       console.log(JSON.stringify({site:fixture.label,path:outcome.path,usage:outcome.usage,elapsedMs:outcome.elapsedMs,rejected,actual,

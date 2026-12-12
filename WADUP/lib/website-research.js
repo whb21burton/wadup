@@ -289,9 +289,10 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
         continue;
       }
       const booking=raw.ticketScope==='series'?null:ticket(raw.ticket,url,venue);
+      const restrictions=clean(raw.restrictions,500);
       const row={id,venueId:venue.id,title,...start,endInstant:end?.instant??null,timeZone:venue.timeZone,status:state,sourceId,
         priorInstant:raw.priorStart?normalizeStart(raw.priorStart,venue.timeZone)?.instant??null:null,
-        ticketUrl:booking,price:price(raw.price),disposition:existingMatch?'reconcile':'candidate',evidence};
+        ticketUrl:booking,price:price(raw.price),...(restrictions?{restrictions}:{}),disposition:existingMatch?'reconcile':'candidate',evidence};
       if(existingMatch)result.existingMatches.push({id,existingId:existingMatch.id});
       if(previous){
         if(previous.status!==row.status){
@@ -299,11 +300,13 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
           result.holds.push({title,reason:'conflicting_status',route:'schedule_and_deals',evidence});
         }else if((previous.ticketUrl&&row.ticketUrl&&previous.ticketUrl!==row.ticketUrl)||
             (previous.price&&row.price&&JSON.stringify(previous.price)!==JSON.stringify(row.price))||
-            (previous.endInstant&&row.endInstant&&previous.endInstant!==row.endInstant)){
+            (previous.endInstant&&row.endInstant&&previous.endInstant!==row.endInstant)||
+            (previous.restrictions&&row.restrictions&&previous.restrictions!==row.restrictions)){
           records.set(id,{...previous,ticketUrl:null,status:'conflict'});
           result.holds.push({title,reason:'conflicting_event_details',route:'schedule_and_deals',evidence});
         }else{
-          records.set(id,{...previous,ticketUrl:previous.ticketUrl??row.ticketUrl,price:previous.price??row.price,endInstant:previous.endInstant??row.endInstant});
+          records.set(id,{...previous,ticketUrl:previous.ticketUrl??row.ticketUrl,price:previous.price??row.price,endInstant:previous.endInstant??row.endInstant,
+            ...(row.restrictions?{restrictions:row.restrictions}:{})});
           result.suppressedDuplicates++;
         }
       }else records.set(id,row);
