@@ -12,13 +12,22 @@ function websiteReceipt(outcome){
     reviewed:{events:outcome.events.slice(0,8),series:outcome.series.slice(0,8),closedDays:outcome.closedDays,cancellations:outcome.cancellations.slice(0,8)}};
 }
 
-async function acquireRegionalReceipt(job,visitReviewedPage,transport){
+async function acquireRegionalReceipt(job,visitReviewedPage,transport,interpretWebsite){
   if(job.input?.sourceScope){
     if(!transport)return {status:'held',reason:'reviewed_acquisition_transport_required'};
     if(job.role!=='website_research')return acquireCommunitySource(job,transport);
     const scope=await transport.scopeFor(job);
     if(!scope)return {status:'held',reason:'source_policy_required'};
     const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    if(interpretWebsite){
+      const {result,path,usage,elapsedMs}=await interpretWebsite({job,scope,transport,checkedOn});
+      const trace={method:'attended_codex',path,browseMs:elapsedMs,modelUsage:usage};
+      if(!result)return {...trace,status:'held',reason:'codex_findings_not_submitted'};
+      const receipt=websiteReceipt(result.findings);
+      // The evidence and model interpretation always stay in the existing private receipt.
+      return {...receipt,...trace,status:'held',reason:'codex_evidence_requires_supervised_validation',
+        citations:result.citations.map(({url,excerpt,blockIds})=>({url,excerpt,blockIds})),rejected:result.rejected};
+    }
     const pucketts=scope.id==='pucketts-chattanooga';
     const branchStart=pucketts?new URL('/chattanooga',scope.url).href:scope.url;
     let identity,profileSourceVerified;
@@ -76,8 +85,9 @@ export function prepareRegionalReceipt(job){
   }
 }
 
-export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,restartCheckpoint=false,report=async()=>{}}){
+export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,interpretWebsite,restartCheckpoint=false,report=async()=>{}}){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Choose a supervised regional limit from 1 to 100');
+  if(interpretWebsite&&(!transport||limit!==1||restartCheckpoint))throw Error('An attended Codex run requires one reviewed lease and no restart checkpoint');
   const elapsed=performance.now(),cpu=process.cpuUsage();
   const metrics={processed:0,expired:0,recovered:0,failed:0,held:0,externalRequests:0};
   function finishMetrics(){
@@ -114,7 +124,7 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
     if(stopped)return {stopped:true,metrics:finishMetrics()};
     if(!job)break;
     let receipt;
-    try{receipt=await acquireRegionalReceipt(job,visitReviewedPage,transport);}
+    try{receipt=await acquireRegionalReceipt(job,visitReviewedPage,transport,interpretWebsite);}
     catch{receipt={status:'failed',reason:'evidence_processing_failed'};}
     if(Buffer.byteLength(JSON.stringify(receipt))>28000)receipt={status:'held',reason:'receipt_requires_smaller_evidence_packet'};
     const item={lease:job.lease,receipt};

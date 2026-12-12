@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('Enroll','Supervised','Scheduled','PrepareTask')]
+    [ValidateSet('Enroll','Supervised','Scheduled','PrepareTask','RegionalCodexAttended')]
     [string]$Mode,
     [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'WADUP\VenueResearch'),
     [ValidateRange(1,500)]
@@ -77,7 +77,12 @@ try {
     $env:WADUP_RESEARCH_WORKER_ID = $settings.workerId
     $env:WADUP_RESEARCH_WORKER_TOKEN = [PSCredential]::new('worker',$secret).GetNetworkCredential().Password
     $env:WADUP_RESEARCH_PUBLIC_KEY = $settings.publicKey
-    $runFlag = if ($Mode -eq 'Supervised') { '--supervised' } else { '--scheduled' }
+    $runFlag = switch ($Mode) {
+        'Supervised' { '--supervised' }
+        'RegionalCodexAttended' { '--regional-codex-attended' }
+        default { '--scheduled' }
+    }
+    if ($Mode -eq 'RegionalCodexAttended') { $Maximum = 1 }
     & $settings.node (Join-Path $PSScriptRoot 'venue-research-worker.mjs') $runFlag $StateDir $Maximum
     if ($LASTEXITCODE -ne 0) { throw 'WADUP research worker exited before reporting success.' }
 } finally {

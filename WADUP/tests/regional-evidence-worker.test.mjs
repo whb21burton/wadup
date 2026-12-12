@@ -127,3 +127,31 @@ test('a schedule-required job holds when identity passes but the live body yield
   assert.equal(receipt.sourceChecked,true);
   assert.equal(receipt.events,0);
 });
+
+test('attended Codex findings use the existing private receipt and retain it through Emergency Stop',async()=>{
+  const job={lease:id,role:'website_research',input:{sourceScope:'fixture'}};
+  const scope={id:'fixture',time_zone:'America/New_York'};
+  const calls=[];
+  let stored;
+  const result=await workRegionalOnce({limit:1,readPending:async()=>null,
+    client:async(action,data)=>{
+      calls.push(action);
+      if(action==='heartbeat')return ready;
+      if(action==='source_plan')return {planned:true};
+      if(action==='claim')return {job};
+      if(action==='finish'){assert.deepEqual(data,stored);return {stopped:true};}
+      assert.fail(action);
+    },
+    transport:{metrics:{requests:3,bytes:50},scopeFor:async()=>scope},
+    interpretWebsite:async({job:claimed,scope:approved})=>{
+      assert.equal(claimed,job);
+      assert.equal(approved,scope);
+      return {path:[],elapsedMs:10,usage:{input_tokens:30},result:{citations:[],rejected:[],findings:{coverage:[],
+        events:[],series:[],closedDays:[],cancellations:[],holds:[],suppressedDuplicates:0}}};
+    },recordPending:async item=>{stored=item;},clearPending:async()=>assert.fail('Stopped receipt must remain saved')});
+  assert.equal(result.stopped,true);
+  assert.equal(result.metrics.externalRequests,3);
+  assert.equal(stored.receipt.method,'attended_codex');
+  assert.equal(stored.receipt.status,'held');
+  assert.deepEqual(calls,['heartbeat','source_plan','claim','finish']);
+});
