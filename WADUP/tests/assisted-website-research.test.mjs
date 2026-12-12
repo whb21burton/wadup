@@ -75,7 +75,7 @@ test('supervised intake rejects unsupported evidence and tickets and deduplicate
   const reviewed=reviewAssistedWebsiteProposals(request);
   assert.equal(reviewed.findings.suppressedDuplicates,1);
   assert.deepEqual(reviewed.rejected.map(item=>item.reason),
-    ['unverified_excerpt','unverified_excerpt','unverified_ticket_link','unsupported_observation']);
+    ['unverified_evidence_page','unverified_excerpt','unverified_ticket_link','unsupported_observation']);
   const blocked=reviewAssistedWebsiteProposals({...request,documents:[{...request.documents[0],access:'restricted'}]});
   assert.equal(blocked.citations.length,0);
   assert.deepEqual(slots(blocked.findings),[]);
@@ -98,7 +98,7 @@ test('structured assisted evidence requires ordered block citations and protects
   const reviewed=reviewAssistedWebsiteProposals(request);
   assert.equal(reviewed.status,'private_review');
   assert.equal(reviewed.findings.events[0].ticketUrl,ticket);
-  assert.deepEqual(reviewed.rejected.map(entry=>entry.reason),['unverified_excerpt','unverified_ticket_link']);
+  assert.deepEqual(reviewed.rejected.map(entry=>entry.reason),['invalid_evidence_block_ids','unverified_ticket_link']);
   const protectedResult=reviewAssistedWebsiteProposals({...request,existing:[{venueId:'venue',sourceId:'holiday',
     ownerCorrected:true,title:'Holiday Concert',date:'2026-12-19',time:'19:00'}]});
   assert.equal(protectedResult.findings.events.length,0);

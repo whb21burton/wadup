@@ -98,3 +98,21 @@ test('Codex uses the loopback tools to independently navigate three offline webs
       assert.deepEqual(options.reads,[options.scope.url,options.scope.origin+fixture.entry]);
     }
   });
+
+test('one citation correction can recover an exact excerpt without accepting an unsupported proposal',async()=>{
+  const options=scenario(fixtures[0]);
+  const session=createWebsiteResearchSession({...options,allowCitationCorrection:true});
+  const home=await session.call('open_homepage');
+  const page=await session.call('follow_link',{linkId:home.links[1].id});
+  const row=page.blocks.find(block=>block.text.includes('6:30 PM'));
+  const good={url:page.url,blockIds:[row.id],excerpt:row.text,observation:{type:'event',title:'Ribbon Quartet',start:'2026-12-21',startTime:'18:30'}};
+  const retry=await session.call('submit_findings',{proposals:[{...good,blockIds:['b999']}]});
+  assert.equal(retry.status,'citation_correction_required');
+  assert.equal(session.result(),null);
+  assert.deepEqual(session.citationFailures(),[{index:0,reason:'invalid_evidence_block_ids'}]);
+  await session.call('submit_findings',{proposals:[good,{...good,excerpt:'No such schedule text here.'}]});
+  assert.equal(session.result().findings.events.length,1);
+  assert.deepEqual(session.result().rejected,[{index:1,reason:'unverified_excerpt'}]);
+  await assert.rejects(session.call('submit_findings',{proposals:[good]}));
+  assert.equal(options.reads.length,2);
+});

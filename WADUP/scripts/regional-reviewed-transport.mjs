@@ -1,4 +1,5 @@
 import {setTimeout as delay} from 'node:timers/promises';
+import htmlParser from 'next/dist/compiled/node-html-parser/index.js';
 import {readBounded,robotsAllows} from './venue-research.mjs';
 
 const entities={amp:'&',nbsp:' ',quot:'"',apos:"'",lt:'<',gt:'>'};
@@ -54,7 +55,30 @@ export function observeDunlapEvent(html,url){
     public:true,permissionVerified:true,sourceUrl:url.href};
 }
 
-export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
+const standardBodyBytes=512*1024;
+const expandedBodyBytes=2*1024*1024;
+const maxHtmlTags=12_000;
+
+export async function collectReviewedWebsiteHtml(response,{expanded=false}={}){
+  const maximum=expanded?expandedBodyBytes:standardBodyBytes;
+  const body=await readBounded(response,maximum,{bodyLimit:maximum});
+  if(body.bytes<=standardBodyBytes)return {...body,sourceBytes:body.bytes,compacted:false};
+
+  // Bound parser work separately from the decoded response size. Discard inert
+  // subtrees before the existing evidence parser sees the compacted document.
+  let count=0;
+  for(const _tag of body.text.matchAll(/<[a-z][a-z0-9:_-]*(?=[\s/>])/gi)){
+    if(++count>maxHtmlTags)return {reason:'expanded_markup_limit',sourceBytes:body.bytes};
+  }
+  const document=htmlParser.parse(body.text,{comment:false,blockTextElements:{script:false,style:false,noscript:false,pre:true}});
+  for(const node of document.querySelectorAll('script,style,noscript,template,svg,[hidden],[aria-hidden="true"]'))node.remove();
+  const text=document.toString();
+  const bytes=Buffer.byteLength(text);
+  if(bytes>standardBodyBytes)return {reason:'compacted_html_limit',sourceBytes:body.bytes};
+  return {text,bytes,sourceBytes:body.bytes,compacted:true};
+}
+
+export function createReviewedTransport({client,fetcher=fetch,pause=delay,expandedWebsiteHtml=false}){
   const scopes=new Map(),robots=new Map(),metrics={requests:0,bytes:0};
   function permittedUrl(scope,value){
     try{
@@ -92,7 +116,9 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
           !response.ok?'source_http_error':'unsupported_content_type';
         return {status:outcome,reason,httpStatus:response.status};
       }
-      const body=await readBounded(response,524288);
+      const expanded=expandedWebsiteHtml&&!robot&&job.role==='website_research';
+      const body=await collectReviewedWebsiteHtml(response,{expanded});
+      if(body.reason){outcome='held';return {status:outcome,reason:body.reason,sourceBytes:body.sourceBytes};}
       bytes=body.bytes;
       metrics.bytes+=bytes;
       if(!robot&&!visibleText(body.text)){
@@ -100,7 +126,7 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
         return {status:outcome,reason:'empty_visible_page'};
       }
       outcome='checked';
-      return {status:outcome,html:body.text};
+      return {status:outcome,html:body.text,sourceBytes:body.sourceBytes,compacted:body.compacted};
     }catch(error){return {status:outcome,reason:/exceed|limit|budget/i.test(error.message)?'response_too_large':'source_fetch_failed'};}
     finally{await client('source_result',{id:permit.id,result:outcome,bytes});}
   }
@@ -131,7 +157,8 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
     const adapter=scope.id==='pucketts-chattanooga'&&/^\/chattanooga\/music\/?$/.test(url.pathname)
       ?'pucketts-chattanooga-calendar':undefined;
     const visible=clean(visibleText(page.html));
-    const branchIdentity=value=>value.toLowerCase().replace(/\bsaint\b/g,'st').replace(/[.,]/g,'').replace(/\s+/g,' ').trim();
+    const branchIdentity=value=>' '+value.toLowerCase().replace(/\bsaint\b/g,'st').replace(/\bave\b/g,'avenue')
+      .replace(/[.,]/g,' ').replace(/\s+/g,' ').trim()+' ';
     const normalized=branchIdentity(visible);
     const approvedAddress=scope.branch_address&&scope.locality
       &&normalized.includes(branchIdentity(scope.branch_address))
@@ -141,7 +168,8 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
     let document={access:'permitted',format:'html',channel:'site',body:page.html,adapter};
     if(verified&&scope.id==='sequatchie-brewery')document={...document,format:'notes',observations:breweryHours(visibleText(page.html))};
     if((verifiedBranch[scope.id]||scope.branch_address)&&!verified&&!branchVerified)document=null;
-    return {status:'permitted',links,branchVerified:branchVerified||verified,html:page.html,document,address};
+    return {status:'permitted',links,branchVerified:branchVerified||verified,html:page.html,document,address,
+      sourceBytes:page.sourceBytes,compacted:page.compacted};
   }
   return {scopeFor,visitor,metrics};
 }

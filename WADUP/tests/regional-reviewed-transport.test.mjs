@@ -1,7 +1,7 @@
 import {collectVenueResearch} from '../lib/fresh-website-research.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {acquireCommunitySource,createReviewedTransport,observeDunlapEvent} from '../scripts/regional-reviewed-transport.mjs';
+import {acquireCommunitySource,collectReviewedWebsiteHtml,createReviewedTransport,observeDunlapEvent} from '../scripts/regional-reviewed-transport.mjs';
 
 const origin='https://www.sequatchie.com';
 const detail=origin+'/2026/12/12/512478/historic-dunlap-cruise-in-16/';
@@ -207,4 +207,33 @@ test('an advertised robots crawl delay holds before any body request',async()=>{
   const result=await transport.visitor(job,policy.url);
   assert.equal(result.reason,'robots_crawl_delay_requires_review');
   assert.deepEqual(urls,['/robots.txt']);
+});
+
+test('approved expanded collection compacts a large HTML page and preserves visible schedule evidence',async()=>{
+ const html='<html><body><script>'+('x'.repeat(720_000))+'</script><!-- Fake concert at 9 PM -->'+
+  '<template><p>Unpublished event</p></template><main><h1>Venue calendar</h1><p>Saturday at 8 PM</p>'+
+  '<a href="/calendar/">See the complete calendar</a><p>10 Bluff View Ave., Chattanooga</p></main></body></html>';
+ await assert.rejects(collectReviewedWebsiteHtml(response(html)),/exceeded/);
+ const compact=await collectReviewedWebsiteHtml(response(html),{expanded:true});
+ assert.equal(compact.sourceBytes,Buffer.byteLength(html));
+ assert.ok(compact.bytes<300);
+ assert.ok(compact.compacted);
+ assert.match(compact.text,/Saturday at 8 PM/);
+ assert.ok(compact.text.includes('href="/calendar/"'));
+ assert.doesNotMatch(compact.text,/Unpublished event|Fake concert|xxxxxx/);
+ await assert.rejects(collectReviewedWebsiteHtml(response('x'.repeat(2*1024*1024+1)),{expanded:true}),/exceeded/);
+ const excessiveMarkup='<script>'+('x'.repeat(530_000))+'</script>'+('<p>one</p>'.repeat(12_001));
+ assert.equal((await collectReviewedWebsiteHtml(response(excessiveMarkup),{expanded:true})).reason,'expanded_markup_limit');
+ assert.equal((await collectReviewedWebsiteHtml(response('<p>'+('x'.repeat(530_000))+'</p>'),{expanded:true})).reason,'compacted_html_limit');
+
+ const receipts=[];
+ const worker=createReviewedTransport({expandedWebsiteHtml:true,client:async(action,data)=>{
+  if(action==='source_scope')return {allowed:true,source:{...policy,branch_address:'10 Bluff View Avenue',locality:'Chattanooga'}};
+  if(action==='source_permit')return {allowed:true,id:data.url};
+  receipts.push(data);return {recorded:true};
+ },fetcher:async url=>url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):response(html)});
+ const acquired=await worker.visitor({...job,role:'website_research'},policy.url);
+ assert.equal(acquired.branchVerified,true);
+ assert.equal(acquired.sourceBytes,Buffer.byteLength(html));
+ assert.equal(receipts.at(-1).bytes,compact.bytes);
 });

@@ -123,7 +123,8 @@ async function main(){
   }
   const execute=pipeline==='regional'?workRegionalOnce:workOnce;
   const client=createWorkerClient({...secret,pipeline});
-  const transport=pipeline==='regional'?createReviewedTransport({client}):null;
+  const expandedWebsiteHtml=responsesAttended&&process.env.WADUP_APPROVED_EXPANDED_WEBSITE_HTML==='1';
+  const transport=pipeline==='regional'?createReviewedTransport({client,expandedWebsiteHtml}):null;
   let interpretWebsite,ledger;
   try{
     if(codexAttended)interpretWebsite=(await import('./website-research-codex.mjs')).interpretWebsiteWithCodex;

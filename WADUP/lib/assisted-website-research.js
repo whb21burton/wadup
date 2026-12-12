@@ -23,11 +23,12 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     const ids=proposal?.blockIds;
     const cited=doc?.blocks&&Array.isArray(ids)&&ids.length>0&&ids.length<=12&&new Set(ids).size===ids.length
       ?ids.map(id=>doc.blocks.get(id)):[];
-    const evidenceText=doc?.blocks
-      ?cited.length&&cited.every((block,index)=>block&&(!index||block.position>cited[index-1]?.position))
-        ?normalize(cited.map(block=>block.text).join(' ')):''
-      :doc?.visibleText;
-    if(!doc||excerpt.length<15||excerpt.length>500||!evidenceText?.includes(excerpt)){
+    if(!doc){rejected.push({index,reason:'unverified_evidence_page'});continue;}
+    if(doc.blocks&&(!cited.length||!cited.every((block,index)=>block&&(!index||block.position>cited[index-1]?.position)))){
+      rejected.push({index,reason:'invalid_evidence_block_ids'});continue;
+    }
+    const evidenceText=doc.blocks?normalize(cited.map(block=>block.text).join(' ')):doc.visibleText;
+    if(excerpt.length<15||excerpt.length>500||!evidenceText.includes(excerpt)){
       rejected.push({index,reason:'unverified_excerpt'});continue;
     }
     if(!proposalTypes.has(observation?.type)){

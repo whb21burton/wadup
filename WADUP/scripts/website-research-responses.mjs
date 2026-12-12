@@ -33,12 +33,12 @@ export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,
   }
   return async function interpret({job,scope,transport,checkedOn,existing}){
     const started=performance.now();
-    const session=createWebsiteResearchSession({job,scope,transport,checkedOn,existing});
+    const session=createWebsiteResearchSession({job,scope,transport,checkedOn,existing,allowCitationCorrection:true});
     const input=[{role:'user',content:websiteResearchPrompt(scope,checkedOn)}];
     const usage={model,requests:0,input:0,output:0,cached:0,written:0,reasoning:0,estimatedNanoUsd:0};
     let providerRejection;
     function finish(reason){
-      return {method,result:reason?null:session.result(),reason,providerRejection,path:session.path(),usage,elapsedMs:Math.round(performance.now()-started)};
+      return {method,result:reason?null:session.result(),reason,providerRejection,path:session.path(),citationFailures:session.citationFailures(),usage,elapsedMs:Math.round(performance.now()-started)};
     }
 
     // One homepage, at most one discovered page, one submission, and bounded recovery turns.

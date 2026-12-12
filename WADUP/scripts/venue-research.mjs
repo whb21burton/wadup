@@ -128,8 +128,8 @@ export function robotsAllows(document,url){
   return matching[0]?.allowed??true;
 }
 
-export async function readBounded(response,remaining){
-  const limit=Math.min(maxBody,remaining);
+export async function readBounded(response,remaining,{bodyLimit=maxBody}={}){
+  const limit=Math.min(bodyLimit,remaining);
   const bytes=Number(response.headers.get('content-length'));
   if(bytes>limit||!response.body){await response.body?.cancel();throw Error('Source was empty or exceeded the allowed size');}
   const reader=response.body.getReader();

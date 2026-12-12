@@ -21,18 +21,20 @@ export const websiteResearchTools = [
       properties:{url:{type:'string'},blockIds:{type:'array',items:{type:'string'}},excerpt:{type:'string'},observation:{type:'object'}}}}},required:['proposals']}},
 ];
 
-export function createWebsiteResearchSession({job,scope,transport,checkedOn,existing=[]}){
+export function createWebsiteResearchSession({job,scope,transport,checkedOn,existing=[],allowCitationCorrection=false}){
   const links=new Map(),pages=new Map(),documents=[],path=[];
   const homepage=new URL(scope.url);
   if(job.role!=='website_research'||homepage.protocol!=='https:'||homepage.origin!==scope.origin)throw Error('A reviewed website research lease is required');
   let result=null,busy=false;
+  const citationFailures=[];
 
   async function open(url){
     if(pages.has(url))return pages.get(url);
     if(path.length>=2)return {status:'held',reason:'page_limit'};
     const page=await transport.visitor(job,url);
     const trace={url,status:page.status,...(page.reason?{reason:page.reason}:{}),
-      ...(Number.isInteger(page.httpStatus)?{httpStatus:page.httpStatus}:{})};
+      ...(Number.isInteger(page.httpStatus)?{httpStatus:page.httpStatus}:{}),
+      ...(Number.isInteger(page.sourceBytes)?{sourceBytes:page.sourceBytes,compacted:page.compacted===true}:{})};
     path.push(trace);
     if(page.status!=='permitted'){
       const response={status:page.status,reason:page.reason};
@@ -87,15 +89,18 @@ export function createWebsiteResearchSession({job,scope,transport,checkedOn,exis
       const venue={id:scope.profile_venue_id??scope.id,timeZone:scope.time_zone,officialHosts:[homepage.hostname],
         ticketHosts:[...new Set([...approvedTickets].map(url=>new URL(url).hostname))],sources:documents.map(({url,channel})=>({url,channel}))};
       const reviewed=reviewAssistedWebsiteProposals({venue,documents,proposals:args.proposals,checkedOn,existing,verifyTicket:ticket=>approvedTickets.has(ticket)});
-      const evidencedPages=new Set(documents.map(document=>document.url));
-      reviewed.rejected=reviewed.rejected.map(rejection=>rejection.reason==='unverified_excerpt'&&
-        !evidencedPages.has(args.proposals[rejection.index]?.url)?{...rejection,reason:'unverified_evidence_page'}:rejection);
+      const fixable=reviewed.rejected.filter(item=>['invalid_evidence_block_ids','unverified_excerpt'].includes(item.reason));
+      if(allowCitationCorrection&&!citationFailures.length&&!reviewed.citations.length&&fixable.length){
+        citationFailures.push(...reviewed.rejected);
+        return {status:'citation_correction_required',rejected:reviewed.rejected,
+          note:'Retry once with the exact page URL, ordered block IDs and verbatim visible excerpt. Remove claims you cannot support.'};
+      }
       result={...reviewed,path:[...path]};
       return {status:reviewed.status,referenced:reviewed.citations.length,rejected:reviewed.rejected.length,
         events:reviewed.findings.events.length,series:reviewed.findings.series.length,holds:reviewed.findings.holds.length};
     }finally{busy=false;}
   }
-  return {call,result:()=>result,path:()=>[...path]};
+  return {call,result:()=>result,path:()=>[...path],citationFailures:()=>[...citationFailures]};
 }
 
 async function serveTools(session){
