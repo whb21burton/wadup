@@ -121,6 +121,11 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
     const links=observedLinks(page.html,url).filter(link=>permittedUrl(scope,link.href));
     const branchVerified=scope.id==='pucketts-chattanooga'&&url.pathname.replace(/\/$/,'')==='/chattanooga'&&
       /2\s+West\s+Aquarium\s+Way/i.test(clean(page.html));
+    if(branchVerified){
+      // The reviewed branch calendar remains usable when the homepage only renders individual cards.
+      const calendar=permittedUrl(scope,new URL('/chattanooga/music',url).href);
+      if(calendar)links.unshift({href:calendar.href,label:'Full music calendar'});
+    }
     const adapter=scope.id==='pucketts-chattanooga'&&/^\/chattanooga\/music\/?$/.test(url.pathname)
       ?'pucketts-chattanooga-calendar':undefined;
     const visible=clean(visibleText(page.html));

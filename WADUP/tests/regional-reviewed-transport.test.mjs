@@ -74,13 +74,14 @@ test('scoped calendar adapter recovers five reference slots from explicit venue-
   const transport=createReviewedTransport({
     client:async(action,data)=>action==='source_scope'?{allowed:true,source:scope}:{allowed:true,id:data.url},
     fetcher:async url=>url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):
-      response(url.href===branch?'<p>2 West Aquarium Way</p><a href="/chattanooga/music">View Full Calendar</a>':fixture),
+      response(url.href===branch?'<p>2 West Aquarium Way</p><a href="/chattanooga/music/alex-christy">Jan 2</a>':fixture),
   });
   const result=await collectVenueResearch({homepage:branch,location:'Chattanooga',allowedOrigins:[origin],maxPages:2,
     checkedOn:'2026-12-11',visit:url=>transport.visitor(job,url),venue:{id:'pucketts-chattanooga',timeZone:'America/New_York',officialHosts:['www.puckettsrestaurant.com']}});
   assert.deepEqual(result.findings.events.map(item=>[item.title,item.date,item.time,item.endInstant,item.ticketUrl]),
     shows.map(([name,day])=>[name.replace('&amp;','&'),'2026-12-'+day,'19:30','2026-12-'+String(Number(day)+1).padStart(2,'0')+'T02:00:00.000Z',null]));
   assert.equal(result.findings.suppressedDuplicates,1);
+  assert.equal(transport.metrics.requests,3);
   assert.equal(result.findings.holds[0].title,'Incomplete');
   const nextDay=await collectVenueResearch({homepage:branch,location:'Chattanooga',allowedOrigins:[origin],maxPages:2,
     checkedOn:'2026-12-12',visit:url=>transport.visitor(job,url),venue:{id:'pucketts-chattanooga',timeZone:'America/New_York',officialHosts:['www.puckettsrestaurant.com']}});
