@@ -105,3 +105,25 @@ test('a scoped website job receives shared strategies without widening permitted
   assert.equal(result.metrics.processed,1);
   assert.deepEqual(calls,[origin+'/',origin+'/faq']);
 });
+
+test('a schedule-required job holds when identity passes but the live body yields no schedule',async()=>{
+  const origin='https://fixture.example';
+  let receipt;
+  const result=await workRegionalOnce({limit:1,readPending:async()=>null,
+    client:async(action,data)=>{
+      if(action==='heartbeat')return ready;
+      if(action==='source_plan')return {planned:true};
+      if(action==='claim')return {job:{lease:id,role:'website_research',input:{sourceScope:'fixture',requireSchedule:true}}};
+      if(action==='finish'){receipt=data.receipt;return {recorded:true};}
+      assert.fail(action);
+    },
+    transport:{metrics:{requests:2,bytes:42},
+      scopeFor:async()=>({id:'fixture',origin,url:origin+'/',label:'Fixture',time_zone:'America/New_York',profile_venue_id:id}),
+      visitor:async()=>({status:'permitted',branchVerified:true,document:{access:'permitted',format:'html',channel:'site',body:'<h2>Live schedule</h2>'}}),
+    },
+    recordPending:async()=>{},clearPending:async()=>{}});
+  assert.equal(result.metrics.held,1);
+  assert.equal(receipt.reason,'no_schedule_extracted');
+  assert.equal(receipt.sourceChecked,true);
+  assert.equal(receipt.events,0);
+});

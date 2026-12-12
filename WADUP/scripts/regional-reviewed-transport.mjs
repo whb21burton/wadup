@@ -116,6 +116,8 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay}){
       robots.set(key,rule);
     }
     if(rule.status!=='missing'&&(rule.status!=='checked'||!robotsAllows(rule.html,url)))return {status:'held',reason:'robots'};
+    // This transport does not implement publisher-specific pacing.
+    if(rule.status==='checked'&&/^\s*crawl-delay\s*:/im.test(rule.html))return {status:'held',reason:'robots_crawl_delay_requires_review'};
     const page=await read(job,url,false);
     if(page.status!=='checked')return page;
     const links=observedLinks(page.html,url).filter(link=>permittedUrl(scope,link.href));

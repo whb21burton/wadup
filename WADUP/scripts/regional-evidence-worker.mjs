@@ -35,9 +35,13 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport){
     });
     const unavailable=trace.paths.find(page=>page.status!=='permitted');
     const renderReview=unavailable?.reason==='empty_visible_page'&&{reason:unavailable.reason,url:unavailable.url,method:'review_public_rendered_page'};
-    return {...websiteReceipt(trace.findings),...(identity?{status:'completed',sourceChecked:true,identity}:{}),
+    const result=websiteReceipt(trace.findings);
+    const hasSchedule=result.events>0||result.series>0||result.reviewed.cancellations.length>0;
+    const emptySchedule=job.input.requireSchedule===true&&!hasSchedule;
+    return {...result,...(identity?{status:'completed',sourceChecked:true,identity}:{}),
       ...(profileSourceVerified?{status:'completed',sourceChecked:true,profileSourceVerified}:{}),
-      ...(renderReview?{recovery:renderReview}:{}),path:trace.paths,browseMs:trace.elapsedMs};
+      ...(renderReview?{recovery:renderReview}:{}),
+      ...(emptySchedule?{status:'held',reason:'no_schedule_extracted'}:{}),path:trace.paths,browseMs:trace.elapsedMs};
   }
   if(job.role!=='website_research'||!job.input?.acquisition)return prepareRegionalReceipt(job);
   if(!visitReviewedPage)return {status:'held',reason:'reviewed_acquisition_transport_required'};

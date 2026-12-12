@@ -23,9 +23,12 @@ export function rankWebsiteLinks({links,location,base,allowedOrigins,lessons=[],
     const isFaq=/\bfaq\b/.test(content);
     const isServiceHours=/\b(?:box office|kitchen|phone|tickets?|holiday)\b/.test(content);
     const venueHours=!isServiceHours && /^(?:hours|business hours|opening hours|operating hours|hours and location|hours location)$/.test(text);
-    // A branch's explicit calendar index is more useful than one event detail.
-    const isCalendarIndex=/\b(?:full calendar|all events|all shows|event calendar|music calendar)\b/.test(text);
-    const scopedScore=isCalendarIndex?110:isCalendar?95:isSpecial?90:isFaq&&approved.has('check_faq')?85:
+    const section=url.pathname.split('/').filter(Boolean).at(-1)??'';
+    const calendarLabel=/^(?:(?:view|see) )?(?:(?:full|upcoming|all) )?(?:(?:live|concert|event|music|entertainment) )?(?:events|shows|concerts|calendar|schedule)(?: (?:calendar|schedule))?$/.test(text);
+    const calendarPath=/^(?:-?events|all-events|shows|concerts|calendar|schedule|music|live-music|(?:concert|music|event|entertainment)-(?:calendar|schedule))$/i.test(section)
+      || /\/(?:events|calendar)\/(?:list|month|week)\/?$/i.test(url.pathname);
+    const venueSpecials=/^(?:all |weekly |daily )?(?:specials|happy hours?)$/.test(text);
+    const scopedScore=calendarLabel||calendarPath?110:venueSpecials?105:isCalendar?95:isSpecial?90:isFaq&&approved.has('check_faq')?85:
       approved.has('check_linked_documents')&&/\.pdf$/i.test(url.pathname)?80:
       approved.has('check_embeds')&&channel==='embedded'?75:venueHours?70:0;
     const score=branchVerified?scopedScore:exact?(approved.has('exact_branch')?120:100):named?80:

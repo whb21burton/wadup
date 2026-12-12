@@ -194,3 +194,17 @@ test('linked profile extraction requires the reviewed street and locality on the
   assert.equal(scoped.address,null);
   assert.equal(scoped.document.access,'permitted');
 });
+
+test('an advertised robots crawl delay holds before any body request',async()=>{
+  const urls=[];
+  const transport=createReviewedTransport({
+    client:async(action,data)=>action==='source_scope'?{allowed:true,source:policy}:{allowed:true,id:data.url},
+    fetcher:async url=>{
+      urls.push(url.pathname);
+      return response('User-agent: *\nAllow: /\nCrawl-delay: 10','text/plain');
+    },
+  });
+  const result=await transport.visitor(job,policy.url);
+  assert.equal(result.reason,'robots_crawl_delay_requires_review');
+  assert.deepEqual(urls,['/robots.txt']);
+});

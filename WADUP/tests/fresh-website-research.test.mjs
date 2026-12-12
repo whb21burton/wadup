@@ -73,3 +73,17 @@ test('a verified branch can reach dining hours without promoting a phone or tick
  assert.deepEqual(reported,[home,hours]);
  assert.deepEqual(result.documents.map(doc=>doc.url),[hours]);
 });
+
+test('bare calendar routes and event-list labels beat dated cards in unfamiliar layouts',async()=>{
+  for(const path of ['/live-music','/events/list','/concert-schedule']){
+    const current=root+'/chattanooga';
+    const trace=await navigateVenueWebsite({homepage:current,location:'Chattanooga',
+      allowedOrigins:[root],maxPages:2,collectAfterBranch:true,
+      visit:async url=>url===current?{status:'permitted',branchVerified:true,links:[
+        {label:'Jan 2',href:'/events/a-show'},
+        {label:'View details',href:'/events/a-second-show'},
+        {label:'See what is on',href:path},
+      ]}:{status:'permitted'}});
+    assert.deepEqual(trace.paths.map(item=>item.url),[current,root+path]);
+  }
+});
