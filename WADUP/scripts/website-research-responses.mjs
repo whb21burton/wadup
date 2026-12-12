@@ -8,6 +8,16 @@ const tools=websiteResearchTools.map(({name,description,inputSchema})=>({
   type:'function',name,description,parameters:inputSchema,strict:name!=='submit_findings',
 }));
 
+async function rejectedRequest(response){
+  let data;
+  try{data=(await response.json())?.error;}catch{}
+  const codes=['invalid_function_parameters','invalid_json_schema','unknown_parameter','unsupported_parameter','invalid_value',
+    'model_not_found','invalid_request_error','missing_required_parameter'];
+  const fields=/^(?:tools(?:\[\d+\]|\.\d+)?(?:\.(?:parameters|strict|type|name))?|input(?:\[\d+\])?|service_tier|tool_choice|reasoning(?:\.effort)?|model|max_output_tokens|store)$/;
+  return {status:response.status,code:codes.includes(data?.code)?data.code:null,
+    field:typeof data?.param==='string'&&fields.test(data.param)?data.param:null};
+}
+
 export async function readProjectKey(stream=process.stdin){
   let secret='';
   for await(const part of stream){
@@ -26,8 +36,9 @@ export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,
     const session=createWebsiteResearchSession({job,scope,transport,checkedOn,existing});
     const input=[{role:'user',content:websiteResearchPrompt(scope,checkedOn)}];
     const usage={model,requests:0,input:0,output:0,cached:0,written:0,reasoning:0,estimatedNanoUsd:0};
+    let providerRejection;
     function finish(reason){
-      return {method,result:reason?null:session.result(),reason,path:session.path(),usage,elapsedMs:Math.round(performance.now()-started)};
+      return {method,result:reason?null:session.result(),reason,providerRejection,path:session.path(),usage,elapsedMs:Math.round(performance.now()-started)};
     }
 
     // One homepage, at most one discovered page, one submission, and bounded recovery turns.
@@ -45,7 +56,7 @@ export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,
         const response=await fetcher(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(60_000),
           headers:{Authorization:`Bearer ${apiKey}`,'OpenAI-Project':projectId,'X-Client-Request-Id':id,'Content-Type':'application/json'},body});
         if(!response.ok){
-          await response.body?.cancel();
+          providerRejection=await rejectedRequest(response);
           return finish(`provider_http_${response.status}`);
         }
         answer=await response.json();

@@ -85,6 +85,7 @@ test('Responses tool loop selects observed links and returns cited private evide
       assert.equal(request.store,false);
       assert.equal(request.parallel_tool_calls,false);
       assert.deepEqual(request.tools.map(tool=>tool.name),['open_homepage','follow_link','submit_findings']);
+      assert.deepEqual(request.tools[0].parameters,{type:'object',properties:{},required:[],additionalProperties:false});
       assert.ok(!options.body.includes(fakeKey));
       if(requests===1){
         assert.ok(!options.body.includes(fixture.calendar));
@@ -122,4 +123,26 @@ test('Emergency Stop prevents the next tool call and a failed provider call leav
   assert.equal((await aborted(fixture)).reason,'unreconciled_inference_request');
   assert.equal((await aborted(fixture)).usage.requests,0);
   assert.equal(requested,2);
+});
+
+test('provider errors expose only redacted diagnostics and manual accounting retains the entire reservation',async t=>{
+  const {ledger,options}=await openFixture(t);
+  let requestId;
+  const rejected=createResponsesInterpreter({apiKey:fakeKey,projectId,ledger,checkActive:async()=>true,fetcher:async(_url,opts)=>{
+    requestId=opts.headers['X-Client-Request-Id'];
+    return new Response(JSON.stringify({error:{code:'invalid_function_parameters',param:'tools[0].parameters',message:fakeKey}}),{status:400});
+  }});
+  const result=await rejected(venueFixture());
+  assert.equal(result.reason,'provider_http_400');
+  assert.deepEqual(result.providerRejection,{status:400,code:'invalid_function_parameters',field:'tools[0].parameters'});
+  assert.ok(!JSON.stringify(result).includes(fakeKey));
+  assert.equal(ledger.check(),'unreconciled_inference_request');
+  ledger.accountForRejectedRequest(requestId);
+  assert.throws(()=>ledger.accountForRejectedRequest(requestId),/No matching/);
+  const later=openInferenceLedger(options);
+  try{
+    const max={input_tokens:1_050_000,input_tokens_details:{cache_write_tokens:1_050_000},output_tokens:4096};
+    for(let i=0;i<6;i++)later.settle(later.reserve().id,max);
+    assert.equal(later.check(),'inference_budget_exhausted');
+  }finally{later.close();}
 });

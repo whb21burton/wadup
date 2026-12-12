@@ -664,4 +664,5 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 
 - [x] Owner confirmed the grant is available. Added an opt-in DEV-only Responses API worker for GPT-6 Luna with existing scoped navigation and private validation, current-user DPAPI key enrollment and a durable $2 testing cap. The proposed $80 ceiling and unattended operation are inactive.
 - [x] Passed offline mocked transport and ledger tests for independent navigation, scoped evidence, concurrency, cap, uncertain spend and Emergency Stop. No actual OpenAI inference or venue requests were made.
-- [ ] Enroll the dedicated restricted project credential, verify real GPT-6 Luna on offline fixtures, then run the three independent live venue sites under the next legitimate website allowance. Follow the [Responses API runbook](WADUP/docs/chattanooga-hybrid-research.md#responses-api-grant-pilot--december-12-2026).
+- [x] Owner enrolled the restricted key. Real GPT-6 Luna independently navigated three offline fixtures and matched all six reference records with six accepted citations and zero duplicates or unsupported findings. No live website requests.
+- [ ] Run three independent live venue sites under the next legitimate website allowance. Follow the [Responses API runbook](WADUP/docs/chattanooga-hybrid-research.md#responses-api-grant-pilot--december-12-2026).

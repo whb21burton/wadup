@@ -20,8 +20,8 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport,interpretW
     if(!scope)return {status:'held',reason:'source_policy_required'};
     const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     if(interpretWebsite){
-      const {result,path,usage,elapsedMs,method='attended_codex',reason}=await interpretWebsite({job,scope,transport,checkedOn});
-      const trace={method,path,browseMs:elapsedMs,modelUsage:usage};
+      const {result,path,usage,elapsedMs,method='attended_codex',reason,providerRejection}=await interpretWebsite({job,scope,transport,checkedOn});
+      const trace={method,path,browseMs:elapsedMs,modelUsage:usage,...(providerRejection?{providerRejection}:{})};
       if(!result)return {...trace,status:'held',reason:reason??'codex_findings_not_submitted'};
       const receipt=websiteReceipt(result.findings);
       // The evidence and model interpretation always stay in the existing private receipt.

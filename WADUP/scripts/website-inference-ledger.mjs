@@ -71,12 +71,23 @@ export function openInferenceLedger({path,projectId,initialize=false,now=Date.no
       if(result.changes!==1)throw Error('Inference reservation could not be reconciled');
       return measured;
     },
+    accountForRejectedRequest(id){
+      if(!/^[0-9a-f-]{36}$/i.test(id??''))throw Error('Supply the reservation ID for the observed HTTP 400');
+      const result=db.prepare('update calls set settled=held, usage_json=? where id=? and settled is null')
+        .run(JSON.stringify({accounting:'full_reserve_consumed',observedHttpStatus:400}),id);
+      if(result.changes!==1)throw Error('No matching unresolved reservation');
+    },
     close(){db.close();},
   };
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const [flag,path,projectId,...extra]=process.argv.slice(2);
-  if(flag!=='--initialize'||!path||!projectId||extra.length)throw Error('Use the local credential enrollment launcher');
-  openInferenceLedger({path,projectId,initialize:true}).close();
+  if(flag==='--account-http-400'&&path&&projectId&&extra.length===1){
+    const ledger=openInferenceLedger({path,projectId});
+    try{ledger.accountForRejectedRequest(extra[0]);}finally{ledger.close();}
+  }else{
+    if(flag!=='--initialize'||!path||!projectId||extra.length)throw Error('Use the local credential enrollment launcher');
+    openInferenceLedger({path,projectId,initialize:true}).close();
+  }
 }
