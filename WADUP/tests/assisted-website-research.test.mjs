@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {researchWebsite} from '../lib/website-research.js';
+import {captureWebsiteEvidence} from '../lib/website-evidence.js';
 import {reviewAssistedWebsiteProposals} from '../lib/assisted-website-research.js';
 
 import {websiteCases} from '../scripts/local-website-benchmark.mjs';
@@ -78,4 +79,49 @@ test('supervised intake rejects unsupported evidence and tickets and deduplicate
   const blocked=reviewAssistedWebsiteProposals({...request,documents:[{...request.documents[0],access:'restricted'}]});
   assert.equal(blocked.citations.length,0);
   assert.deepEqual(slots(blocked.findings),[]);
+});
+
+test('structured assisted evidence requires ordered block citations and protects source identity',()=>{
+  const source='https://venue.example/calendar';
+  const ticket='https://tickets.example/e/holiday-show';
+  const dining='https://tickets.example/e/dining';
+  const venue={id:'venue',timeZone:'America/New_York',officialHosts:['venue.example'],
+    sources:[{url:source,channel:'rendered'}],ticketHosts:['tickets.example']};
+  const observation={type:'event',title:'Holiday Concert',start:'2026-12-19T19:00',sourceId:'holiday',ticket};
+  const proposal={url:source,blockIds:['b1','b2'],excerpt:'Holiday Concert December 19 at 7 PM',observation};
+  const request={venue,checkedOn:'2026-12-12',documents:[{url:source,channel:'rendered',access:'permitted',blocks:[
+    {id:'b1',text:'Holiday Concert'},
+    {id:'b2',text:'December 19 at 7 PM',links:[{url:ticket,text:'Get tickets'},{url:dining,text:'Reserve a table'}]},
+  ]}],proposals:[proposal,
+    {...proposal,blockIds:['b2','b1'],excerpt:'December 19 at 7 PM Holiday Concert'},
+    {...proposal,observation:{...observation,ticket:dining}}]};
+  const reviewed=reviewAssistedWebsiteProposals(request);
+  assert.equal(reviewed.status,'private_review');
+  assert.equal(reviewed.findings.events[0].ticketUrl,ticket);
+  assert.deepEqual(reviewed.rejected.map(entry=>entry.reason),['unverified_excerpt','unverified_ticket_link']);
+  const protectedResult=reviewAssistedWebsiteProposals({...request,existing:[{venueId:'venue',sourceId:'holiday',
+    ownerCorrected:true,title:'Holiday Concert',date:'2026-12-19',time:'19:00'}]});
+  assert.equal(protectedResult.findings.events.length,0);
+  assert.equal(protectedResult.findings.holds[0].reason,'owner_correction');
+});
+
+test('collection retains heading scope, table cells and approved-scheme link context',()=>{
+  const ticket={textContent:'Get tickets',getAttribute:()=>'/events/ticket'};
+  const invalid={textContent:'Other link',getAttribute:()=> 'javascript:void(0)'};
+  const time={textContent:'7 PM',getAttribute:()=> '2026-12-19T19:00:00-05:00'};
+  const node=(tag,textContent,queries={},hidden=false)=>({tagName:tag,textContent,
+    closest:()=>hidden?{}:null,querySelectorAll:key=>queries[key]??[]});
+  const root={querySelectorAll:()=>[
+    node('h1','Venue calendar'), node('h2','December concerts'),
+    node('p','Hidden false event',{},true),
+    node('tr','Special show 7 PM',{'th,td':[node('td','Special show'),node('td','7 PM')],
+      'a[href]':[ticket,invalid],'time[datetime]':[time]}),
+  ]};
+  const result=captureWebsiteEvidence(root,'https://venue.example/calendar/');
+  assert.equal(result.truncated,false);
+  assert.equal(result.blocks.length,3);
+  assert.deepEqual(result.blocks[2],{id:'b3',kind:'tr',text:'Special show | 7 PM',
+    headings:['Venue calendar','December concerts'],cells:['Special show','7 PM'],
+    links:[{text:'Get tickets',url:'https://venue.example/events/ticket'}],
+    times:[{text:'7 PM',datetime:'2026-12-19T19:00:00-05:00'}]});
 });

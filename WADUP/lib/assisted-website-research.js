@@ -9,27 +9,37 @@ const normalize=value=>value.replace(/\s+/g,' ').trim();
 export function reviewAssistedWebsiteProposals({venue,documents,proposals,checkedOn,existing=[]}){
   const permitted=new Map(documents.filter(doc=>doc.access==='permitted'
     &&venue.sources?.some(source=>source.url===doc.url&&source.channel===doc.channel)
-    &&typeof doc.visibleText==='string'&&doc.visibleText.length<=100_000)
-    .map(doc=>[doc.url,{...doc,visibleText:normalize(doc.visibleText)}]));
+    &&(Array.isArray(doc.blocks)?doc.blocks.length<=400:true)
+    &&(typeof doc.visibleText==='string'&&doc.visibleText.length<=100_000 || Array.isArray(doc.blocks)))
+    .map(doc=>[doc.url,{...doc,visibleText:normalize(doc.visibleText??''),
+      blocks:Array.isArray(doc.blocks)?new Map(doc.blocks.map((block,position)=>[block?.id,{...block,position}]).filter(([id,block])=>
+        typeof id==='string'&&typeof block.text==='string'&&block.text.length<=1600)):null}]));
   const grouped=new Map(),citations=[],rejected=[];
 
   for(const [index,proposal] of proposals.slice(0,100).entries()){
     const doc=permitted.get(proposal?.url);
     const excerpt=typeof proposal?.excerpt==='string'?normalize(proposal.excerpt):'';
     const observation=proposal?.observation;
-    if(!doc||excerpt.length<15||excerpt.length>500||!doc.visibleText.includes(excerpt)){
+    const ids=proposal?.blockIds;
+    const cited=doc?.blocks&&Array.isArray(ids)&&ids.length>0&&ids.length<=12&&new Set(ids).size===ids.length
+      ?ids.map(id=>doc.blocks.get(id)):[];
+    const evidenceText=doc?.blocks
+      ?cited.length&&cited.every((block,index)=>block&&(!index||block.position>cited[index-1]?.position))
+        ?normalize(cited.map(block=>block.text).join(' ')):''
+      :doc?.visibleText;
+    if(!doc||excerpt.length<15||excerpt.length>500||!evidenceText?.includes(excerpt)){
       rejected.push({index,reason:'unverified_excerpt'});continue;
     }
     if(!proposalTypes.has(observation?.type)){
       rejected.push({index,reason:'unsupported_observation'});continue;
     }
     const ticket=observation.ticket;
-    if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket))){
+    if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){
       rejected.push({index,reason:'unverified_ticket_link'});continue;
     }
     if(!grouped.has(doc.url))grouped.set(doc.url,{url:doc.url,channel:doc.channel,access:'permitted',format:'notes',observations:[]});
     grouped.get(doc.url).observations.push(observation);
-    citations.push({index,url:doc.url,excerpt,observation});
+    citations.push({index,url:doc.url,excerpt,observation,...(doc.blocks?{blockIds:ids}:{})});
   }
   return {status:privateResult,citations,rejected,findings:researchWebsite({venue,checkedOn,existing,documents:[...grouped.values()]})};
 }
