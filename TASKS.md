@@ -675,3 +675,6 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Expanded supervised window produced three independently verified live operating-hours passes. Kept failed receipts and private diagnostics and verified one large response compacted live. Restored original controls.
 - [x] Identical retained-evidence comparison passed for Luna and Sol under model-specific reservations. The corrected Luna worker remains the live default.
 - [ ] Complete live complex recurrence, ticket, Reflection Riding and Hunter retests in fresh domain windows.
+- [x] Verified private structured monthly and alternate-week recurrence, untimed price and restrictions, upcoming dates, and showtime-specific ticket guards on retained evidence. Operating-hours regressions passed.
+- [x] Ran nine live Luna complex-schedule jobs, with one qualifying pass. Preserved private receipts and restored all original controls.
+- [ ] Validate the two remaining live complex-schedule cases and missing explicit capabilities in a permitted website window before drafting unattended operations.

@@ -255,17 +255,30 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
       if(raw.type==='series'){
         const days=Array.isArray(raw.days)?[...new Set(raw.days.map(x=>String(x).slice(0,3).toLowerCase()))].sort((a,b)=>weekdays.indexOf(a)-weekdays.indexOf(b)):[];
         const start=time(raw.startTime),end=time(raw.endTime),type=raw.kind;
-        if(raw.recurrence!=='weekly'||!seriesTypes.has(type)||days.length===0||days.some(x=>!weekdays.includes(x))||!start||raw.endTime&&!end){
+        const recurrence=raw.recurrence;
+        const monthOrdinals=Array.isArray(raw.monthOrdinals)?[...new Set(raw.monthOrdinals)].sort((a,b)=>a-b):[];
+        const anchorDate=validDate(raw.anchorDate)?raw.anchorDate:null;
+        const offerPrices=Array.isArray(raw.offerPrices)?raw.offerPrices.slice(0,12).flatMap(offer=>{
+          const label=clean(offer?.item,100),value=price(offer);
+          return label&&value?[{item:label,...value}]:[];
+        }):[];
+        const untimedSpecial=type==='special'&&!raw.startTime&&!raw.endTime;
+        if(!['weekly','monthly','alternating_week'].includes(recurrence)||!seriesTypes.has(type)||days.length===0||days.some(x=>!weekdays.includes(x))||
+          recurrence==='monthly'&&(days.length!==1||!monthOrdinals.length||monthOrdinals.some(n=>![-1,1,2,3,4,5].includes(n)))||
+          recurrence!=='monthly'&&monthOrdinals.length||recurrence!=='alternating_week'&&raw.anchorDate||raw.anchorDate&&!anchorDate||
+          !start&&!untimedSpecial||raw.endTime&&!end){
           result.holds.push({title,reason:'schedule_review',route:'schedule_and_deals',evidence});continue;
         }
-        const key=JSON.stringify([type,normalized(title),days,start]);
+        const key=JSON.stringify([type,normalized(title),days,start,recurrence,monthOrdinals,anchorDate]);
         const activityType=raw.activityType==='musical_bingo'||type==='activity'&&/^(singo|musical bingo|music bingo)$/.test(normalized(title))?'musical_bingo':null;
         const discounts=Array.isArray(raw.discounts)?raw.discounts.slice(0,12).map(dealDiscount).filter(Boolean):[];
-        const record={venueId:venue.id,title,kind:type,recurrence:'weekly',days,start,end,endsNextDay:!!end&&end<start,timeZone:venue.timeZone,
+        const record={venueId:venue.id,title,kind:type,recurrence,days,start,end,endsNextDay:!!end&&end<start,timeZone:venue.timeZone,
+          ...(recurrence==='monthly'?{monthOrdinals}:{}),...(recurrence==='alternating_week'?{anchorDate,anchorRequired:!anchorDate}:{}),
+          ...(offerPrices.length?{offerPrices}:{}),
           price:price(raw.price),activityType,discounts,restrictions:clean(raw.restrictions,500)||null,evidence};
         if(repeats.has(key)){
           const previous=repeats.get(key);
-          if(!previous||previous.end!==record.end||JSON.stringify(previous.price)!==JSON.stringify(record.price)||JSON.stringify(previous.discounts)!==JSON.stringify(record.discounts)||previous.restrictions!==record.restrictions){
+          if(!previous||previous.end!==record.end||JSON.stringify(previous.price)!==JSON.stringify(record.price)||JSON.stringify(previous.discounts)!==JSON.stringify(record.discounts)||JSON.stringify(previous.offerPrices)!==JSON.stringify(record.offerPrices)||previous.restrictions!==record.restrictions){
             repeats.set(key,null);
             result.holds.push({title,reason:'conflicting_recurring_series',route:'schedule_and_deals',evidence});
           }else result.suppressedDuplicates++;

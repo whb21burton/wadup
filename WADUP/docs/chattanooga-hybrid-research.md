@@ -260,3 +260,23 @@ Used five claims, ten website requests including robots, ten Luna Responses call
 Verified the offsite attribution guard against the retained market text. Re-ran Luna and GPT-6.2 Sol on identical retained Ruddle evidence without website requests. Both models found two correct hours groups and two closures, with four citations, zero unsupported activities and zero duplicates. Luna took 2.63 seconds and cost approximately $0.000298. Sol took 4.98 seconds and cost approximately $0.006052. The free provider input counts passed before each Sol request. Each Sol inference was guarded by a verified $0.15 reservation for up to 16,384 counted short-context input tokens and 4,096 output tokens. Same evidence, same validator and same $2 ledger. Sol is comparison-only. [Sol pricing](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Free input-token counting](https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens)
 
 DEV is OFF. The original 24/12/3 control and database constraint are restored, all temporary credentials revoked and all roles paused. The resulting ledger has 17 claims, 36 worker website reservations and 49 total when the earlier supervised reads are included. All history is preserved. The $2 ledger accounts for $0.31785421 including the prior conservative $0.30 reserve. No unsettled requests, publication or unattended activation. Reflection Riding and Hunter still require a fresh domain window for their specific live retests.
+
+### December 12 complex-schedule acceptance
+
+Luna stayed the sole live model. Local retained-evidence regression checks preserve first-and-third Saturday as monthly, support explicit alternating weeks with an unstated anchor kept unknown, retain an untimed special’s stated amount and restrictions, and reject crossed or ambiguous showtime tickets. Expired dated events are excluded from current website-agent output. The operating-hours regressions still pass. The retained checks are separate from live acceptance.
+
+| Packet | Live venue | Result |
+| --- | --- | --- |
+| 41 | Massey’s Kitchen | Correct Saturday and Sunday brunch availability, 10 a.m.–2:30 p.m. Eastern. Service hours with no independently verified promotion or entertainment, excluded from the pass count. |
+| 42 | Basecamp | HTTP 403 on the approved menu page. No bypass or retry. |
+| 43 | Chattanooga Zoo | General hours recovered. No ride schedules survived citation review. One repeated hours entry was suppressed. |
+| 44 | Sing It or Wing It | Pass. Weekly Tuesday–Friday karaoke starts at 2 p.m. Eastern, end unknown. Matched the independent official reference. No rejected or duplicate rows. |
+| 45 | Beef ‘O’ Brady’s Ooltewah | Robots gate denied access. No venue body requested. |
+| 46 | Wimpie’s | Homepage received. Exact branch evidence could not be established from the response. |
+| 47 | Fiamma | Homepage received. The retained official Tuesday trivia and draft-offer evidence is on a path outside the current approved scope. No qualifying schedule findings. |
+| 48 | Alan Gold’s | Events page received. The private result did not verify the older cover-price reference or current showtimes. |
+| 49 | Coolidge Park | Civic landing page received. Venue identity gate held the carousel schedule. |
+
+Nine jobs, 17 website requests including robots, 25 Luna calls, 43.69 seconds of model-and-tool time, and 49.18 seconds of worker time. Usage-based inference cost was $0.00733765. One of the three required real complex-schedule cases passed. No operator selected links or gave Luna expected answers. Private diagnostics were retained. The temporary knobs were restored after each batch. DEV is OFF, with zero active roles or workers and publication disabled. The restored ledger retains 26 claims, 53 recorded worker reservations and 66 shared requests including the earlier 13 supervised reads. Individual domain ceilings were preserved.
+
+The remaining known official reference paths for monthly programming, dated music and separate ticketed performances were either consumed at the domain level or unavailable under current source policies. Big Chill, Puckett’s and Hunter had no domain headroom. Reflection Riding and The Woodshop had only one request left and require a fresh robots check and page. Songbirds advertises a crawl delay and remains held by the existing collector. Reassess independent eligible sources for explicit alternate-week entertainment and two separately ticketed showtimes in the next source window. Keep unattended operation off. Draft the operating plan only after the required live coverage passes.

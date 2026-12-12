@@ -151,3 +151,57 @@ test('hours for a named offsite market cannot become an activity of the source v
  assert.equal(result.findings.series.length,0);
  assert.equal(result.rejected[0].reason,'schedule_venue_attribution_unverified');
 });
+
+test('retained Big Chill and Basecamp facts preserve monthly ordinals and exact untimed prices',()=>{
+ const url='https://venue.example/';
+ const venue={id:'venue',label:'Venue',timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}]};
+ const blocks=[
+  {id:'b1',text:'Dinner with the Dolls: 9–11 PM, 18 and up, no cover.',headings:['1ST & 3RD SATURDAY OF THE MONTH']},
+  {id:'b2',text:'Wing Wednesday: wings 99 cents.'},
+  {id:'b3',text:'Tuesday $4 beers with a burger purchase.'},
+  {id:'b4',text:'Demo trivia every other Tuesday 7–9 PM.'},
+ ];
+ const monthly={type:'series',kind:'activity',title:'Dinner with the Dolls',recurrence:'monthly',days:['Saturday'],monthOrdinals:[1,3],startTime:'21:00',endTime:'23:00',restrictions:'18 and up, no cover'};
+ const special={type:'series',kind:'special',title:'Wing Wednesday',recurrence:'weekly',days:['Wednesday'],offerPrices:[{item:'wings',amount:'0.99',currency:'USD'}]};
+ const tuesday={...special,title:'Burger purchase offer',days:['Tuesday'],restrictions:'with a burger purchase',offerPrices:[{item:'beers',amount:'4',currency:'USD'}]};
+ const alternate={type:'series',kind:'trivia',title:'Demo trivia',recurrence:'alternating_week',days:['Tuesday'],startTime:'19:00',endTime:'21:00'};
+ const proposal=(index,observation)=>({url,blockIds:[blocks[index].id],excerpt:blocks[index].text,observation});
+ const result=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-12',documents:[{url,channel:'site',access:'permitted',blocks}],proposals:[
+  proposal(0,monthly),proposal(1,special),proposal(2,tuesday),proposal(3,alternate),proposal(0,{...monthly,monthOrdinals:[1,2]}),
+  proposal(3,{...alternate,anchorDate:'2026-12-22'}),proposal(2,{...tuesday,offerPrices:[{item:'beers',amount:'5',currency:'USD'}]}),
+ ]});
+ const [show,wings,burger,trivia]=result.findings.series;
+ assert.deepEqual(show.monthOrdinals,[1,3]);
+ assert.equal(wings.start,null);
+ assert.equal(wings.end,null);
+ assert.equal(wings.offerPrices[0].lowCents,99);
+ assert.equal(burger.restrictions,'with a burger purchase');
+ assert.equal(burger.offerPrices[0].lowCents,400);
+ assert.equal(trivia.anchorRequired,true);
+ assert.deepEqual(result.rejected.map(item=>item.reason),['unsupported_recurrence_details','unsupported_recurrence_details','unsupported_offer_price']);
+});
+
+test('showtime validation rejects crossed ticket destinations even when both links are cited',()=>{
+ const url='https://venue.example/', first='https://tickets.example/early',last='https://tickets.example/late';
+ const venue={id:'venue',label:'Venue',timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}],ticketHosts:['tickets.example']};
+ const blocks=[{id:'b1',text:'Winter concert December 18 at 6 PM',links:[{text:'Tickets',url:first}]},
+  {id:'b2',text:'Winter concert December 18 at 9 PM',links:[{text:'Tickets',url:last}]}];
+ const observation={type:'event',title:'Winter concert',start:'2026-12-18',startTime:'18:00',ticket:first};
+ const proposal={url,blockIds:['b1','b2'],excerpt:blocks.map(block=>block.text).join(' '),observation};
+ const result=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-12',documents:[{url,access:'permitted',channel:'site',blocks}],proposals:[proposal,
+  {...proposal,observation:{...observation,startTime:'21:00',ticket:last}},{...proposal,observation:{...observation,ticket:last}}]});
+ assert.deepEqual(result.findings.events.map(row=>row.ticketUrl),[first,last]);
+ assert.equal(result.rejected[0].reason,'ticket_showtime_attribution_unverified');
+});
+
+test('expired shows and ambiguous same-block tickets stay out of current private findings',()=>{
+ const url='https://venue.example/', first='https://tickets.example/a',last='https://tickets.example/b';
+ const venue={id:'venue',upcomingOnly:true,timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}],ticketHosts:['tickets.example']};
+ const text='Winter concert December 18 at 6 PM or 9 PM';
+ const proposal={url,blockIds:['b1'],excerpt:text,observation:{type:'event',title:'Winter concert',start:'2026-12-18',startTime:'18:00',ticket:first}};
+ const run=withLabels=>reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-12',documents:[{url,channel:'site',access:'permitted',blocks:[
+  {id:'b1',text,links:[{url:first,text:withLabels?'6 PM Tickets':'Tickets'},{url:last,text:withLabels?'9 PM Tickets':'Tickets'}]},
+ ]}],proposals:[proposal,{...proposal,observation:{...proposal.observation,start:'2026-12-11'}}]});
+ assert.deepEqual(run(false).rejected.map(item=>item.reason),['ticket_showtime_attribution_unverified','expired_showtime']);
+ assert.equal(run(true).findings.events[0].ticketUrl,first);
+});

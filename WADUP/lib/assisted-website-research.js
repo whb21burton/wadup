@@ -5,6 +5,35 @@ const privateResult='private_review';
 const normalize=value=>value.replace(/\s+/g,' ').trim();
 const nonweekly=/\b(?:every other week|every other (?:sun|mon|tues|wednes|thurs|fri|satur)day|of (?:each|the|every) month|once a month|monthly)\b|\b(?:first|second|third|fourth|fifth|last|1st|2nd|3rd|4th|5th)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b/i;
 
+const ordinalValues={first:1,second:2,third:3,fourth:4,fifth:5,last:-1,'1st':1,'2nd':2,'3rd':3,'4th':4,'5th':5};
+const ordinalTerms='first|second|third|fourth|fifth|last|1st|2nd|3rd|4th|5th';
+const dayTerms='Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday';
+const monthlyRule=new RegExp(String.raw`\b((?:${ordinalTerms})(?:(?:\s*(?:,|&|and)\s*)(?:${ordinalTerms}))*)\s+(${dayTerms})\b`,'gi');
+const alternatingRule=new RegExp(String.raw`\b(?:every other (${dayTerms})|every two weeks|every other week|alternating weeks|fortnightly)\b`,'i');
+const weekdayKey=value=>String(value??'').slice(0,3).toLowerCase();
+
+function supportedRecurrence(observation,context){
+  const days=Array.isArray(observation.days)?observation.days.map(weekdayKey):[];
+  if(observation.recurrence==='monthly'){
+    const expected=Array.isArray(observation.monthOrdinals)?[...new Set(observation.monthOrdinals)].sort((a,b)=>a-b):[];
+    return days.length===1&&expected.length>0&&[...context.matchAll(monthlyRule)].some(rule=>{
+      const observed=[...new Set(rule[1].toLowerCase().match(new RegExp(ordinalTerms,'g')).map(key=>ordinalValues[key]))].sort((a,b)=>a-b);
+      return weekdayKey(rule[2])===days[0]&&JSON.stringify(observed)===JSON.stringify(expected);
+    });
+  }
+  const match=context.match(alternatingRule);
+  return Boolean(match&&(!match[1]||days.length===1&&weekdayKey(match[1])===days[0]));
+}
+
+function slotTime(value){
+  const text=String(value??'').trim().replace(/\./g,'').toLowerCase();
+  const clock=text.match(/^(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?$/i);
+  if(!clock)return null;
+  const hour=Number(clock[1]);
+  if(clock[3]&&(hour<1||hour>12)||!clock[3]&&(hour>23||clock[2]===undefined))return null;
+  return String(clock[3]?hour%12+(clock[3]==='pm'?12:0):hour).padStart(2,'0')+':'+(clock[2]??'00');
+}
+
 // The operator supplies permitted visible text and separately generated proposals.
 // A matching excerpt is a review aid, never evidence that the proposed facts are correct.
 export function reviewAssistedWebsiteProposals({venue,documents,proposals,checkedOn,existing=[],verifyTicket}){
@@ -39,6 +68,19 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     if(observation.type==='series'&&observation.recurrence==='weekly'&&nonweekly.test(scheduleContext)){
       rejected.push({index,reason:'nonweekly_evidence_for_weekly_series'});continue;
     }
+    if(observation.type==='series'&&['monthly','alternating_week'].includes(observation.recurrence)&&
+      (!supportedRecurrence(observation,scheduleContext)||observation.anchorDate&&!scheduleContext.includes(observation.anchorDate)&&
+        !cited.some(block=>block.times?.some(time=>time.datetime?.startsWith(observation.anchorDate))))){
+      rejected.push({index,reason:'unsupported_recurrence_details'});continue;
+    }
+    if(Array.isArray(observation.offerPrices)&&observation.offerPrices.some(item=>{
+      const amount=String(item?.amount??'');
+      if(!/^\d{1,5}(?:\.\d{1,2})?$/.test(amount)||typeof item?.item!=='string'||!item.item.trim())return true;
+      const numeric=Number(amount);
+      return !item.item.trim().split(/\s+/).every(word=>excerpt.toLowerCase().includes(word.toLowerCase()))||
+        ![...excerpt.matchAll(/\$\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d)/g)].some(match=>Number(match[1])===numeric)&&
+        ![...excerpt.matchAll(/\b(\d+)\s*(?:¢|cents\b)/gi)].some(match=>Number(match[1])/100===numeric);
+    })){rejected.push({index,reason:'unsupported_offer_price'});continue;}
     if((observation.type==='event'||observation.type==='series'&&observation.kind!=='business_hours')&&doc.blocks){
       const after=[...doc.blocks.values()][cited.at(-1)?.position+1];
       const sameHeading=after&&JSON.stringify(after.headings??[])===JSON.stringify(cited.at(-1)?.headings??[]);
@@ -51,6 +93,21 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     const ticket=observation.ticket;
     if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){
       rejected.push({index,reason:'unverified_ticket_link'});continue;
+    }
+    if(venue.upcomingOnly&&observation.type==='event'&&/^\d{4}-\d{2}-\d{2}/.test(observation.start??'')&&
+      observation.start.slice(0,10)<checkedOn){rejected.push({index,reason:'expired_showtime'});continue;}
+    const ticketLinks=block=>(block.links??[]).filter(link=>/\b(?:tickets?|admission)\b/i.test(link.text));
+    const ticketBlocks=ticket?cited.filter(block=>ticketLinks(block).length):[];
+    if(observation.type==='event'&&new Set(ticketBlocks.flatMap(block=>ticketLinks(block).map(link=>link.url))).size>1){
+      const expected=slotTime(observation.startTime??String(observation.start??'').match(/T(\d{2}:\d{2})/)?.[1]);
+      const matchesTime=value=>[...value.matchAll(/\b\d{1,2}(?::[0-5]\d)?\s*[AP]\.?M\.?/gi)].some(match=>slotTime(match[0])===expected);
+      const slot=ticketBlocks.some(block=>{
+        const links=ticketLinks(block);
+        const selected=links.find(link=>link.url===ticket);
+        return selected&&expected&&(matchesTime(selected.text)||links.length===1&&
+          (matchesTime(block.text)||block.times?.some(value=>value.datetime?.slice(11,16)===expected)));
+      });
+      if(!slot){rejected.push({index,reason:'ticket_showtime_attribution_unverified'});continue;}
     }
     if(ticket&&verifyTicket&&!verifyTicket(ticket)){
       rejected.push({index,reason:'unapproved_ticket_destination'});continue;
