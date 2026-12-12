@@ -125,3 +125,19 @@ test('collection retains heading scope, table cells and approved-scheme link con
     links:[{text:'Get tickets',url:'https://venue.example/events/ticket'}],
     times:[{text:'7 PM',datetime:'2026-12-19T19:00:00-05:00'}]});
 });
+
+test('explicit monthly and alternate-week evidence cannot become a weekly series',()=>{
+  const url='https://venue.example/calendar';
+  const venue={id:'venue',timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}]};
+  const blocks=[
+    {id:'b1',text:'Dinner with the Dolls is 9–11 PM',headings:['1ST & 3RD SATURDAY OF THE MONTH']},
+    {id:'b2',text:'Trivia every other Tuesday from 7 PM to 9 PM'},
+    {id:'b3',text:'Bingo every Monday from 7 PM to 9 PM'},
+  ];
+  const proposals=blocks.map((block,index)=>({url,blockIds:[block.id],excerpt:block.text,
+    observation:{type:'series',kind:'activity',title:['Dinner with the Dolls','Trivia','Bingo'][index],recurrence:'weekly',
+      days:[['Saturday','Tuesday','Monday'][index]],startTime:'19:00',endTime:'21:00'}}));
+  const result=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-12',documents:[{url,channel:'site',access:'permitted',blocks}],proposals});
+  assert.deepEqual(result.findings.series.map(row=>row.title),['Bingo']);
+  assert.deepEqual(result.rejected.map(row=>row.reason),['nonweekly_evidence_for_weekly_series','nonweekly_evidence_for_weekly_series']);
+});

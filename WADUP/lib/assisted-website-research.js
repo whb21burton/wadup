@@ -3,6 +3,7 @@ import {researchWebsite} from './website-research.js';
 const proposalTypes=new Set(['event','series','closed_day','complex']);
 const privateResult='private_review';
 const normalize=value=>value.replace(/\s+/g,' ').trim();
+const nonweekly=/\b(?:every other week|every other (?:sun|mon|tues|wednes|thurs|fri|satur)day|of (?:each|the|every) month|once a month|monthly)\b|\b(?:first|second|third|fourth|fifth|last|1st|2nd|3rd|4th|5th)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b/i;
 
 // The operator supplies permitted visible text and separately generated proposals.
 // A matching excerpt is a review aid, never evidence that the proposed facts are correct.
@@ -33,6 +34,10 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     }
     if(!proposalTypes.has(observation?.type)){
       rejected.push({index,reason:'unsupported_observation'});continue;
+    }
+    const scheduleContext=[evidenceText,...cited.flatMap(block=>Array.isArray(block.headings)?block.headings:[])].join(' ');
+    if(observation.type==='series'&&observation.recurrence==='weekly'&&nonweekly.test(scheduleContext)){
+      rejected.push({index,reason:'nonweekly_evidence_for_weekly_series'});continue;
     }
     const ticket=observation.ticket;
     if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){

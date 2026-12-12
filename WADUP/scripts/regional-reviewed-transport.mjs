@@ -157,7 +157,7 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay,expand
     const adapter=scope.id==='pucketts-chattanooga'&&/^\/chattanooga\/music\/?$/.test(url.pathname)
       ?'pucketts-chattanooga-calendar':undefined;
     const visible=clean(visibleText(page.html));
-    const branchIdentity=value=>' '+value.toLowerCase().replace(/\bsaint\b/g,'st').replace(/\bave\b/g,'avenue')
+    const branchIdentity=value=>' '+value.toLowerCase().replace(/\bsaint\b/g,'st').replace(/\bave\b/g,'avenue').replace(/\brd\b/g,'road')
       .replace(/[.,]/g,' ').replace(/\s+/g,' ').trim()+' ';
     const normalized=branchIdentity(visible);
     const approvedAddress=scope.branch_address&&scope.locality

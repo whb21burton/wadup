@@ -669,4 +669,6 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Ran three supervised live Luna tests under the one-time 48-request DEV approval. Zero passed. Restored the original 24/12/3 controls, revoked the device and left publication and unattended operation OFF. Packet IDs 30–32 contain private receipts.
 - [ ] Retest scope and evidence blockers in a permitted source window before any unattended preparation.
 - [x] Addressed the three live failure paths offline. Selected an approved replacement scope, added opt-in bounded HTML compaction and separated citation rejections with a single correction attempt.
-- [ ] Approve expanded HTML collection for the Reflection Riding acceptance retry. Repeat three live Luna tests when the original source and per-domain budgets renew. Historical Hunter payloads were not retained.
+- [x] Owner approved expanded HTML collection for supervised acceptance. Reflection Riding and Hunter need renewed domain allowance. Historical Hunter payloads were not retained.
+- [x] Completed the second live Luna window using the last three daily claims. No site passed. Restored 24/12/3, worker OFF and zero active credentials. Private packets 33–35 preserve the outcomes.
+- [ ] Retest the recurrence and partial citation corrections once claim and domain allowances renew.

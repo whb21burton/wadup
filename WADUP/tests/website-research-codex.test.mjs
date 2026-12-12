@@ -116,3 +116,20 @@ test('one citation correction can recover an exact excerpt without accepting an 
   await assert.rejects(session.call('submit_findings',{proposals:[good]}));
   assert.equal(options.reads.length,2);
 });
+
+test('partial citation correction keeps the first valid showtime without a repeat fetch',async()=>{
+  const options=scenario(fixtures[0]);
+  const session=createWebsiteResearchSession({...options,allowCitationCorrection:true});
+  const home=await session.call('open_homepage');
+  const page=await session.call('follow_link',{linkId:home.links[1].id});
+  const first=page.blocks.find(block=>block.text.includes('6:30 PM'));
+  const second=page.blocks.find(block=>block.text.includes('9:00 PM'));
+  const proposal=(block,time)=>({url:page.url,blockIds:[block.id],excerpt:block.text,observation:{type:'event',title:'Ribbon Quartet',start:'2026-12-21',startTime:time}});
+  const retry=await session.call('submit_findings',{proposals:[proposal(first,'18:30'),{...proposal(second,'21:00'),blockIds:['b999']}]});
+  assert.equal(retry.status,'citation_correction_required');
+  assert.equal(session.result(),null);
+  await session.call('submit_findings',{proposals:[proposal(second,'21:00')]});
+  assert.deepEqual(session.result().findings.events.map(row=>row.time),['18:30','21:00']);
+  assert.equal(session.result().findings.suppressedDuplicates,0);
+  assert.equal(options.reads.length,2);
+});
