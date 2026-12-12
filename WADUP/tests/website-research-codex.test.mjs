@@ -55,6 +55,10 @@ test('branch mismatch and stopped transport fail closed',async()=>{
   options.scope.branch_shared=true;
   const session=createWebsiteResearchSession(options);
   assert.equal((await session.call('open_homepage')).blocks,undefined);
+  assert.equal(session.path()[0].evidenceHold,'branch_identity_unverified');
+  const summary=await session.call('submit_findings',{proposals:[{url:options.scope.url,blockIds:['b1'],excerpt:'An unsupported example line',observation:{type:'event'}}]});
+  assert.equal(summary.rejected,1);
+  assert.equal(session.result().rejected[0].reason,'unverified_evidence_page');
   const stopped=createWebsiteResearchSession({...options,transport:{visitor:async()=>({status:'held',reason:'worker_stopped'})}});
   assert.equal((await stopped.call('open_homepage')).reason,'worker_stopped');
   assert.equal(stopped.result(),null);

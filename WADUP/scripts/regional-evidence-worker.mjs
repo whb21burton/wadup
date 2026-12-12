@@ -25,7 +25,10 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport,interpretW
       if(!result)return {...trace,status:'held',reason:reason??'codex_findings_not_submitted'};
       const receipt=websiteReceipt(result.findings);
       // The evidence and model interpretation always stay in the existing private receipt.
-      return {...receipt,...trace,status:'held',reason:method==='openai_responses'?'responses_evidence_requires_supervised_validation':'codex_evidence_requires_supervised_validation',
+      const scheduleFound=receipt.events>0||receipt.series>0||receipt.reviewed.cancellations.length>0;
+      const evidenceStatus=method==='openai_responses'?'responses_evidence_requires_supervised_validation':'codex_evidence_requires_supervised_validation';
+      const reviewStatus=job.input.requireSchedule===true&&!scheduleFound?'no_verified_schedule_extracted':evidenceStatus;
+      return {...receipt,...trace,status:'held',reason:reviewStatus,
         citations:result.citations.map(({url,excerpt,blockIds})=>({url,excerpt,blockIds})),rejected:result.rejected};
     }
     const pucketts=scope.id==='pucketts-chattanooga';

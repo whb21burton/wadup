@@ -666,3 +666,5 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Passed offline mocked transport and ledger tests for independent navigation, scoped evidence, concurrency, cap, uncertain spend and Emergency Stop. No actual OpenAI inference or venue requests were made.
 - [x] Owner enrolled the restricted key. Real GPT-6 Luna independently navigated three offline fixtures and matched all six reference records with six accepted citations and zero duplicates or unsupported findings. No live website requests.
 - [ ] Run three independent live venue sites under the next legitimate website allowance. Follow the [Responses API runbook](WADUP/docs/chattanooga-hybrid-research.md#responses-api-grant-pilot--december-12-2026).
+- [x] Ran three supervised live Luna tests under the one-time 48-request DEV approval. Zero passed. Restored the original 24/12/3 controls, revoked the device and left publication and unattended operation OFF. Packet IDs 30–32 contain private receipts.
+- [ ] Retest scope and evidence blockers in a permitted source window before any unattended preparation.
