@@ -3,7 +3,8 @@ export function captureWebsiteEvidence(root, sourceUrl) {
   const source = new URL(sourceUrl);
   if (source.protocol !== 'https:' || source.username || source.password) throw Error('Expected an approved HTTPS source');
   const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
-  const selector = 'h1,h2,h3,h4,h5,h6,p,li,tr,dt,dd,time,a[href]';
+  const selector = 'h1,h2,h3,h4,h5,h6,p,li,tr,dt,dd,time,a[href],address,div,span';
+  const semantic = 'p,li,tr,dt,dd,h1,h2,h3,h4,h5,h6,address';
   const hidden = 'script,style,noscript,template,nav,[hidden],[aria-hidden="true"]';
   const blocks = [];
   const headings = [];
@@ -17,6 +18,7 @@ export function captureWebsiteEvidence(root, sourceUrl) {
     if (tag !== 'tr' && element.closest('tr')) continue;
     if (tag !== 'li' && element.closest('li')) continue;
     if ((tag === 'time' || tag === 'a') && element.closest('p,dt,dd,h1,h2,h3,h4,h5,h6')) continue;
+    if ((tag === 'div' || tag === 'span') && (element.closest(semantic) || Array.from(element.childNodes??[]).some(child=>child.nodeType===1))) continue;
     const cells = tag === 'tr' ? [...element.querySelectorAll('th,td')].map(cell => text(cell.textContent)) : null;
     const value = cells ? cells.join(' | ') : text(element.textContent);
     if (!value) continue;

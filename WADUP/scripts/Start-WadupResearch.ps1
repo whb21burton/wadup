@@ -1,11 +1,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('Enroll','Supervised','Scheduled','PrepareTask','RegionalCodexAttended','EnrollResponses','RegionalResponsesAttended','ResponsesOfflineAcceptance')]
+    [ValidateSet('Enroll','Supervised','Scheduled','PrepareTask','RegionalCodexAttended','EnrollResponses','RegionalResponsesAttended','ResponsesOfflineAcceptance','ResponsesRetainedComparison')]
     [string]$Mode,
     [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'WADUP\VenueResearch'),
     [ValidateRange(1,500)]
-    [int]$Maximum = 100
+    [int]$Maximum = 100,
+    [string]$RetainedEvidencePath
 )
 $ErrorActionPreference = 'Stop'
 $StateDir = [IO.Path]::GetFullPath($StateDir)
@@ -64,6 +65,12 @@ function Invoke-ResearchInference([string]$NodePath, [string]$Entry, [string[]]$
             & $NodePath --no-warnings $Entry @Arguments $inferenceLedger $inference.projectId
         if ($LASTEXITCODE -ne 0) { throw 'The inference process did not complete successfully' }
     } finally { $apiSecret.Dispose() }
+}
+
+if ($Mode -eq 'ResponsesRetainedComparison') {
+    if (-not $RetainedEvidencePath) { throw 'A retained evidence file is required' }
+    Invoke-ResearchInference -NodePath (Get-Command node.exe -ErrorAction Stop).Source -Entry (Join-Path $PSScriptRoot 'compare-retained-website.mjs') -Arguments @($RetainedEvidencePath)
+    return
 }
 
 if ($Mode -eq 'ResponsesOfflineAcceptance') {

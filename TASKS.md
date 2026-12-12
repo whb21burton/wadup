@@ -672,3 +672,6 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Owner approved expanded HTML collection for supervised acceptance. Reflection Riding and Hunter need renewed domain allowance. Historical Hunter payloads were not retained.
 - [x] Completed the second live Luna window using the last three daily claims. No site passed. Restored 24/12/3, worker OFF and zero active credentials. Private packets 33–35 preserve the outcomes.
 - [ ] Retest the recurrence and partial citation corrections once claim and domain allowances renew.
+- [x] Expanded supervised window produced three independently verified live operating-hours passes. Kept failed receipts and private diagnostics and verified one large response compacted live. Restored original controls.
+- [x] Identical retained-evidence comparison passed for Luna and Sol under model-specific reservations. The corrected Luna worker remains the live default.
+- [ ] Complete live complex recurrence, ticket, Reflection Riding and Hunter retests in fresh domain windows.

@@ -39,6 +39,15 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     if(observation.type==='series'&&observation.recurrence==='weekly'&&nonweekly.test(scheduleContext)){
       rejected.push({index,reason:'nonweekly_evidence_for_weekly_series'});continue;
     }
+    if((observation.type==='event'||observation.type==='series'&&observation.kind!=='business_hours')&&doc.blocks){
+      const after=[...doc.blocks.values()][cited.at(-1)?.position+1];
+      const sameHeading=after&&JSON.stringify(after.headings??[])===JSON.stringify(cited.at(-1)?.headings??[]);
+      const locationContext=[scheduleContext,sameHeading?after.text:''].join(' ');
+      const namedLocation=locationContext.match(/\b(?:at|on) (?:the )?([A-Z][\p{L}'’-]*(?: [A-Z][\p{L}'’-]*){0,4} (?:Square|Park|Plaza|Library|Stadium|Arena|Theatre|Theater|Museum))\b/u)?.[1];
+      if(namedLocation&&!normalize(venue.label??'').toLowerCase().includes(namedLocation.toLowerCase())){
+        rejected.push({index,reason:'schedule_venue_attribution_unverified'});continue;
+      }
+    }
     const ticket=observation.ticket;
     if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){
       rejected.push({index,reason:'unverified_ticket_link'});continue;

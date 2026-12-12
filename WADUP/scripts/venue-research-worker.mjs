@@ -133,7 +133,10 @@ async function main(){
       const {openInferenceLedger}=await import('./website-inference-ledger.mjs');
       ledger=openInferenceLedger({path:checkpoint,projectId});
       const {createResponsesInterpreter,readProjectKey}=await import('./website-research-responses.mjs');
-      interpretWebsite=createResponsesInterpreter({apiKey:await readProjectKey(),projectId,ledger,checkActive:async job=>{
+      const diagnosticPath=resolve(folder,'private-website-diagnostics.jsonl');
+      interpretWebsite=createResponsesInterpreter({apiKey:await readProjectKey(),projectId,ledger,
+        recordDiagnostics:changed=>writeFile(diagnosticPath,JSON.stringify(changed)+'\n',{flag:'a',mode:0o600}),
+        checkActive:async job=>{
         const authorization=await client('source_scope',{lease:job.lease});
         return authorization.allowed===true;
       }});

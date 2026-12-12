@@ -237,3 +237,17 @@ test('approved expanded collection compacts a large HTML page and preserves visi
  assert.equal(acquired.sourceBytes,Buffer.byteLength(html));
  assert.equal(receipts.at(-1).bytes,compact.bytes);
 });
+
+test('structured branch evidence requires the reviewed street, locality, and no conflicting address',async()=>{
+ const checked={...policy,branch_address:'10 Bluff View Avenue',locality:'Chattanooga'};
+ const postal=place=>({ '@type':'PostalAddress',streetAddress:'10 Bluff View Ave.',addressLocality:place });
+ const testPage=async addresses=>{
+  const worker=createReviewedTransport({client:async(action,data)=>action==='source_scope'?{allowed:true,source:checked}:{allowed:true,id:data.url},
+   fetcher:async url=>url.pathname==='/robots.txt'?response('User-agent: *\nAllow: /','text/plain'):
+    response('<main><div>Friday 7–9 PM</div></main><script type="application/ld+json">'+JSON.stringify(addresses)+'</script>')});
+  return (await worker.visitor(job,policy.url)).branchVerified;
+ };
+ assert.equal(await testPage([postal('Chattanooga')]),true);
+ assert.equal(await testPage([postal('Chattanooga'),postal('Nashville')]),false);
+ assert.equal(await testPage([postal('Nashville')]),false);
+});

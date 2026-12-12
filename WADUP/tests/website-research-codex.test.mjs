@@ -133,3 +133,19 @@ test('partial citation correction keeps the first valid showtime without a repea
   assert.equal(session.result().findings.suppressedDuplicates,0);
   assert.equal(options.reads.length,2);
 });
+
+test('retained Big Chill ordinal wording in generic schedule markup stays citable but cannot become weekly',async()=>{
+  const options=scenario(fixtures[0]);
+  const html='<h2>1ST &amp; 3RD SATURDAY OF THE MONTH</h2><div>Dinner with the Dolls starts at 9:00 PM</div><div hidden>Unpublished schedule at noon</div>';
+  options.transport.visitor=async()=>({status:'permitted',html,links:[]});
+  const session=createWebsiteResearchSession(options);
+  const page=await session.call('open_homepage');
+  const row=page.blocks.find(item=>item.text.includes('Dinner with the Dolls'));
+  assert.ok(row);
+  assert.ok(!page.blocks.some(item=>item.text.includes('Unpublished')));
+  await session.call('submit_findings',{proposals:[{url:page.url,blockIds:[row.id],excerpt:row.text,
+    observation:{type:'series',recurrence:'weekly',kind:'activity',title:'Dinner with the Dolls',days:['Saturday'],startTime:'21:00'}}]});
+  assert.equal(session.result().rejected[0].reason,'nonweekly_evidence_for_weekly_series');
+  assert.equal(session.diagnostics().pages[0].scheduleBlocks>0,true);
+  assert.equal(session.diagnostics().submissions[0].references[0].blockIds[0],row.id);
+});

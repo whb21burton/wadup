@@ -146,3 +146,23 @@ test('provider errors expose only redacted diagnostics and manual accounting ret
     assert.equal(later.check(),'inference_budget_exhausted');
   }finally{later.close();}
 });
+
+test('Sol runs only on retained comparison after a successful model-specific input count and reservation',async t=>{
+ const {ledger}=await openFixture(t);
+ let requests=0;
+ assert.throws(()=>createResponsesInterpreter({apiKey:fakeKey,projectId,ledger,checkActive:async()=>true,chosenModel:'gpt-6.2-sol'}),/Luna only/);
+ const runner=createResponsesInterpreter({apiKey:fakeKey,projectId,ledger,checkActive:async()=>true,
+  chosenModel:'gpt-6.2-sol',retainedComparison:true,fetcher:async(url,req)=>{
+   requests++;
+   assert.match(req.body,/gpt-6.2-sol/);
+   if(requests===1){assert.ok(url.endsWith('/input_tokens')); assert.equal(ledger.check(),null);return Response.json({input_tokens:1200});}
+   assert.equal(ledger.check(),'unreconciled_inference_request');
+   return Response.json({model:'gpt-6.2-sol',service_tier:'default',status:'completed',usage,
+    output:[{type:'function_call',name:'submit_findings',call_id:'call_submit',arguments:'{"proposals":[]}'}]});
+  }});
+ const result=await runner(venueFixture());
+ assert.equal(result.usage.requests,1);
+ assert.equal(result.usage.tokenCounts,1);
+ assert.equal(result.usage.estimatedNanoUsd,7_770_000);
+ assert.equal(ledger.check(),null);
+});

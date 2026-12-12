@@ -78,6 +78,23 @@ export async function collectReviewedWebsiteHtml(response,{expanded=false}={}){
   return {text,bytes,sourceBytes:body.bytes,compacted:true};
 }
 
+function matchPostalAddress(html,scope,normalize){
+  const addresses=[];
+  for(const block of html.matchAll(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)){
+    if(block[1].length>32_000)continue;
+    let values;
+    try{values=[JSON.parse(block[1])];}catch{continue;}
+    for(let n=0;values.length&&n<160;n++){
+      const value=values.shift();
+      if(!value||typeof value!=='object')continue;
+      if(value['@type']==='PostalAddress'&&typeof value.streetAddress==='string'&&typeof value.addressLocality==='string')addresses.push(value);
+      for(const part of Object.values(value))if(part&&typeof part==='object')values.push(part);
+    }
+  }
+  return addresses.length>0&&addresses.every(address=>normalize(address.streetAddress).includes(normalize(scope.branch_address))&&
+    normalize(address.addressLocality)===normalize(scope.locality));
+}
+
 export function createReviewedTransport({client,fetcher=fetch,pause=delay,expandedWebsiteHtml=false}){
   const scopes=new Map(),robots=new Map(),metrics={requests:0,bytes:0};
   function permittedUrl(scope,value){
@@ -163,8 +180,12 @@ export function createReviewedTransport({client,fetcher=fetch,pause=delay,expand
     const approvedAddress=scope.branch_address&&scope.locality
       &&normalized.includes(branchIdentity(scope.branch_address))
       &&normalized.includes(branchIdentity(scope.locality))?scope.branch_address:null;
+    // Some legitimate locations place their contact address in a PostalAddress
+    // object. Accept a complete reviewed match only with no conflicting address.
+    const officialAddress=(scope.branch_address&&scope.locality&&!approvedAddress)?
+      matchPostalAddress(page.html,scope,branchIdentity):false;
     const address=url.href===scope.url?verifiedBranch[scope.id]?.exec(visible)?.[0]:null;
-    const verified=Boolean(address||approvedAddress);
+    const verified=Boolean(address||approvedAddress||officialAddress);
     let document={access:'permitted',format:'html',channel:'site',body:page.html,adapter};
     if(verified&&scope.id==='sequatchie-brewery')document={...document,format:'notes',observations:breweryHours(visibleText(page.html))};
     if((verifiedBranch[scope.id]||scope.branch_address)&&!verified&&!branchVerified)document=null;

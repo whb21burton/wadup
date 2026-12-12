@@ -141,3 +141,13 @@ test('explicit monthly and alternate-week evidence cannot become a weekly series
   assert.deepEqual(result.findings.series.map(row=>row.title),['Bingo']);
   assert.deepEqual(result.rejected.map(row=>row.reason),['nonweekly_evidence_for_weekly_series','nonweekly_evidence_for_weekly_series']);
 });
+
+test('hours for a named offsite market cannot become an activity of the source venue',()=>{
+ const url='https://venue.example/';
+ const venue={id:'venue',label:"Ruddle's Bread & Book",timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}]};
+ const blocks=[{id:'b1',text:'Every Sunday 11:00 am - 2:00 pm',headings:['Farmers on First']},{id:'b2',text:'on Frist Street Square',headings:['Farmers on First']}];
+ const proposal={url,blockIds:['b1'],excerpt:blocks[0].text,observation:{type:'series',kind:'special',title:'Grocery Market',days:['Sunday'],recurrence:'weekly',startTime:'11:00',endTime:'14:00'}};
+ const result=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-12',documents:[{url,channel:'site',access:'permitted',blocks}],proposals:[proposal]});
+ assert.equal(result.findings.series.length,0);
+ assert.equal(result.rejected[0].reason,'schedule_venue_attribution_unverified');
+});
