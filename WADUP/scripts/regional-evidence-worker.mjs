@@ -20,12 +20,12 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport,interpretW
     if(!scope)return {status:'held',reason:'source_policy_required'};
     const checkedOn=new Intl.DateTimeFormat('en-CA',{timeZone:scope.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     if(interpretWebsite){
-      const {result,path,usage,elapsedMs}=await interpretWebsite({job,scope,transport,checkedOn});
-      const trace={method:'attended_codex',path,browseMs:elapsedMs,modelUsage:usage};
-      if(!result)return {...trace,status:'held',reason:'codex_findings_not_submitted'};
+      const {result,path,usage,elapsedMs,method='attended_codex',reason}=await interpretWebsite({job,scope,transport,checkedOn});
+      const trace={method,path,browseMs:elapsedMs,modelUsage:usage};
+      if(!result)return {...trace,status:'held',reason:reason??'codex_findings_not_submitted'};
       const receipt=websiteReceipt(result.findings);
       // The evidence and model interpretation always stay in the existing private receipt.
-      return {...receipt,...trace,status:'held',reason:'codex_evidence_requires_supervised_validation',
+      return {...receipt,...trace,status:'held',reason:method==='openai_responses'?'responses_evidence_requires_supervised_validation':'codex_evidence_requires_supervised_validation',
         citations:result.citations.map(({url,excerpt,blockIds})=>({url,excerpt,blockIds})),rejected:result.rejected};
     }
     const pucketts=scope.id==='pucketts-chattanooga';
@@ -85,7 +85,7 @@ export function prepareRegionalReceipt(job){
   }
 }
 
-export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,interpretWebsite,restartCheckpoint=false,report=async()=>{}}){
+export async function workRegionalOnce({client,limit,readPending,recordPending,clearPending,visitReviewedPage,transport,interpretWebsite,checkAdmission,restartCheckpoint=false,report=async()=>{}}){
   if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Choose a supervised regional limit from 1 to 100');
   if(interpretWebsite&&(!transport||limit!==1||restartCheckpoint))throw Error('An attended Codex run requires one reviewed lease and no restart checkpoint');
   const elapsed=performance.now(),cpu=process.cpuUsage();
@@ -118,6 +118,8 @@ export async function workRegionalOnce({client,limit,readPending,recordPending,c
 
   const pending=await readPending();
   if(pending&&!await submit(pending,true))return {stopped:true,metrics:finishMetrics()};
+  const blocked=checkAdmission?.();
+  if(blocked)return {stopped:true,reason:blocked,metrics:finishMetrics()};
   if(transport&& (await client('source_plan')).stopped)return {stopped:true,metrics:finishMetrics()};
   while(metrics.processed+metrics.expired<limit){
     const {job,stopped}=await client('claim');

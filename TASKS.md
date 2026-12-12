@@ -659,3 +659,9 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [ ] Use the next legitimate Eastern bucket for live acceptance against three eligible venue sites, with independent references, source limits and no publication. December 12's combined website allowance is exhausted. Verify private receipt replay and stop on the hosted system and return the worker to OFF.
 - [ ] The API grant is account-specific and unverified. The Platform billing screen required sign-in. Verify the actual offer or grant balance in the authenticated billing view before proposing any credentials or a service connection.
 - [x] Found and repaired two preflight defects before any live request. The attended worker now preserves observed, eligible showtime URLs and one-time admission restrictions. The real Codex offline repeat scored 6/6 with exact prices, terms, and distinct links. Both account billing views still require sign-in.
+
+## Website Research Agent with Responses API grant
+
+- [x] Owner confirmed the grant is available. Added an opt-in DEV-only Responses API worker for GPT-6 Luna with existing scoped navigation and private validation, current-user DPAPI key enrollment and a durable $2 testing cap. The proposed $80 ceiling and unattended operation are inactive.
+- [x] Passed offline mocked transport and ledger tests for independent navigation, scoped evidence, concurrency, cap, uncertain spend and Emergency Stop. No actual OpenAI inference or venue requests were made.
+- [ ] Enroll the dedicated restricted project credential, verify real GPT-6 Luna on offline fixtures, then run the three independent live venue sites under the next legitimate website allowance. Follow the [Responses API runbook](WADUP/docs/chattanooga-hybrid-research.md#responses-api-grant-pilot--december-12-2026).

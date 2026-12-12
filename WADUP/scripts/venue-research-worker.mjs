@@ -98,12 +98,16 @@ export async function workOnce({mode,limit,client,readPending,recordPending,clea
 
 async function main(){
   const [flag,workDir,maximum,checkpoint,...extra]=process.argv.slice(2);
-  const mode={'--supervised':'supervised','--scheduled':'scheduled','--regional-supervised':'supervised','--regional-codex-attended':'supervised'}[flag];
+  const mode={'--supervised':'supervised','--scheduled':'scheduled','--regional-supervised':'supervised','--regional-codex-attended':'supervised','--regional-responses-attended':'supervised'}[flag];
   const codexAttended=flag==='--regional-codex-attended';
-  const pipeline=codexAttended||flag==='--regional-supervised'?'regional':'venue';
+  const responsesAttended=flag==='--regional-responses-attended';
+  const attended=codexAttended||responsesAttended;
+  const pipeline=attended||flag==='--regional-supervised'?'regional':'venue';
   const restartCheckpoint=checkpoint==='--restart-checkpoint'&&pipeline==='regional';
-  if(!mode||!workDir||extra.length||(checkpoint&&!restartCheckpoint)||codexAttended&&maximum!==undefined&&maximum!=='1'){
-    throw Error('Usage: node venue-research-worker.mjs --supervised|--scheduled|--regional-supervised|--regional-codex-attended PRIVATE_STATE_DIR [limit] [--restart-checkpoint (regional only)]');
+  const invalidOptions=responsesAttended?maximum!=='1'||!checkpoint||extra.length!==1
+    :extra.length||(checkpoint&&!restartCheckpoint)||codexAttended&&maximum!==undefined&&maximum!=='1';
+  if(!mode||!workDir||invalidOptions){
+    throw Error('Use Start-WadupResearch.ps1 for available worker modes and enrollment');
   }
   const folder=resolve(workDir);
   const prefix=pipeline==='regional'?'regional-':'';
@@ -120,16 +124,30 @@ async function main(){
   const execute=pipeline==='regional'?workRegionalOnce:workOnce;
   const client=createWorkerClient({...secret,pipeline});
   const transport=pipeline==='regional'?createReviewedTransport({client}):null;
-  const interpretWebsite=codexAttended?(await import('./website-research-codex.mjs')).interpretWebsiteWithCodex:undefined;
-  const result=await execute({
-    mode,restartCheckpoint,limit:codexAttended?1:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),client,transport,interpretWebsite,
-    readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
-    clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
-    // Durable evidence is stored server-side. The supervised audit also keeps a local copy.
-    report:mode==='supervised'?entry=>writeFile(archive,JSON.stringify(entry)+'\n',{flag:'a'}):undefined,
-  });
-  await atomic(latest,result);
-  console.log(JSON.stringify(result,null,2));
+  let interpretWebsite,ledger;
+  try{
+    if(codexAttended)interpretWebsite=(await import('./website-research-codex.mjs')).interpretWebsiteWithCodex;
+    if(responsesAttended){
+      const projectId=extra[0];
+      const {openInferenceLedger}=await import('./website-inference-ledger.mjs');
+      ledger=openInferenceLedger({path:checkpoint,projectId});
+      const {createResponsesInterpreter,readProjectKey}=await import('./website-research-responses.mjs');
+      interpretWebsite=createResponsesInterpreter({apiKey:await readProjectKey(),projectId,ledger,checkActive:async job=>{
+        const authorization=await client('source_scope',{lease:job.lease});
+        return authorization.allowed===true;
+      }});
+    }
+    const result=await execute({
+      mode,restartCheckpoint,limit:attended?1:maximum===undefined?(mode==='supervised'?100:500):Number(maximum),
+      client,transport,interpretWebsite,checkAdmission:ledger?.check,
+      readPending:()=>optional(pending),recordPending:receipt=>atomic(pending,receipt),
+      clearPending:()=>unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;}),
+      // Durable evidence is stored server-side. The supervised audit also keeps a local copy.
+      report:mode==='supervised'?entry=>writeFile(archive,JSON.stringify(entry)+'\n',{flag:'a'}):undefined,
+    });
+    await atomic(latest,result);
+    console.log(JSON.stringify(result,null,2));
+  }finally{ledger?.close();}
 }
 
 mainIfDirect();
