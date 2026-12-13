@@ -166,3 +166,33 @@ test('Sol runs only on retained comparison after a successful model-specific inp
  assert.equal(result.usage.estimatedNanoUsd,7_770_000);
  assert.equal(ledger.check(),null);
 });
+
+test('an interrupted correction preserves only the verified first submission',async t=>{
+ const {ledger}=await openFixture(t);
+ const fixture=venueFixture();
+ let requests=0;
+ const interpreter=createResponsesInterpreter({apiKey:fakeKey,projectId,ledger,checkActive:async()=>true,
+   fetcher:async(_url,opts)=>{
+     const request=JSON.parse(opts.body);
+     requests++;
+     if(requests===1)return answer('open_homepage',{});
+     const output=JSON.parse(request.input.at(-1).output);
+     if(requests===2)return answer('follow_link',{linkId:output.links[0].id});
+     if(requests===3){
+       const row=output.blocks[1];
+       const valid={url:output.url,blockIds:[row.id],excerpt:row.text,
+         observation:{type:'event',title:'Cedar Hour',start:'2026-12-19',startTime:'20:00'}};
+       return answer('submit_findings',{proposals:[valid,{...valid,
+         observation:{...valid.observation,title:'Unsupported late show',startTime:'22:00'}}]});
+     }
+     assert.equal(output.status,'citation_correction_required');
+     assert.equal(output.rejected[0].title,'Unsupported late show');
+     return new Response(JSON.stringify({model:'gpt-6-luna',service_tier:'default',status:'incomplete',usage,output:[]}));
+   }});
+ const run=await interpreter(fixture);
+ assert.equal(run.reason,'model_response_incomplete');
+ assert.equal(run.result.status,'private_review');
+ assert.deepEqual(run.result.findings.events.map(event=>event.title),['Cedar Hour']);
+ assert.deepEqual(run.result.rejected.map(item=>item.reason),['unverified_dated_showtime']);
+ assert.equal(ledger.check(),null);
+});

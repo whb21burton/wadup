@@ -2,6 +2,9 @@ import {parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliS
 
 const channels=new Set(['site','calendar','embedded','rendered','pdf','flyer','ticket']);
 const seriesTypes=new Set(['business_hours','live_music','trivia','karaoke','activity','happy_hour','special']);
+const entertainment=new Set(['live_music','trivia','karaoke','activity']);
+const titleEntertainment=title=>/\btrivia\b/i.test(title)?'trivia':/\bkaraoke\b/i.test(title)?'karaoke':
+  /\b(?:live music|concert)\b/i.test(title)?'live_music':'activity';
 const statusNames={eventcancelled:'canceled',eventcanceled:'canceled',canceled:'canceled',cancelled:'canceled',
   eventpostponed:'postponed',postponed:'postponed',eventrescheduled:'rescheduled',rescheduled:'rescheduled',
   eventscheduled:'scheduled',scheduled:'scheduled'};
@@ -269,7 +272,7 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
           !start&&!untimedSpecial||raw.endTime&&!end){
           result.holds.push({title,reason:'schedule_review',route:'schedule_and_deals',evidence});continue;
         }
-        const key=JSON.stringify([type,normalized(title),days,start,recurrence,monthOrdinals,anchorDate]);
+        const key=JSON.stringify([entertainment.has(type)?'entertainment':type,normalized(title),days,start,recurrence,monthOrdinals,anchorDate]);
         const activityType=raw.activityType==='musical_bingo'||type==='activity'&&/^(singo|musical bingo|music bingo)$/.test(normalized(title))?'musical_bingo':null;
         const discounts=Array.isArray(raw.discounts)?raw.discounts.slice(0,12).map(dealDiscount).filter(Boolean):[];
         const record={venueId:venue.id,title,kind:type,recurrence,days,start,end,endsNextDay:!!end&&end<start,timeZone:venue.timeZone,
@@ -281,7 +284,13 @@ export function researchWebsite({venue,documents,checkedOn,existing=[]}){
           if(!previous||previous.end!==record.end||JSON.stringify(previous.price)!==JSON.stringify(record.price)||JSON.stringify(previous.discounts)!==JSON.stringify(record.discounts)||JSON.stringify(previous.offerPrices)!==JSON.stringify(record.offerPrices)||previous.restrictions!==record.restrictions){
             repeats.set(key,null);
             result.holds.push({title,reason:'conflicting_recurring_series',route:'schedule_and_deals',evidence});
-          }else result.suppressedDuplicates++;
+          }else{
+            if(previous.kind!==record.kind){
+              const kind=titleEntertainment(title);
+              repeats.set(key,{...previous,kind,activityType:previous.activityType??record.activityType});
+            }
+            result.suppressedDuplicates++;
+          }
         }else repeats.set(key,record);
         continue;
       }

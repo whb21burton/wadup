@@ -72,6 +72,18 @@ export async function collectReviewedWebsiteHtml(response,{expanded=false}={}){
   }
   const document=htmlParser.parse(body.text,{comment:false,blockTextElements:{script:false,style:false,noscript:false,pre:true}});
   for(const node of document.querySelectorAll('script,style,noscript,template,svg,[hidden],[aria-hidden="true"]'))node.remove();
+  // Heavy styling and application attributes do not carry schedule evidence.
+  // Retain links, time metadata, and visible text inside the original structure.
+  const retainedAttributes=new Set(['href','datetime']);
+  for(const node of document.querySelectorAll('*')){
+    if(/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b/i.test(node.getAttribute('style')??'')){
+      node.remove();
+      continue;
+    }
+    for(const attribute of Object.keys(node.rawAttributes??{})){
+      if(!retainedAttributes.has(attribute.toLowerCase()))node.removeAttribute(attribute);
+    }
+  }
   const text=document.toString();
   const bytes=Buffer.byteLength(text);
   if(bytes>standardBodyBytes)return {reason:'compacted_html_limit',sourceBytes:body.bytes};

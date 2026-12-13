@@ -40,7 +40,11 @@ export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,
     let providerRejection;
     async function finish(reason){
       await recordDiagnostics({packet:job.id,scope:scope.id,checkedOn,path:session.path(),reason,usage,...session.diagnostics()});
-      return {method,result:reason?null:session.result(),reason,providerRejection,path:session.path(),citationFailures:session.citationFailures(),usage,elapsedMs:Math.round(performance.now()-started)};
+      // A failed correction cannot turn an unsupported proposal into an
+      // accepted result, but already validated findings remain private.
+      const partial=reason==='model_response_incomplete'||reason==='model_turn_limit';
+      return {method,result:reason?(partial?session.firstVerified():null):session.result(),reason,providerRejection,
+        path:session.path(),citationFailures:session.citationFailures(),usage,elapsedMs:Math.round(performance.now()-started)};
     }
 
     // One homepage, at most one discovered page, one submission, and bounded recovery turns.

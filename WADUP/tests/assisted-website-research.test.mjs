@@ -205,3 +205,63 @@ test('expired shows and ambiguous same-block tickets stay out of current private
  assert.deepEqual(run(false).rejected.map(item=>item.reason),['ticket_showtime_attribution_unverified','expired_showtime']);
  assert.equal(run(true).findings.events[0].ticketUrl,first);
 });
+
+test('Il Primo half-price wine is a percent and cannot become a $50 discount',()=>{
+ const url='https://primochattanooga.com/northshore-chattanooga-restaurant/';
+ const venue={id:'il',timeZone:'America/New_York',officialHosts:['primochattanooga.com'],sources:[{url,channel:'site'}]};
+ const text='Happy Hour Monday - Friday 4pm to 6pm Half price wineby the glass $5 Draft Beers $5 Well Cocktails';
+ const base={type:'series',kind:'happy_hour',title:'Happy Hour',recurrence:'weekly',days:['mon','tue','wed','thu','fri'],
+  startTime:'16:00',endTime:'18:00',offerPrices:[{item:'Draft Beers',amount:5,currency:'USD'},{item:'Well Cocktails',amount:5,currency:'USD'}]};
+ const proposal=discount=>({url,blockIds:['b1'],excerpt:text,observation:{...base,discounts:[discount]}});
+ const output=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-13',documents:[{url,channel:'site',access:'permitted',blocks:[{id:'b1',text}]}],proposals:[
+  proposal({appliesTo:'wine by the glass',cents:5000}),proposal({appliesTo:'draft beers',percent:50}),
+  proposal({appliesTo:'wine by the glass',percent:50}),proposal({appliesTo:'wine by the glass',percent:40}),
+ ]});
+ assert.deepEqual(output.findings.series[0].discounts,[{appliesTo:'wine by the glass',percent:50}]);
+ assert.deepEqual(output.rejected.map(x=>x.reason),Array(3).fill('unsupported_discount'));
+});
+
+test('monthly performance is deduplicated even when the proposals assign different entertainment types',()=>{
+ const url='https://bigchillchatt.com/events/';
+ const venue={id:'chill',timeZone:'America/New_York',officialHosts:['bigchillchatt.com'],sources:[{url,channel:'site'}]};
+ const text='1st & 3rd Saturday of the month Dinner with the Dolls 9 PM to 11 PM 18 & up. No cover.';
+ const proposal=kind=>({url,blockIds:['b1'],excerpt:text,observation:{type:'series',title:'Dinner with the Dolls',kind,
+  recurrence:'monthly',days:['sat'],monthOrdinals:[1,3],startTime:'21:00',endTime:'23:00',restrictions:'18 & up. No cover.'}});
+ const result=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-13',documents:[
+  {url,channel:'site',access:'permitted',blocks:[{id:'b1',text}]}
+ ],proposals:[proposal('live_music'),proposal('activity')]});
+ assert.equal(result.findings.series.length,1);
+ assert.equal(result.findings.series[0].kind,'activity');
+ assert.equal(result.findings.suppressedDuplicates,1);
+});
+
+test('Hunter date-only listing cannot invent a time; a detailed 2–4 PM range can ground both endpoints',()=>{
+ const url='https://www.huntermuseum.org/events';
+ const venue={id:'hunter',timeZone:'America/New_York',officialHosts:['www.huntermuseum.org'],sources:[{url,channel:'site'}]};
+ const listing='Sunday Studio Sunday, December 13 December 13, 2026';
+ const details='Sunday Studio December 13, 2026 2–4 PM. General admission applies.';
+ const event={type:'event',title:'Sunday Studio',start:'2026-12-13',startTime:'14:00',end:'2026-12-13T16:00'};
+ const make=(id,excerpt,observation=event)=>({url,blockIds:[id],excerpt,observation});
+ const out=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-13',documents:[{url,channel:'site',access:'permitted',
+  blocks:[{id:'b1',text:listing},{id:'b2',text:details}]}],proposals:[
+  make('b1',listing),make('b2',details),make('b2',details,{...event,start:'2026-12-14'}),
+ ]});
+ assert.equal(out.findings.events[0].endInstant,'2026-12-13T21:00:00.000Z');
+ assert.deepEqual(out.rejected.map(x=>x.reason),['unverified_dated_showtime','unverified_dated_showtime']);
+});
+
+test('a sold-out performance stays scheduled and a suggested donation stays out of admission price',()=>{
+ const url='https://venue.example/';
+ const venue={id:'v',timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}]};
+ const title='Sunday program';
+ const text='Sunday program December 20, 2026 at 1:30–3 PM. Suggested $5 donation. Sold out.';
+ const event={type:'event',title,start:'2026-12-20',startTime:'13:30',end:'2026-12-20T15:00'};
+ const make=observation=>({url,excerpt:text,blockIds:['b1'],observation});
+ const out=reviewAssistedWebsiteProposals({venue,checkedOn:'2026-12-13',documents:[{url,access:'permitted',channel:'site',
+  blocks:[{id:'b1',text}]}],proposals:[make({...event,state:'canceled'}),make({...event,price:{amount:5,currency:'USD'}}),
+   make({...event,restrictions:'Suggested $5 donation. Sold out.'})]});
+ assert.equal(out.findings.events[0].status,'scheduled');
+ assert.equal(out.findings.events[0].price,null);
+ assert.equal(out.findings.cancellations.length,0);
+ assert.equal(out.rejected.length,2);
+});

@@ -34,6 +34,73 @@ function slotTime(value){
   return String(clock[3]?hour%12+(clock[3]==='pm'?12:0):hour).padStart(2,'0')+':'+(clock[2]??'00');
 }
 
+const compact=value=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const discountPattern=/\bhalf[\s‑–-]*price\b|\b(\d{1,3})\s*(?:%|percent\b)\s*off\b|\$\s*(\d{1,5}(?:\.\d{1,2})?)\s*off\b|\b(\d{1,6})\s*(?:¢|cents\b)\s*off\b/gi;
+
+function supportedDiscount(discount,excerpt){
+  if(!discount||typeof discount.appliesTo!=='string'||!compact(discount.appliesTo))return false;
+  const {percent,cents}=discount;
+  if((percent===undefined)===(cents===undefined))return false;
+  if(percent!==undefined&&(!Number.isInteger(percent)||percent<=0||percent>100)||
+     cents!==undefined&&(!Number.isInteger(cents)||cents<=0))return false;
+  const offers=[...excerpt.matchAll(discountPattern)];
+  return offers.some((match,index)=>{
+    const observedPercent=match[1]?Number(match[1]):/^half/i.test(match[0])?50:null;
+    const observedCents=match[2]?Math.round(Number(match[2])*100):match[3]?Number(match[3]):null;
+    if(percent!==undefined ? percent!==observedPercent : cents!==observedCents)return false;
+    const end=match.index+match[0].length;
+    const next=offers[index+1]?.index??excerpt.length;
+    const previousEnd=index?offers[index-1].index+offers[index-1][0].length:0;
+    const label=compact(discount.appliesTo);
+    const after=excerpt.slice(end,Math.min(next,end+72)).split(/[$;|\n]/,1)[0];
+    if(compact(after).includes(label))return true;
+    // A preceding label is accepted only when it directly introduces this deal.
+    const before=excerpt.slice(Math.max(previousEnd,match.index-72),match.index).trimEnd();
+    return compact(before).endsWith(label);
+  });
+}
+
+const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function supportsDate(day,excerpt,times,checkedOn){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day??''))return false;
+  if(times.some(time=>time.datetime?.slice(0,10)===day)||excerpt.includes(day))return true;
+  const [year,month,date]=day.split('-').map(Number);
+  const authored=[...excerpt.matchAll(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/gi)];
+  return authored.some(match=>{
+    const expectedYear=match[3]?Number(match[3]):Number(checkedOn.slice(0,4));
+    return months.indexOf(match[1].slice(0,3).toLowerCase())+1===month&&Number(match[2])===date&&expectedYear===year;
+  });
+}
+
+function supportsClock(expected,day,excerpt,times){
+  if(!expected)return false;
+  if(times.some(time=>time.datetime?.slice(0,10)===day&&time.datetime.slice(11,16)===expected&&
+    !/\bdoors?\b/i.test(time.text??'')))return true;
+  const clocks=[...excerpt.matchAll(/\b(?:[01]\d|2[0-3]):[0-5]\d\b(?!\s*[ap]\.?m)|\b\d{1,2}(?::[0-5]\d)?\s*[ap]\.?m\.?/gi)];
+  const shown=clocks.some(match=>{
+    const preceding=excerpt.slice(Math.max(0,match.index-22),match.index);
+    return slotTime(match[0])===expected&&!/\bdoors?(?:\s+open)?\s*(?:at\s*)?[:–-]?\s*$/i.test(preceding);
+  });
+  if(shown)return true;
+  return [...excerpt.matchAll(/\b(\d{1,2}(?::[0-5]\d)?)\s*(?:[-–—]|to)\s*(\d{1,2}(?::[0-5]\d)?)\s*([ap]\.?m\.?)/gi)]
+    .some(match=>!/\bdoors?(?:\s+open)?\s*(?:at\s*)?[:–-]?\s*$/i.test(excerpt.slice(Math.max(0,match.index-22),match.index))&&
+      slotTime(match[1]+match[3])===expected);
+}
+
+function supportedShowtime(observation,excerpt,cited,checkedOn){
+  const day=String(observation.start??'').slice(0,10);
+  const startTime=slotTime(observation.startTime??String(observation.start??'').match(/T(\d{2}:\d{2})/)?.[1]);
+  const times=cited.flatMap(block=>Array.isArray(block.times)?block.times:[]);
+  if(!supportsDate(day,excerpt,times,checkedOn)||!supportsClock(startTime,day,excerpt,times))return false;
+  const state=String(observation.state??'').toLowerCase().match(/cancel+ed|postponed|rescheduled/)?.[0];
+  if(state&&!new RegExp(state==='canceled'||state==='cancelled'?'\\bcancel+ed\\b':'\\b'+state+'\\b','i').test(excerpt))return false;
+  // A donation may be recorded as a term, never as a mandatory admission price.
+  if(observation.price&&/\b(?:suggested|optional|requested)\s+(?:\$\s*\d+(?:\.\d+)?\s+)?donation\b/i.test(excerpt))return false;
+  if(!observation.end)return true;
+  const match=String(observation.end).match(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)/);
+  return Boolean(match&&(match[1]===day||supportsDate(match[1],excerpt,times,checkedOn))&&supportsClock(match[2],match[1],excerpt,times));
+}
+
 // The operator supplies permitted visible text and separately generated proposals.
 // A matching excerpt is a review aid, never evidence that the proposed facts are correct.
 export function reviewAssistedWebsiteProposals({venue,documents,proposals,checkedOn,existing=[],verifyTicket}){
@@ -49,13 +116,13 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
   for(const [index,proposal] of proposals.slice(0,100).entries()){
     const doc=permitted.get(proposal?.url);
     const excerpt=typeof proposal?.excerpt==='string'?normalize(proposal.excerpt):'';
-    const observation=proposal?.observation;
+    let observation=proposal?.observation;
     const ids=proposal?.blockIds;
     const cited=doc?.blocks&&Array.isArray(ids)&&ids.length>0&&ids.length<=12&&new Set(ids).size===ids.length
       ?ids.map(id=>doc.blocks.get(id)):[];
     if(!doc){rejected.push({index,reason:'unverified_evidence_page'});continue;}
     if(doc.blocks&&(!cited.length||!cited.every((block,index)=>block&&(!index||block.position>cited[index-1]?.position)))){
-      rejected.push({index,reason:'invalid_evidence_block_ids'});continue;
+      rejected.push({index,reason:'invalid_evidence_block_ids',blockCount:Array.isArray(ids)?ids.length:0});continue;
     }
     const evidenceText=doc.blocks?normalize(cited.map(block=>block.text).join(' ')):doc.visibleText;
     if(excerpt.length<15||excerpt.length>500||!evidenceText.includes(excerpt)){
@@ -72,6 +139,10 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
       (!supportedRecurrence(observation,scheduleContext)||observation.anchorDate&&!scheduleContext.includes(observation.anchorDate)&&
         !cited.some(block=>block.times?.some(time=>time.datetime?.startsWith(observation.anchorDate))))){
       rejected.push({index,reason:'unsupported_recurrence_details'});continue;
+    }
+    if(observation.discounts!==undefined&&(!Array.isArray(observation.discounts)||
+      observation.discounts.length>12||observation.discounts.some(discount=>!supportedDiscount(discount,excerpt)))){
+      rejected.push({index,reason:'unsupported_discount'});continue;
     }
     if(Array.isArray(observation.offerPrices)&&observation.offerPrices.some(item=>{
       const amount=String(item?.amount??'');
@@ -96,6 +167,9 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     }
     if(venue.upcomingOnly&&observation.type==='event'&&/^\d{4}-\d{2}-\d{2}/.test(observation.start??'')&&
       observation.start.slice(0,10)<checkedOn){rejected.push({index,reason:'expired_showtime'});continue;}
+    if(doc.blocks&&observation.type==='event'&&!supportedShowtime(observation,excerpt,cited,checkedOn)){
+      rejected.push({index,reason:'unverified_dated_showtime'});continue;
+    }
     const ticketLinks=block=>(block.links??[]).filter(link=>/\b(?:tickets?|admission)\b/i.test(link.text));
     const ticketBlocks=ticket?cited.filter(block=>ticketLinks(block).length):[];
     if(observation.type==='event'&&new Set(ticketBlocks.flatMap(block=>ticketLinks(block).map(link=>link.url))).size>1){
@@ -109,8 +183,12 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
       });
       if(!slot){rejected.push({index,reason:'ticket_showtime_attribution_unverified'});continue;}
     }
-    if(ticket&&verifyTicket&&!verifyTicket(ticket)){
-      rejected.push({index,reason:'unapproved_ticket_destination'});continue;
+    if(ticket&&verifyTicket&&!verifyTicket(ticket,observation)){
+      rejected.push({index,reason:'unapproved_ticket_destination'});
+      if(!doc.blocks||observation.type!=='event')continue;
+      // Ground the showtime independently. An unapproved link never follows it.
+      const {ticket:_withheld,...withoutTicket}=observation;
+      observation=withoutTicket;
     }
     if(!grouped.has(doc.url))grouped.set(doc.url,{url:doc.url,channel:doc.channel,access:'permitted',format:'notes',observations:[]});
     grouped.get(doc.url).observations.push(observation);

@@ -251,3 +251,16 @@ test('structured branch evidence requires the reviewed street, locality, and no 
  assert.equal(await testPage([postal('Chattanooga'),postal('Nashville')]),false);
  assert.equal(await testPage([postal('Nashville')]),false);
 });
+
+test('large inline styling is discarded without losing schedule links, times or headings',async()=>{
+ const attr='x'.repeat(140);
+ const noise=('<span class="demo" style="'+attr+'" data-irrelevant="'+attr+'"></span>').repeat(2300);
+ const html='<main><h2>Calendar</h2>'+noise+'<p><time datetime="2026-12-15T17:00:00-05:00">5 PM</time> <a href="/events/observed">Details</a></p></main>';
+ const body=await collectReviewedWebsiteHtml(new Response(html),{expanded:true});
+ assert.ok(body.sourceBytes>512*1024);
+ assert.ok(body.bytes<512*1024);
+ assert.match(body.text,/<h2>Calendar<\/h2>/);
+ assert.match(body.text,/datetime="2026-12-15T17:00:00-05:00"/);
+ assert.match(body.text,/href="\/events\/observed"/);
+ assert.doesNotMatch(body.text,/data-irrelevant|style=/);
+});

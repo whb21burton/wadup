@@ -46,7 +46,7 @@ test('scoped tools deny arbitrary links and keep cited results private',async()=
   assert.equal(session.result().findings.suppressedDuplicates,1);
   assert.equal(session.result().findings.events[0].ticketUrl,'https://www.ticketmaster.com/event/FIRST');
   assert.equal(session.result().findings.events[0].restrictions,'18+ only');
-  assert.equal(session.result().rejected[1].reason,'unapproved_ticket_destination');
+  assert.equal(session.result().rejected[1].reason,'unverified_dated_showtime');
   await assert.rejects(session.call('open_homepage'));
 });
 
@@ -109,7 +109,7 @@ test('one citation correction can recover an exact excerpt without accepting an 
   const retry=await session.call('submit_findings',{proposals:[{...good,blockIds:['b999']}]});
   assert.equal(retry.status,'citation_correction_required');
   assert.equal(session.result(),null);
-  assert.deepEqual(session.citationFailures(),[{index:0,reason:'invalid_evidence_block_ids'}]);
+  assert.deepEqual(session.citationFailures(),[{index:0,reason:'invalid_evidence_block_ids',blockCount:1}]);
   await session.call('submit_findings',{proposals:[good,{...good,excerpt:'No such schedule text here.'}]});
   assert.equal(session.result().findings.events.length,1);
   assert.deepEqual(session.result().rejected,[{index:1,reason:'unverified_excerpt'}]);
@@ -148,4 +148,25 @@ test('retained Big Chill ordinal wording in generic schedule markup stays citabl
   assert.equal(session.result().rejected[0].reason,'nonweekly_evidence_for_weekly_series');
   assert.equal(session.diagnostics().pages[0].scheduleBlocks>0,true);
   assert.equal(session.diagnostics().submissions[0].references[0].blockIds[0],row.id);
+});
+
+test('the retained Woodshop TicketSpice links are limited to their reviewed venue and slots', async()=>{
+ const url='https://thewoodshoplisteningroom.com/';
+ const ticket='https://kickassconcerts.ticketspice.com/cassell-and-stafford-121726';
+ const shared='https://kickassconcerts.ticketspice.com/alvndrchristmas121226';
+ const html='<p>Thomas Cassell and Tim Stafford December 17, 2026. Doors 5PM. Show 6PM. <a href="'+ticket+'">Get Tickets</a></p>'+
+  '<p>A LVNDR Christmas December 13, 2026. Doors 5PM. Show 6PM. <a href="'+shared+'">Get Tickets</a></p>';
+ const session=createWebsiteResearchSession({scope:{id:'woodshop-chattanooga',label:'The Woodshop',url,origin:new URL(url).origin,time_zone:'America/New_York'},
+  transport:{visitor:async()=>({status:'permitted',links:[],html})},job:{role:'website_research'},checkedOn:'2026-12-13'});
+ const page=await session.call('open_homepage');
+ const make=(index,title,start,ticket,startTime='18:00')=>({url,blockIds:[page.blocks[index].id],excerpt:page.blocks[index].text,
+  observation:{type:'event',title,start,startTime,ticket}});
+ await session.call('submit_findings',{proposals:[
+  make(0,'Thomas Cassell and Tim Stafford','2026-12-17',undefined),
+  make(0,'Thomas Cassell and Tim Stafford','2026-12-17',ticket,'17:00'),
+  make(1,'A LVNDR Christmas','2026-12-13',shared),
+ ]});
+ assert.deepEqual(session.result().findings.events.map(e=>e.ticketUrl),[null,ticket]);
+ assert.equal(session.result().citations[0].ticketBlockId,page.blocks[0].id);
+ assert.deepEqual(session.result().rejected.map(e=>e.reason),['unverified_dated_showtime','unapproved_ticket_destination']);
 });

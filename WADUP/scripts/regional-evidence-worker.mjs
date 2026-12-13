@@ -30,7 +30,7 @@ async function acquireRegionalReceipt(job,visitReviewedPage,transport,interpretW
       const evidenceStatus=method==='openai_responses'?'responses_evidence_requires_supervised_validation':'codex_evidence_requires_supervised_validation';
       const reviewStatus=job.input.requireSchedule===true&&!scheduleFound?'no_verified_schedule_extracted':evidenceStatus;
       return {...receipt,...trace,status:'held',reason:reviewStatus,
-        citations:result.citations.map(({url,excerpt,blockIds})=>({url,excerpt,blockIds})),rejected:result.rejected};
+        citations:result.citations.map(({url,excerpt,blockIds,ticketBlockId})=>({url,excerpt,blockIds,...(ticketBlockId?{ticketBlockId}:{})})),rejected:result.rejected};
     }
     const pucketts=scope.id==='pucketts-chattanooga';
     const branchStart=pucketts?new URL('/chattanooga',scope.url).href:scope.url;

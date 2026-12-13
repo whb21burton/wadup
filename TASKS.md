@@ -678,3 +678,9 @@ Preserve WADUP-DEV (abershsbvasnmexgaeje), deployment protection, and the existi
 - [x] Verified private structured monthly and alternate-week recurrence, untimed price and restrictions, upcoming dates, and showtime-specific ticket guards on retained evidence. Operating-hours regressions passed.
 - [x] Ran nine live Luna complex-schedule jobs, with one qualifying pass. Preserved private receipts and restored all original controls.
 - [ ] Validate the two remaining live complex-schedule cases and missing explicit capabilities in a permitted website window before drafting unattended operations.
+
+## December 13 retained Website Research Agent accuracy
+
+- [x] Replayed the daytime diagnostics without fetching venue pages. Added evidence checks for percentage versus cash discounts and dated showtimes, exact venue-and-show bindings for two retained Woodshop links, semantic recurring-activity deduplication, and bounded removal of non-evidence markup. Citation correction identifies rejected titles and retains safe private records if a settled correction fails.
+- [x] Verified original grant and provider safeguards remain in place. Retained evidence and scores are in the WADUP workspace's one-time-acceptance folder. No findings were published.
+- [ ] Confirm the remaining live cases in a permitted window. Hunter's captured listing had dates without times, Reflection Riding's rejected body was not retained, and the offline evidence does not prove complete real-site navigation or readiness for autonomous operation.
