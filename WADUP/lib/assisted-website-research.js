@@ -60,6 +60,44 @@ function supportedDiscount(discount,excerpt){
   });
 }
 
+const hoursDay=String.raw`(?:sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?)`;
+const hoursList=String.raw`${hoursDay}(?:\s*(?:[-–—,/]|\b(?:to|through|thru|and)\b)\s*${hoursDay})*`;
+const hoursClock=String.raw`(?:\d{1,2}(?::[0-5]\d)?\s*[ap]\.?m\.?|(?:[01]\d|2[0-3]):[0-5]\d)`;
+const dayHours=new RegExp(String.raw`\b(${hoursList})\b[\s:|]*(?:from\s+)?(${hoursClock})\s*(?:[-–—]|\bto\b)\s*(${hoursClock})(?![\w:])`,'gi');
+const weekKeys=['sun','mon','tue','wed','thu','fri','sat'];
+
+function explicitHoursDays(label){
+  const words=[...label.matchAll(new RegExp(String.raw`\b${hoursDay}\b`,'gi'))];
+  const days=new Set();
+  for(const [index,word] of words.entries()){
+    const day=weekdayKey(word[0]);
+    const previous=words[index-1];
+    if(previous&&/^\s*(?:[-–—]|to|through|thru)\s*$/i.test(label.slice(previous.index+previous[0].length,word.index))){
+      const end=weekKeys.indexOf(day);
+      for(let cursor=weekKeys.indexOf(weekdayKey(previous[0]));cursor!==end;){
+        cursor=(cursor+1)%7;
+        days.add(weekKeys[cursor]);
+      }
+    }
+    days.add(day);
+  }
+  return days;
+}
+
+function matchesExplicitHours(observation,excerpt){
+  const pairs=[...excerpt.matchAll(dayHours)].map(([,label,open,close])=>({
+    days:explicitHoursDays(label),open:slotTime(open),close:slotTime(close),
+  })).filter(pair=>pair.open&&pair.close);
+  if(!pairs.length)return true;
+  const open=slotTime(observation.startTime),close=slotTime(observation.endTime);
+  return Array.isArray(observation.days)&&observation.days.every(value=>{
+    const stated=pairs.filter(pair=>pair.days.has(weekdayKey(value)));
+    // Leave meal-labelled, seasonal and other unparsed formats on the existing
+    // review path. Reject a claimed time that conflicts with this day's cited range.
+    return !stated.length||stated.some(pair=>pair.open===open&&pair.close===close);
+  });
+}
+
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 function supportsDate(day,excerpt,times,checkedOn){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day??''))return false;
@@ -130,6 +168,9 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     }
     if(!proposalTypes.has(observation?.type)){
       rejected.push({index,reason:'unsupported_observation'});continue;
+    }
+    if(observation.type==='series'&&observation.kind==='business_hours'&&!matchesExplicitHours(observation,evidenceText)){
+      rejected.push({index,reason:'unsupported_business_hours'});continue;
     }
     const scheduleContext=[evidenceText,...cited.flatMap(block=>Array.isArray(block.headings)?block.headings:[])].join(' ');
     if(observation.type==='series'&&observation.recurrence==='weekly'&&nonweekly.test(scheduleContext)){

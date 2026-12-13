@@ -265,3 +265,21 @@ test('a sold-out performance stays scheduled and a suggested donation stays out 
  assert.equal(out.findings.cancellations.length,0);
  assert.equal(out.rejected.length,2);
 });
+
+test('explicit operating hour ranges cannot be borrowed between two cited weekday groups',()=>{
+  const url='https://venue.example/';
+  const venue={id:'venue',timeZone:'America/New_York',officialHosts:['venue.example'],sources:[{url,channel:'site'}]};
+  const blocks=[{id:'b1',text:'Sunday 8:00 am - 2:00 pm'},{id:'b2',text:'Wed - Sat 8:00 am - 4:00 pm'}];
+  const common={type:'series',title:'Business Hours',kind:'business_hours',recurrence:'weekly',startTime:'08:00'};
+  const proposals=[
+    {url,blockIds:['b1','b2'],excerpt:blocks.map(block=>block.text).join(' '),
+      observation:{...common,days:['sun','wed','thu','fri','sat'],endTime:'14:00'}},
+    {url,blockIds:['b1'],excerpt:blocks[0].text,observation:{...common,days:['sun'],endTime:'14:00'}},
+    {url,blockIds:['b2'],excerpt:blocks[1].text,observation:{...common,days:['wed','thu','fri','sat'],endTime:'16:00'}},
+  ];
+  const check=reviewAssistedWebsiteProposals({venue,checkedOn,documents:[{url,channel:'site',access:'permitted',blocks}],proposals});
+  assert.deepEqual(check.rejected,[{index:0,reason:'unsupported_business_hours'}]);
+  assert.deepEqual(check.findings.series.map(({days,end})=>({days,end})),[
+    {days:['sun'],end:'14:00'},{days:['wed','thu','fri','sat'],end:'16:00'},
+  ]);
+});

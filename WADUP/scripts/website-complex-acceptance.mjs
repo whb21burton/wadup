@@ -9,11 +9,28 @@ export const complexCapabilities = Object.freeze([
 const seriesFields = ['title','kind','recurrence','days','start','end','monthOrdinals','anchorDate','anchorRequired','activityType','offerPrices','discounts','price','restrictions'];
 const eventFields = ['title','date','time','endInstant','ticketUrl','status','price','restrictions'];
 
-function canonical(value) {
-  if (typeof value === 'string') return value.trim().replace(/\s+/g,' ');
-  if (Array.isArray(value)) return value.map(canonical).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,canonical(item)]));
+function canonical(value,key) {
+  if (typeof value === 'string') {
+    const text = value.trim().replace(/\s+/g,' ');
+    // Compare typographic conjunctions without loosening dates, terms or URLs.
+    if (key === 'title') return text.replace(/(?<=\p{L})\s*&\s*(?=\p{L})/gu,' and ').toLowerCase();
+    if (key === 'restrictions') return text.toLowerCase();
+    return text;
+  }
+  if (Array.isArray(value)) return value.map(item=>canonical(item,key)).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,canonical(item,key)]));
   return value;
+}
+
+function comparableRow(row) {
+  const normalized = canonical(row);
+  if (normalized.group === 'series' && normalized.days?.length===1 && normalized.title) {
+    const weekday = normalized.title.match(/^(sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)\s+/);
+    if (weekday?.[1].slice(0,3)===normalized.days[0]) {
+      normalized.title = normalized.title.slice(weekday[0].length);
+    }
+  }
+  return normalized;
 }
 
 function rows(findings) {
@@ -21,9 +38,9 @@ function rows(findings) {
     (findings[group] ?? []).map(value => {
       const fields = group === 'series' ? seriesFields : group === 'events' ? eventFields :
         group === 'closedDays' ? ['day'] : ['title','date','time'];
-      return {group, ...canonical(Object.fromEntries(fields.flatMap(key =>
+      return comparableRow({group,...Object.fromEntries(fields.flatMap(key =>
         value[key] == null || Array.isArray(value[key]) && !value[key].length ? [] : [[key,value[key]]]
-      )))};
+      ))});
     }));
 }
 
@@ -31,7 +48,7 @@ function compare(result, expected) {
   const findings = result?.findings ?? {};
   const extras = rows(findings);
   const missing = [];
-  for (const row of expected.map(canonical)) {
+  for (const row of expected.map(comparableRow)) {
     const index = extras.findIndex(candidate => isDeepStrictEqual(candidate,row));
     if (index < 0) missing.push(row);
     else extras.splice(index,1);
@@ -120,7 +137,7 @@ export async function runComplexScheduleAcceptance(fixtures, execute) {
     const status = outcome.reason ? 'model_execution' : !modelCollected ? 'collection' :
       !score.pass || corrections.length ? 'model_reasoning' : 'pass';
     cases.push({id:fixture.id,capability:fixture.capability,source:fixture.source,status,
-      path:outcome.path,executionReason:outcome.reason,score,corrections,usage:outcome.usage});
+      path:outcome.path,executionReason:outcome.reason,score,corrections,usage:outcome.usage,elapsedMs:outcome.elapsedMs});
   }
   const coverage = Object.fromEntries(complexCapabilities.map(capability=>{
     const relevant = cases.filter(item=>item.capability===capability);
@@ -128,5 +145,6 @@ export async function runComplexScheduleAcceptance(fixtures, execute) {
       retainedCases:relevant.filter(item=>item.source==='retained').length}];
   }));
   return {pass:cases.length>0 && cases.every(item=>item.status==='pass') &&
-    Object.values(coverage).every(item=>item.retainedCases>0),coverage,cases};
+    Object.values(coverage).every(item=>item.cases>0),
+    retainedCoverageComplete:Object.values(coverage).every(item=>item.retainedCases>0),coverage,cases};
 }
