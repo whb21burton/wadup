@@ -27,14 +27,14 @@ export async function readProjectKey(stream=process.stdin){
   return secret.trim();
 }
 
-export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,fetcher=fetch,recordDiagnostics=async()=>{},retainedComparison=false,chosenModel=model}){
+export function createResponsesInterpreter({apiKey,projectId,ledger,checkActive,fetcher=fetch,recordDiagnostics=async()=>{},retainedComparison=false,chosenModel=model,diagnosticRetention}){
   if(chosenModel!==model&&!(retainedComparison&&chosenModel===comparisonModel))throw Error('The live worker uses Luna only');
   if(!/^sk-proj-[A-Za-z0-9_-]{20,}$/.test(apiKey??'')||!/^proj_[A-Za-z0-9_-]{8,}$/.test(projectId??'')){
     throw Error('Use the locally enrolled project-scoped key');
   }
   return async function interpret({job,scope,transport,checkedOn,existing}){
     const started=performance.now();
-    const session=createWebsiteResearchSession({job,scope,transport,checkedOn,existing,allowCitationCorrection:true});
+    const session=createWebsiteResearchSession({job,scope,transport,checkedOn,existing,allowCitationCorrection:true,diagnosticRetention});
     const input=[{role:'user',content:websiteResearchPrompt(scope,checkedOn)}];
     const usage={model:chosenModel,requests:0,tokenCounts:0,input:0,output:0,cached:0,written:0,reasoning:0,estimatedNanoUsd:0};
     let providerRejection;

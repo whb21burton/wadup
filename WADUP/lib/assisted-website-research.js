@@ -154,8 +154,10 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     })){rejected.push({index,reason:'unsupported_offer_price'});continue;}
     if((observation.type==='event'||observation.type==='series'&&observation.kind!=='business_hours')&&doc.blocks){
       const after=[...doc.blocks.values()][cited.at(-1)?.position+1];
-      const sameHeading=after&&JSON.stringify(after.headings??[])===JSON.stringify(cited.at(-1)?.headings??[]);
-      const locationContext=[scheduleContext,sameHeading?after.text:''].join(' ');
+      const headings=cited.at(-1)?.headings??[];
+      const locationContinuation=after&&
+        JSON.stringify(after.headings??[])===JSON.stringify(headings)&&/^(?:at|on)\s/i.test(after.text);
+      const locationContext=[scheduleContext,locationContinuation?after.text:''].join(' ');
       const namedLocation=locationContext.match(/\b(?:at|on) (?:the )?([A-Z][\p{L}'’-]*(?: [A-Z][\p{L}'’-]*){0,4} (?:Square|Park|Plaza|Library|Stadium|Arena|Theatre|Theater|Museum))\b/u)?.[1];
       if(namedLocation&&!normalize(venue.label??'').toLowerCase().includes(namedLocation.toLowerCase())){
         rejected.push({index,reason:'schedule_venue_attribution_unverified'});continue;

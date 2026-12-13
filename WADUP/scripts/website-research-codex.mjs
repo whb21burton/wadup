@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import htmlParser from 'next/dist/compiled/node-html-parser/index.js';
 import { captureWebsiteEvidence } from '../lib/website-evidence.js';
 import { reviewAssistedWebsiteProposals } from '../lib/assisted-website-research.js';
+import { createPrivateDiagnosticCapture } from './website-private-diagnostics.mjs';
 import { observedLinks } from './regional-reviewed-transport.mjs';
 import { officialTicketLink, reviewedRecurringTicket } from '../lib/ticket-quality.js';
 
@@ -70,7 +71,7 @@ export const websiteResearchTools = [
       properties:{url:{type:'string'},blockIds:{type:'array',items:{type:'string'}},excerpt:{type:'string'},observation:{type:'object'}}}}},required:['proposals']}},
 ];
 
-export function createWebsiteResearchSession({job,scope,transport,checkedOn,existing=[],allowCitationCorrection=false}){
+export function createWebsiteResearchSession({job,scope,transport,checkedOn,existing=[],allowCitationCorrection=false,diagnosticRetention}){
   const links=new Map(),pages=new Map(),documents=[],path=[];
   const homepage=new URL(scope.url);
   if(job.role!=='website_research'||homepage.protocol!=='https:'||homepage.origin!==scope.origin)throw Error('A reviewed website research lease is required');
@@ -78,6 +79,7 @@ export function createWebsiteResearchSession({job,scope,transport,checkedOn,exis
   const citationFailures=[];
   let retainedProposals=[];
   const submissions=[];
+  const privateCapture=createPrivateDiagnosticCapture(diagnosticRetention);
 
   async function open(url){
     if(pages.has(url))return pages.get(url);
@@ -148,6 +150,7 @@ export function createWebsiteResearchSession({job,scope,transport,checkedOn,exis
           url:documents.some(document=>document.url===proposal?.url)?proposal.url:null,
           blockIds:Array.isArray(proposal?.blockIds)?proposal.blockIds.filter(id=>/^b[0-9]{1,3}$/.test(id)).slice(0,12):[],
         }))});
+      privateCapture.submission({documents,submitted:args.proposals,validated:new Set(additions.slice(0,100-retainedProposals.length)),proposed:proposals,reviewed});
       attachReviewedDatedTickets(scope,documents,reviewed);
       const fixable=reviewed.rejected.some(item=>['invalid_evidence_block_ids','unverified_excerpt','nonweekly_evidence_for_weekly_series','schedule_venue_attribution_unverified','unsupported_recurrence_details','unsupported_offer_price','unsupported_discount','unverified_dated_showtime','ticket_showtime_attribution_unverified','unapproved_ticket_destination'].includes(item.reason));
       if(allowCitationCorrection&&!citationFailures.length&&fixable){
@@ -169,18 +172,8 @@ export function createWebsiteResearchSession({job,scope,transport,checkedOn,exis
   return {call,result:()=>result,firstVerified:()=>firstVerified,path:()=>[...path],citationFailures:()=>[...citationFailures],diagnostics:()=>({
     pages:documents.map(document=>{
       const relevant=document.blocks.filter(block=>block.times?.length||scheduleMarker.test(block.text));
-      // Keep a small schedule-focused excerpt for debugging under the existing
-      // private evidence policy. Never retain an inaccessible response body.
-      let total=0;
-      const samples=[];
-      for(const block of relevant){
-        const text=block.text.split(/\s+/).slice(0,22).join(' ').slice(0,180);
-        total+=text.length;
-        if(samples.length>=8||total>900)break;
-        samples.push({id:block.id,text,...(block.kind==='time'&&block.times?.length?{times:block.times.slice(0,2)}:{})});
-      }
-      return {url:document.url,evidenceBlocks:document.blocks.length,scheduleBlocks:relevant.length,truncated:document.truncated,samples};
-    }),submissions:[...submissions],
+      return {url:document.url,evidenceBlocks:document.blocks.length,scheduleBlocks:relevant.length,truncated:document.truncated};
+    }),submissions:[...submissions],privateEvidence:privateCapture.result(),
   })};
 }
 

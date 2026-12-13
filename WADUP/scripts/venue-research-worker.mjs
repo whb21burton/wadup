@@ -1,5 +1,7 @@
-import {readFile,writeFile,rename,unlink} from 'node:fs/promises';
+import {readFile,writeFile,rename,unlink,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {diagnosticRetentionPolicy} from './website-private-diagnostics.mjs';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {performance} from 'node:perf_hooks';
@@ -134,8 +136,22 @@ async function main(){
       ledger=openInferenceLedger({path:checkpoint,projectId});
       const {createResponsesInterpreter,readProjectKey}=await import('./website-research-responses.mjs');
       const diagnosticPath=resolve(folder,'private-website-diagnostics.jsonl');
+      const diagnosticFolderEntries=await readdir(folder,{withFileTypes:true});
+      for(const entry of diagnosticFolderEntries){
+        const expiry=entry.isFile()&&entry.name.match(/^private-website-evidence-(\d{13})-[\da-f-]{36}\.json$/i);
+        if(expiry&&Number(expiry[1])<=Date.now())await unlink(resolve(folder,entry.name));
+      }
       interpretWebsite=createResponsesInterpreter({apiKey:await readProjectKey(),projectId,ledger,
-        recordDiagnostics:changed=>writeFile(diagnosticPath,JSON.stringify(changed)+'\n',{flag:'a',mode:0o600}),
+        diagnosticRetention:diagnosticRetentionPolicy(process.env.WADUP_WEBSITE_DIAGNOSTIC_RETENTION),
+        recordDiagnostics:async ({privateEvidence,...summary})=>{
+          if(privateEvidence?.attempts.length){
+            const expiry=Date.parse(privateEvidence.expiresAt);
+            const target=resolve(folder,'private-website-evidence-'+expiry+'-'+randomUUID()+'.json');
+            await writeFile(target,JSON.stringify({packet:summary.packet,scope:summary.scope,...privateEvidence})+'\n',{flag:'wx',mode:0o600});
+          }
+          const retention=privateEvidence&&{omitted:privateEvidence.omitted,withheld:privateEvidence.withheld,stored:privateEvidence.attempts.length};
+          await writeFile(diagnosticPath,JSON.stringify({...summary,retention})+'\n',{flag:'a',mode:0o600});
+        },
         checkActive:async job=>{
         const authorization=await client('source_scope',{lease:job.lease});
         return authorization.allowed===true;
