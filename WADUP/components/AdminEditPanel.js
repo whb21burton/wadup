@@ -11,6 +11,7 @@ import ScheduleRepeatPattern from './ScheduleRepeatPattern';
 // which only makes sense in this map-embedded context.
 import { useEffect, useId, useRef, useState } from 'react';
 import { EMOJI_OPTIONS, formatTime, venueCategories, venueSubcategories } from '../lib/data';
+import { ACTIVITY_SUBCATEGORIES } from '../lib/experience-categories';
 
 // Deliberately not sourced from lib/data's CATEGORY_CHIPS — that list's
 // Bars & Nightlife chip uses id 'bars' for the map's chip-filter UI, but a
@@ -21,7 +22,7 @@ const PANEL_CATEGORIES = [
   { id: 'nightlife',  label: '🍸 Bars & Nightlife' },
   { id: 'restaurant', label: '🍔 Restaurants' },
   { id: 'sports',     label: '🏟️ Sports' },
-  { id: 'outdoors',   label: '🌳 Outdoors' },
+
   { id: 'activities', label: '🎳 Activities' },
 ];
 
@@ -57,17 +58,7 @@ const SUBCATEGORY_OPTIONS = {
     'Tennis', 'Golf', 'Racing', 'MMA/Boxing', 'Rugby',
     'Volleyball', 'Swimming', 'Track & Field', 'Multi-Sport',
   ],
-  outdoors: [
-    'Park', 'Hiking Trail', 'Nature Preserve', 'Waterfront', 'Beach',
-    'Campground', 'Rock Climbing', 'Kayaking', 'Rafting', 'Disc Golf',
-    'Bike Trail', 'Dog Park', 'Botanical Garden', 'Arboretum', 'Greenway',
-  ],
-  activities: [
-    'Bowling', 'Top Golf', 'Mini Golf', 'Escape Room', 'Axe Throwing',
-    'Go Karts', 'Laser Tag', 'Trampoline Park', 'Arcade', 'Billiards',
-    'Batting Cage', 'Rock Climbing Gym', 'Painting Class', 'Cooking Class',
-    'Virtual Reality', 'Board Game Cafe', 'Bingo Hall', 'Casino',
-  ],
+  activities: ACTIVITY_SUBCATEGORIES.map(item=>item.id),
 };
 
 export default function AdminEditPanel({

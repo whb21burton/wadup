@@ -1,5 +1,6 @@
 import {CATEGORY_CHIPS,CATEGORY_LABELS,EMOJI_OPTIONS} from './data.js';
 import {researchWebsite} from './website-research.js';
+import {discoveryExcluded} from './experience-categories.js';
 
 const canonical=value=>String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const siteUrl=value=>{
@@ -22,7 +23,7 @@ export function pointInTerritory(coords,bounds){
     coords.lat>=bounds.south&&coords.lat<bounds.north&&coords.lng>=bounds.west&&coords.lng<bounds.east;
 }
 
-const categories=new Set(Object.keys(CATEGORY_LABELS));
+const categories=new Set(Object.keys(CATEGORY_LABELS).filter(category=>category!=='outdoors'));
 const labelsByCategory = Object.fromEntries(CATEGORY_CHIPS.map(chip=>[
   chip.id==='bars'?'nightlife':chip.id,new Set((chip.subcategories??[]).map(sub=>typeof sub==='string'?sub:sub.id??sub.label)),
 ]));
@@ -38,12 +39,19 @@ export function rehearseRegionalRole(role,input){
       (canonical(venue.address)&&canonical(venue.address)===canonical(row.address)&&canonical(venue.name)===canonical(row.name)))){
       return planned('held','existing_venue');
     }
+    if(discoveryExcluded(venue))return planned('held','excluded_activity_type');
     const eligibility=chainEligibility(venue.chain);
     return planned(eligibility==='allow'?'review':'held','chain_'+eligibility,{venue});
   }
   if(role==='categorization'){
     if(input.ownerCategory)return planned('held','owner_category',{category:input.ownerCategory});
     const {category,subcategory,emoji}=input;
+    if(discoveryExcluded({name:input.name,category,subcategory,type:input.type}))return planned('held','excluded_activity_type');
+    if(category==='must-see'&&!subcategory){
+      const sourceUrl=siteUrl(input.sourceUrl);
+      const reason=String(input.reason??'').trim().slice(0,500);
+      return planned('held','must_see_admin_review',{category,subcategory:null,sourceUrl:input.permissionVerified?sourceUrl:null,reviewReason:reason||null});
+    }
     if(!categories.has(category)||(subcategory&&!labelsByCategory[category]?.has(subcategory))||(emoji&&!EMOJI_OPTIONS.includes(emoji))){
       return planned('held','category_approval_required',{category,subcategory});
     }

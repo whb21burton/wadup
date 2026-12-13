@@ -20,7 +20,7 @@ const researchOptions=[
   ['completed','Research completed'],['validated','Validated findings'],
   ['published','Published findings'],['held','Conflicting or held'],
 ];
-const categoryLabels={restaurant:'Restaurants',nightlife:'Bars & Nightlife',activities:'Activities',outdoors:'Outdoors',events:'Events'};
+const categoryLabels={restaurant:'Restaurants',nightlife:'Bars & Nightlife',activities:'Activities','must-see':'Must-See',events:'Events'};
 const categoriesFor=row=>row.categories?.length?Array.from(new Set([row.category,...row.categories].filter(Boolean))):[row.category].filter(Boolean);
 const cityKey=row=>[row.city,row.state].filter(Boolean).join(', ')||'Unknown city';
 const pageSize=40;

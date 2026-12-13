@@ -36,7 +36,7 @@ export default function BrowseVenues() {
 
     const groups = {};
     filtered.forEach(v => {
-      const key = v.category || 'other';
+      const key = v.category==='outdoors' ? 'other' : (v.category || 'other');
       (groups[key] = groups[key] || []).push(v);
     });
     return groups;
@@ -50,7 +50,7 @@ export default function BrowseVenues() {
     <>
       <Head>
         <title>Browse Venues — WadUp</title>
-        <meta name="description" content="Browse bars, nightlife, outdoors, and activities on WadUp." />
+        <meta name="description" content="Browse restaurants, bars and nightlife, activities, and Must-See destinations on WadUp." />
       </Head>
 
       <div className="browse-page">
@@ -76,7 +76,7 @@ export default function BrowseVenues() {
         ) : (
           categoryOrder.map(cat => (
             <div key={cat} className="browse-group">
-              <h2 className="browse-group-title">{CATEGORY_LABELS[cat] || cat}</h2>
+              <h2 className="browse-group-title">{CATEGORY_LABELS[cat] || (cat==='other'?'Other venues':cat)}</h2>
               <div className="browse-grid">
                 {grouped[cat].map(v => (
                   <Link key={v.id} href={claimMode?`/business?claim=${v.id}`:`/venue/${v.id}`} className="browse-card">

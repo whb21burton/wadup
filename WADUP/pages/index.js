@@ -9,7 +9,7 @@ import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds} from '../lib/event-icons';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../lib/data';
 import { getLiveTrendingVenueIds, getBestRated, getScheduleTrendingVenues } from '../lib/rankings';
 import { supabase } from '../lib/supabase';
+import { experienceOptions, rankExperiences } from '../lib/experience-categories';
 import { getAdminRole } from '../lib/admin';
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
@@ -110,7 +111,12 @@ const ACTIVITY_ICONS = [
 ];
 function activityIcon(v) {
   const terms = [v.subcategory, ...(v.subcategories || [])].filter(Boolean).join(' ');
-  return ACTIVITY_ICONS.find(([re]) => re.test(terms))?.[1] || '🎳';
+  if (/\brock climbing\b/i.test(terms)) return '🧗';
+  if (/\b(hiking|scenic spots|kayaking|whitewater rafting)\b/i.test(terms)) {
+    return /\bscenic spots\b/i.test(terms) ? '🌄' : outdoorIcon(v);
+  }
+  if (/\barts & crafts\b/i.test(terms)) return '🎨';
+  return ACTIVITY_ICONS.find(([re]) => re.test(terms))?.[1] || (/\bgames & experiences\b/i.test(terms)?'🎮':'🎳');
 }
 function outdoorIcon(v) {
   const terms = [v.subcategory, ...(v.subcategories || [])].filter(Boolean).join(' ');
@@ -329,7 +335,7 @@ export default function WadUp() {
 
   const [userPos,        setUserPos]        = useState({lat:35.0456, lng:-85.3096});
   const [activeChip,     setActiveChip]     = useState('wadup');
-  const [hasMustSeeInView, setHasMustSeeInView] = useState(false);
+
   const [activeDate,     setActiveDate]     = useState(null);
   const [days,setDays] = useState([]);
   // filterPins reads these refs, not the state above, so it always sees the
@@ -731,13 +737,7 @@ export default function WadUp() {
     const map = mapObj.current;
     if (!map) return;
     const bounds = map.getBounds();
-    // Hide Must-See outside areas with an actual eligible attraction.
-    const mustSeeVisible = !!bounds && venuesRef.current.some(v =>
-      v.live && !v.is_hidden && venueMatchesChip('must-see', v) &&
-      Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)) &&
-      bounds.contains(new window.google.maps.LatLng(Number(v.lat), Number(v.lng)))
-    );
-    setHasMustSeeInView(prev => prev === mustSeeVisible ? prev : mustSeeVisible);
+
     const chip = activeCategoryRef.current;
     const selected = [chip];
 
@@ -753,6 +753,9 @@ export default function WadUp() {
     const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
+    const activityFilters = activeSubcategoryRef.current.activities || [];
+    const experienceRanked = chip==='activities' || chip==='must-see';
+    const experienceScope = chip==='must-see' ? 'must-see' : chip==='activities' && activityFilters.length===1 ? activityFilters[0] : null;
     const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
     const inViewport = profileDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
       const count = v[ratingScope+'_rater_count'];
@@ -777,6 +780,8 @@ export default function WadUp() {
       const upcoming = withEvent.filter(v => !v._isLive)
         .sort((a, b) => selected[0] === 'wadup' ? String(a._todayEvent?.start_time || '').localeCompare(String(b._todayEvent?.start_time || '')) : (a.event_rank ?? 999) - (b.event_rank ?? 999));
       ranked = [...live, ...upcoming].map((v, i) => ({ ...v, _areaRank: i + 1 }));
+    } else if (experienceRanked) {
+      ranked = rankExperiences(inViewport,experienceScope);
     } else if (profileDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
       const ranks = expertRanksRef.current;
       ranked = inViewport.map(v=>({...v,_areaRank:ranks.get(v.id) ?? null}));
@@ -851,6 +856,8 @@ export default function WadUp() {
       const upcomingTM = tmInBounds.filter(ev => !isTMEventLiveNow(ev));
       combined = [...liveVenues, ...liveTM, ...upcomingVenues, ...upcomingTM]
         .map((item, i) => ({ ...item, _areaRank: i + 1 }));
+    } else if (experienceRanked) {
+      combined = ranked.map(v => ({...v,_type:'venue',_experienceScore:v.experienceScores?.[experienceScope]?.score}));
     } else {
       combined = [...ranked.map(v => ({ ...v, _type: 'venue' })), ...tmInBounds]
         .map((item, i) => ({ ...item, _areaRank: i + 1 }));
@@ -858,7 +865,8 @@ export default function WadUp() {
     // The WADUP opening view has no ranking; legacy ranking state is only used by other features.
     if (chip !== 'wadup') {
       const seen = new Set();
-      setTopRanked(combined.filter(item => { const key = item._type + ':' + item.id; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 10));
+      const distinct=combined.filter(item => { const key = item._type + ':' + item.id; if (seen.has(key)) return false; seen.add(key); return true; });
+      setTopRanked(experienceRanked ? distinct : distinct.slice(0,10));
     }
   }, []);
 
@@ -2201,6 +2209,23 @@ export default function WadUp() {
     }
   },[]);
 
+  const attachExperienceScores = async (venues, signal) => {
+    const targets=venues.filter(venue=>experienceOptions(venue).length);
+    for(let start=0;start<targets.length;start+=400){
+      const batch=targets.slice(start,start+400);
+      let query=supabase.rpc('wadup_experience_rankings',{venue_ids:batch.map(venue=>venue.id)});
+      if(signal)query=query.abortSignal(signal);
+      const {data,error}=await query;
+      if(error)continue;
+      const entries=new Map(batch.map(venue=>[venue.id,venue]));
+      for(const {venue_id,scope,score,raters} of data || []){
+        const venue=entries.get(venue_id);
+        if(venue)(venue.experienceScores ||= {})[scope]={score,raters};
+      }
+    }
+    return venues;
+  };
+
   const loadVenueViewport = useCallback(async (force=false) => {
     const map=mapObj.current;
     const visible=viewportDimensions(map?.getBounds());
@@ -2225,7 +2250,8 @@ export default function WadUp() {
       },controller.signal);
       if(controller.signal.aborted||mapObj.current!==map)return;
       const rankedInput=rows.sort((a,b)=>a.id.localeCompare(b.id));
-      const next=dedupeNearbyVenues(rankedInput.map(venue=>({...venue,live:true})));
+      const next=await attachExperienceScores(dedupeNearbyVenues(rankedInput.map(venue=>({...venue,live:true}))),controller.signal);
+      if(controller.signal.aborted||mapObj.current!==map)return;
       const nextIds=new Set(next.map(venue=>venue.id));
       const selected=map.__wadupSelectedVenueId;
       if(!force&&selected&&!nextIds.has(selected)){
@@ -2280,7 +2306,7 @@ export default function WadUp() {
         return;
       }
 
-      venuesRef.current = dedupeNearbyVenues(data.map(v => ({ ...v, live: true })));
+      venuesRef.current = await attachExperienceScores(dedupeNearbyVenues(data.map(v => ({ ...v, live: true }))));
       setFeedRevision(v => v + 1);
     }
 
@@ -2829,6 +2855,7 @@ export default function WadUp() {
     }
     activeCategoryRef.current = catId;
     setActiveChip(catId);
+    setActiveSubcategory(activeSubcategoryRef.current[catId] || []);
     setOpenDropdown(null);
     filterPins();
   };
@@ -2989,7 +3016,7 @@ export default function WadUp() {
 
   const renderMobileChips = () => (
     <div className="chips" role="group" aria-label="Map categories">
-      {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => (
+      {CATEGORY_CHIPS.map(c => (
         <div key={c.id} className={`chip mobile-category-chip${activeChip===c.id?' active':''}`}>
           <button type="button" className="mobile-category-label" aria-pressed={activeChip===c.id}
             onClick={()=>onMobileCategoryClick(c.id)}>{c.label}</button>
@@ -3008,7 +3035,7 @@ export default function WadUp() {
   const renderDesktopCategoryList = () => (
     <div className="sidebar-categories">
       <div className="cat-list">
-        {CATEGORY_CHIPS.filter(c => c.id !== 'must-see' || hasMustSeeInView || activeChip === 'must-see').map(c => {
+        {CATEGORY_CHIPS.map(c => {
           const hasSubcats = c.subcategories?.length > 0;
           const isActive = activeChip === c.id;
           const isOpen = openDropdown === c.id;
@@ -3028,7 +3055,9 @@ export default function WadUp() {
               </button>
               {hasSubcats && (
                 <div className={`subcat-list${isOpen ? ' open' : ''}`}>
-                  {c.subcategories.map(sub => (
+                  {(c.groups || [{id:c.id,subcategories:c.subcategories}]).map(group=><Fragment key={group.id}>
+                  {group.label&&<strong className="activity-subcategory-heading">{group.label}</strong>}
+                  {group.subcategories.map(sub => (
                     <button
                       type="button"
                       key={sub.id}
@@ -3039,7 +3068,7 @@ export default function WadUp() {
                     >
                       {sub.label}
                     </button>
-                  ))}
+                  ))}</Fragment>)}
                 </div>
               )}
             </div>
@@ -3165,7 +3194,7 @@ export default function WadUp() {
     ) : topRanked.map((item) => {
       const rank = item._areaRank;
       const medal = rank === 1 ? '👑' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
-      const rowClass = `t-item rank-${rank <= 3 ? rank : 'other'}`;
+      const rowClass = `t-item rank-${rank && rank <= 3 ? rank : 'other'}`;
 
       if (item._type === 'tm') {
         const icon = item.cat === 'sports' ? (item.sportEmoji || '🏟️') : '🎟️';
@@ -3174,7 +3203,7 @@ export default function WadUp() {
           : 'Date TBD';
         return (
           <div key={item.id} className={rowClass} onClick={() => flyTo(item.lng, item.lat)}>
-            <div className="t-rank">{medal} #{rank}</div>
+            {rank!=null&&<div className="t-rank">{medal} #{rank}</div>}
             <div className="t-icon">{icon}</div>
             <div className="t-info">
               <div className="t-name">{item.name}</div>
@@ -3186,12 +3215,14 @@ export default function WadUp() {
 
       return (
         <div key={item.id} className={rowClass} onClick={() => flyTo(item.lng, item.lat)}>
-          <div className="t-rank">{medal} #{rank}</div>
+          {rank!=null&&<div className="t-rank">{medal} #{rank}</div>}
           <div className="t-icon">{venueEmoji(item)}</div>
           <div className="t-info">
             <div className="t-name">{item.name}</div>
           </div>
-          {(item.weighted_rating_count || 0) > 0 && <div className="t-rating">⭐ {(item.weighted_rating || 0).toFixed(1)}/10</div>}
+          {activeChip==='activities'||activeChip==='must-see' ?
+            (item._experienceScore!=null&&<div className="t-rating">⭐ {Number(item._experienceScore).toFixed(1)}/10</div>) :
+            ((item.weighted_rating_count || 0) > 0 && <div className="t-rating">⭐ {(item.weighted_rating || 0).toFixed(1)}/10</div>)}
         </div>
       );
     })
@@ -3215,11 +3246,11 @@ export default function WadUp() {
       <div className="panel-header">
         <div className="panel-title">
           <div className="panel-title-dot" />
-          🏆 Top 10
+          {activeChip==='must-see'?'⭐ Must-See rankings':activeChip==='activities'?'🏆 Activities':'🏆 Top 10'}
         </div>
         <div className="panel-radius">
-          {activeSubcategory
-            ? CATEGORY_CHIPS.find(c => c.id === activeChip)?.subcategories.find(s => s.id === activeSubcategory)?.label
+          {activeSubcategory.length===1
+            ? CATEGORY_CHIPS.find(c => c.id === activeChip)?.subcategories.find(s => s.id === activeSubcategory[0])?.label
             : CATEGORY_CHIPS.find(c => c.id === activeChip)?.label || 'All'}
         </div>
       </div>
@@ -3494,9 +3525,11 @@ export default function WadUp() {
                   <button type="button" className="mobile-popover-close" aria-label="Close subcategories" onClick={()=>{setMobileDropdown(null);mobileArrow.current?.focus();}}>✕</button>
                 </div>
                 <div className="mobile-subcategory-list">
-                  {mobileCategory.subcategories.map(sub=><button type="button" key={sub.id} className={`chip${(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)?' active':''}`}
+                  {(mobileCategory.groups || [{id:mobileCategory.id,subcategories:mobileCategory.subcategories}]).map(group=><Fragment key={group.id}>
+                    {group.label&&<strong className="activity-subcategory-heading">{group.label}</strong>}
+                    {group.subcategories.map(sub=><button type="button" key={sub.id} className={`chip${(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)?' active':''}`}
                     aria-pressed={(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)}
-                    onClick={event=>onSubcategoryClick(mobileCategory.id,sub.id,event)}>{sub.label}</button>)}
+                    onClick={event=>onSubcategoryClick(mobileCategory.id,sub.id,event)}>{sub.label}</button>)}</Fragment>)}
                 </div>
               </section>}
             </div>

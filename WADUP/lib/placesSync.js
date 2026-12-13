@@ -26,6 +26,8 @@
 // venues that would otherwise get crowded out by one city-wide search.
 // Flag this to whoever's paying the Google Cloud bill before running it
 // often.
+import { activityTypeFromSource, discoveryExcluded } from './experience-categories';
+
 export const SEARCH_CENTERS = [
   { lat: 35.0456, lng: -85.3096, radius: 15000 }, // Downtown Chattanooga
   { lat: 35.0456, lng: -85.3096, radius: 8000 },  // Inner downtown, tighter search
@@ -94,18 +96,14 @@ export const SEARCH_GROUPS = [
   { types: ['athletic_field'],         wadupCat: 'activities' },
   { types: ['sports_club'],            wadupCat: 'activities' },
 
-  // Outdoors
-  { types: ['park'],                   wadupCat: 'outdoors' },
-  { types: ['national_park'],          wadupCat: 'outdoors' },
-  { types: ['hiking_area'],            wadupCat: 'outdoors' },
-  { types: ['campground'],             wadupCat: 'outdoors' },
-  { types: ['boat_rental'],            wadupCat: 'outdoors' },
-  { types: ['kayaking_area'],          wadupCat: 'outdoors' },
-  { types: ['rock_climbing'],          wadupCat: 'outdoors' },
+  // Outdoor activities with a specific approved experience.
+  { types: ['hiking_area'],            wadupCat: 'activities' },
+  { types: ['kayaking_area'],          wadupCat: 'activities' },
+  { types: ['rock_climbing'],          wadupCat: 'activities' },
 
   // Activities
   { types: ['bowling_alley'],          wadupCat: 'activities' },
-  { types: ['golf_course'],            wadupCat: 'activities' },
+
   { types: ['miniature_golf_course'],  wadupCat: 'activities' },
   { types: ['amusement_center'],       wadupCat: 'activities' },
   { types: ['escape_room'],            wadupCat: 'activities' },
@@ -198,7 +196,7 @@ export const BLOCKED_PRIMARY_TYPES = [
 ];
 
 export function isBlockedPrimaryType(primaryType) {
-  return !!primaryType && BLOCKED_PRIMARY_TYPES.includes(primaryType);
+  return !!primaryType && (BLOCKED_PRIMARY_TYPES.includes(primaryType)||discoveryExcluded({type:primaryType}));
 }
 
 // 'reviews' is deliberately NOT requested here — Places API (New) only
@@ -291,7 +289,8 @@ export function mapPlaceToRow(place, wadupCat) {
     // column — sending one 500s the entire sync. A row inserted with just the
     // scalar is fine: venueSubcategories() in lib/data.js falls back to it
     // whenever the array is empty.
-    subcategory: place.primaryType ? place.primaryType.replace(/_/g, ' ') : null,
+    subcategory: wadupCat==='activities' ? activityTypeFromSource(place.primaryType) :
+      place.primaryType ? place.primaryType.replace(/_/g, ' ') : null,
     google_rating: place.rating ?? null,
     google_review_count: place.userRatingCount ?? null,
     cover_photo_url: photoName ? `/api/places/photo?ref=${encodeURIComponent(photoName)}&maxWidth=800` : null,

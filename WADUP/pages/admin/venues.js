@@ -3,14 +3,15 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { supabase } from '../../lib/supabase';
 import { getAdminRole, isSuperAdmin } from '../../lib/admin';
-import { EMOJI_OPTIONS, venueCategories } from '../../lib/data';
+import { EMOJI_OPTIONS, venueCategories, venueSubcategories } from '../../lib/data';
+import { ACTIVITY_SUBCATEGORIES } from '../../lib/experience-categories';
 import AdminSidebar from '../../components/AdminSidebar';
 import {profileDevelopmentEnabled} from '../../lib/social-development';
 import ManageFoodSpecialties from '../../components/ManageFoodSpecialties';
 
 const CATEGORY_TEXT = {
   nightlife: 'Nightlife', restaurant: 'Restaurant', events: 'Events',
-  sports: 'Sports', outdoors: 'Outdoors', activities: 'Activities',
+  sports: 'Sports', activities: 'Activities', 'must-see': 'Must-See',
 };
 const CATEGORY_ICON = {
   nightlife: '🍸', restaurant: '🍔', events: '🎵', sports: '🏟️', outdoors: '🌳', activities: '🎳',
@@ -20,7 +21,7 @@ const CATEGORY_ICON = {
 // venue's real stored category value is 'nightlife'. This list drives both
 // the category checkboxes (write straight into venues.categories) and the
 // category filter dropdown, so it needs the real values.
-const EDITABLE_CATEGORIES = ['events', 'nightlife', 'restaurant', 'sports', 'outdoors', 'activities']
+const EDITABLE_CATEGORIES = ['events', 'nightlife', 'restaurant', 'sports', 'activities']
   .map(id => ({ id, label: CATEGORY_TEXT[id] }));
 
 function venueIcon(v) {
@@ -47,10 +48,22 @@ async function authedFetch(url, session, body) {
 // (they share name/categories/subcategory/custom_emoji; a pending row simply
 // has no is_hidden/is_verified/is_private/hide_new_badge yet, so those default
 // off). The caller decides what saving actually means via `onSave`.
-function EditVenueModal({ venue, onClose, onSaved, onSave, session, title = 'Edit Venue' }) {
+function EditVenueModal({ venue, onClose, onSaved, onSave, session, canCurate, title = 'Edit Venue' }) {
   const [name, setName] = useState(venue.name || '');
   const [categories, setCategories] = useState(venueCategories(venue));
   const [subcategory, setSubcategory] = useState(venue.subcategory || '');
+  const activityKeys=ACTIVITY_SUBCATEGORIES.map(item=>item.id);
+  const [activityTypes,setActivityTypes]=useState(()=>venueSubcategories(venue).filter(value=>activityKeys.includes(value)));
+  const [curationReason,setCurationReason]=useState('');
+  const curated=venueCategories(venue).includes('must-see');
+  const changeCuration=async()=>{
+    setSaving(true);setError('');
+    try {
+      await authedFetch('/api/admin/must-see',session,{venueId:venue.id,include:!curated,reason:curationReason});
+      onSaved();
+    } catch(e) {setError(e.message);}
+    finally {setSaving(false);}
+  };
   const [emoji, setEmoji] = useState(venue.custom_emoji || '');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [visible, setVisible] = useState(!venue.is_hidden);
@@ -82,7 +95,12 @@ function EditVenueModal({ venue, onClose, onSaved, onSave, session, title = 'Edi
     setError('');
     try {
       await onSave({
-        name, categories, subcategory: subcategory || null,
+        name, categories,
+        ...(categories.includes('activities')?{subcategories:[...new Set([
+          ...venueSubcategories(venue).filter(value=>value!==venue.subcategory&& !activityKeys.includes(value)),
+          ...(subcategory&&!activityKeys.includes(subcategory)?[subcategory]:[]),
+          ...activityTypes,
+        ])]}:subcategory!==venue.subcategory?{subcategory:subcategory||null}:{}),
         custom_emoji: emoji || null,
         is_hidden: !visible,
         is_verified: verified,
@@ -146,10 +164,26 @@ function EditVenueModal({ venue, onClose, onSaved, onSave, session, title = 'Edi
             ))}
           </div>
 
+          {isLiveEdit&&canCurate&&<fieldset>
+            <legend>Must-See curation</legend>
+            <label htmlFor="must-see-reason">Decision reason</label>
+            <input id="must-see-reason" value={curationReason} maxLength={500} onChange={event=>setCurationReason(event.target.value)}/>
+            <button type="button" className="admin-save-btn" disabled={saving||curationReason.trim().length<8}
+              onClick={changeCuration}>{curated?'Remove from Must-See':'Approve for Must-See'}</button>
+          </fieldset>}
+          {categories.includes('activities')&&<fieldset>
+            <legend>Activity subcategories</legend>
+            <div className="admin-checkbox-grid">
+              {ACTIVITY_SUBCATEGORIES.map(item=><label key={item.id} className="admin-checkbox-item">
+                <input type="checkbox" checked={activityTypes.includes(item.id)} onChange={()=>setActivityTypes(current=>toggleCategory(current,item.id))}/>
+                {item.label}
+              </label>)}
+            </div>
+          </fieldset>}
           <label>Subcategory</label>
           <input
             value={subcategory}
-            placeholder="e.g. Craft Beer Bar, Speakeasy, Golf Course"
+            placeholder="e.g. Craft Beer Bar, Speakeasy"
             onChange={(e) => setSubcategory(e.target.value)}
           />
 
@@ -385,7 +419,12 @@ function AddVenueModal({ session, defaultCity, defaultState, onClose, onAdded })
                 ))}
               </div>
               <label>Subcategory</label>
-              <input value={form.subcategory} onChange={(e) => setField('subcategory', e.target.value)} />
+              {form.categories?.includes('activities')?
+                <select value={form.subcategory} onChange={event=>setField('subcategory',event.target.value)}>
+                  <option value="">Choose an activity</option>
+                  {ACTIVITY_SUBCATEGORIES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>:
+                <input value={form.subcategory} onChange={(e) => setField('subcategory', e.target.value)} />}
               <label>Emoji (optional override)</label>
               <input
                 value={form.custom_emoji}
@@ -827,6 +866,7 @@ export default function AdminVenues() {
         <EditVenueModal
           venue={editingVenue}
           session={session}
+          canCurate={isSuperAdmin(adminRole)}
           onClose={() => setEditingVenue(null)}
           onSave={(fields) => authedFetch('/api/admin/update-venue', session, { venueId: editingVenue.id, updates: fields })}
           onSaved={() => { setEditingVenue(null); loadVenues(); }}

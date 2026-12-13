@@ -4,7 +4,7 @@ import {businessAmenities,businessLinks,businessMediaSlots,businessMediaUrl} fro
 const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const categories={
   restaurant:'Restaurants',nightlife:'Bars & Nightlife',events:'Events',
-  sports:'Sports',outdoors:'Outdoors',activities:'Activities',
+  sports:'Sports',activities:'Activities',
 };
 
 export function DetailsForm({listing,submit,busy}) {
@@ -77,7 +77,8 @@ function IdentityForm({listing,submit,busy}) {
     const form=new FormData(event.currentTarget);
     submit('request_identity',{changes:{
       name:form.get('name'),address:form.get('address'),lat:Number(form.get('lat')),lng:Number(form.get('lng')),
-      categories:['primary','second','third'].map(key=>form.get(key)).filter(Boolean),
+      categories:[...new Set([...['primary','second','third'].map(key=>form.get(key)).filter(Boolean),
+        ...(value.categories?.includes('must-see')?['must-see']:[])])],
     }});
   }}>
     <h2>Request a listing identity change</h2>
@@ -90,6 +91,7 @@ function IdentityForm({listing,submit,busy}) {
       {['Primary category','Second category','Third category'][index]}
       <select name={key} required={index===0} defaultValue={value.categories?.[index] ?? ''}>
         <option value="">Choose a category</option>
+        {value.categories?.[index]==='must-see'&&<option value="must-see">Must-See (curated)</option>}
         {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
     </label>)}

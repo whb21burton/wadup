@@ -1,6 +1,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
+import {activityTypeFromSource,discoveryExcluded} from '../lib/experience-categories.js';
 
 // Read-only planner. Inputs are a pinned Overture Places NDJSON extract and an
 // operator-provided snapshot of public venue identities. This script has no network
@@ -42,32 +43,22 @@ function index(items,key){
 function bucket(place){
   const h=place.taxonomy?.hierarchy||[];
   const t=place.taxonomy?.primary||place.basic_category||'';
+  if(discoveryExcluded({name:place.name,type:t}))return 'excluded';
   if(h.includes('nightlife_venue')||h.includes('alcoholic_beverage_venue')||t==='bar_and_grill_restaurant')return 'nightlife';
   if(/coffee|tea_house|tea_room/.test(t))return 'coffee';
   if(h.includes('restaurant')||h.includes('casual_eatery'))return 'restaurant';
   if(h[0]==='shopping')return 'shopping';
-  if(h.includes('park')||h.includes('recreational_trail_or_path')||/preserve|trailhead|campground|viewpoint|nature_reserve|rock_climbing_spot/.test(t))return 'outdoors';
+  if(activityTypeFromSource(t))return 'activities';
+  if(h.includes('park')||h.includes('recreational_trail_or_path')||/preserve|campground|nature_reserve/.test(t))return 'other';
   if(h.includes('stadium_arena')||h.includes('sport_field')||h.includes('sport_league'))return 'sports';
   if(h.includes('performing_arts_venue')||h.includes('event_venue'))return 'events';
-  if(h.includes('historic_site')||h.includes('memorial_site')||/museum|aquarium|zoo/.test(t))return 'must-see';
+  if(h.includes('historic_site')||h.includes('memorial_site')||/aquarium|zoo/.test(t))return 'curation';
   if(h.includes('amusement_attraction')||h.includes('gaming_venue')||h.includes('sport_or_fitness_facility')||h.includes('movie_theater'))return 'activities';
   return 'other';
 }
 function classification(place,category){
   const t=place.taxonomy?.primary||'';
-  if(category==='outdoors'){
-    if(t==='dog_park')return 'Dog Park';
-    if(/hiking_trail|trailhead/.test(t))return 'Hiking Trail';
-    if(/nature_reserve|preserve/.test(t))return 'Nature Preserve';
-    if(t.includes('park'))return 'Park';
-  }
-  if(category==='activities'){
-    if(t==='bowling_alley')return 'Bowling';
-    if(t==='golf_course')return 'Golf';
-    if(t.includes('disc_golf'))return 'Disc Golf';
-    if(t.includes('pickleball'))return 'Pickleball';
-    return 'Games & Entertainment';
-  }
+  if(category==='activities')return activityTypeFromSource(t);
   if(category==='nightlife'){
     const tabs={sports_bar:'Sports Bar',brewery:'Brewery',dance_club:'Dance Club',karaoke_venue:'Karaoke Bar',speakeasy:'Speakeasy'};
     return tabs[t]||null;
@@ -84,11 +75,10 @@ function classification(place,category){
 function compatible(previous,place){
   const current=bucket(place),t=place.taxonomy?.primary||'';
   if(previous===current)return true;
-  if(previous==='must-see')return ['must-see','outdoors','activities'].includes(current)&&!/gym|training/.test(t);
-  if(previous==='activities')return current==='must-see'&&/museum|aquarium|zoo/.test(t);
+  if(previous==='must-see'||previous==='outdoors')return false;
   if(previous==='events')return current==='sports'&&/stadium|arena/.test(t);
   if(previous==='nightlife')return current==='activities'&&/pool|billiards/.test(t);
-  if(previous==='outdoors')return current==='must-see'&&/historic|monument/.test(t);
+
   return false;
 }
 function licensed(place){
@@ -176,10 +166,10 @@ function restoration(){
   }
   return {ready,held};
 }
-const priorities=new Set(['restaurant','nightlife','activities','outdoors','events']);
+const priorities=new Set(['restaurant','nightlife','activities','events']);
 const known=[...production,...development];
 const repeatBrands=/laredo taco|speedy cafe|papa john|waffle house|salsarita|subway|mcdonald|taco bell|burger king|chick fil a|sonic drive|dunkin|starbucks|little caesars|pizza hut|domino|arbys|jersey mike|wendys|dairy queen|bojangles|zaxby|popeyes|hardee|cracker barrel|applebee|wingstop|panda express|golden corral|dennys|ihop|krystal|culver|firehouse subs|marcos pizza|penn station|jimmy john|smoothie king|tropical smoothie|dave and buster|texas roadhouse|country inn|hampton inn|holiday inn|best western|comfort inn|radisson|marriott|raise the roost|amc northgate/i;
-const relevantActivity=/bowling|skating|climbing|arcade|amusement|escape|cinema|movie_theater|disc_golf|pickleball|miniature_golf|golf_course|pool_billiard|laser_tag|kart|water_park/;
+
 function discovery(){
   const results=[],rejected=[];
   for(const p of places){
@@ -187,8 +177,7 @@ function discovery(){
     const reject=r=>rejected.push(r);
     if(!priorities.has(category)||!p.name){reject('outside priority categories');continue;}
     if(reviewerExclusions.has(nameKey(p.name))){reject('reviewer excluded private or unsuitable venue');continue;}
-    if(repeatBrands.test(clean(p.name))||category==='activities'&&!relevantActivity.test(t)||
-      category==='outdoors'&&/private|preschool|campground|playground/i.test(p.name+' '+t)||
+    if(repeatBrands.test(clean(p.name))||category==='activities'&&!activityTypeFromSource(t)||
       category==='events'&&/hotel|\binn\b|college department|high school|church|worship|wedding chapel/i.test(clean(p.name))){
       reject('chain, private facility, or low relevance');continue;
     }
@@ -210,7 +199,7 @@ function discovery(){
 const {ready,held}=restoration();
 const next=discovery();
 const shortlist=[];
-for(const [category,count] of [['restaurant',5],['nightlife',4],['activities',4],['outdoors',4],['events',3]]){
+for(const [category,count] of [['restaurant',5],['nightlife',4],['activities',8],['events',3]]){
   const options=next.pool.filter(v=>v.category===category).sort((a,b)=>b.confidence-a.confidence||a.name.localeCompare(b.name));
   for(const option of options){
     if(shortlist.filter(v=>v.category===category).length>=count)break;

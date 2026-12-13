@@ -6,12 +6,14 @@
 import { supabaseAdmin } from '../supabase-admin';
 import { recalculateVenueRating } from '../../../lib/rankings';
 import { z } from 'zod';
+import { EXPERIENCE_SCOPES } from '../../../lib/experience-categories';
 import { profileDevelopmentEnabled } from '../../../lib/social-development';
 import { requireVerifiedSocialUser } from '../../../lib/verified-social-user';
 
 const score = z.number().min(1).max(10);
 const visit = z.object({
-  venue_id:z.uuid(),kind:z.enum(['restaurant','bar']),
+  venue_id:z.uuid(),kind:z.enum(['restaurant','bar','experience']),
+  experience_scope:z.enum(EXPERIENCE_SCOPES).optional(),
   overall_rating:score.nullable(),
   subcategory_ratings:z.record(z.string().max(40),score),
   content:z.string().trim().max(4000).nullable(),
@@ -28,7 +30,21 @@ export default async function handler(req, res) {
     if (!auth) return;
     const input = visit.safeParse(req.body);
     if (!input.success) return res.status(400).json({error:'Choose a valid venue and rating.'});
-    const {venue_id,kind,overall_rating,subcategory_ratings,content} = input.data;
+    const {venue_id,kind,overall_rating,subcategory_ratings,content,experience_scope} = input.data;
+    if(kind==='experience'){
+      if(!experience_scope||overall_rating===null||content||Object.keys(subcategory_ratings).length){
+        return res.status(400).json({error:'Choose an experience and one overall experience score.'});
+      }
+      const {error}=await auth.supabaseAdmin.rpc('wadup_rate_experience',{
+        actor_id:auth.user.id,target:venue_id,rating_scope:experience_scope,rating:overall_rating,
+      });
+      if(error?.code==='22023')return res.status(422).json({error:error.message});
+      if(error?.code==='42501')return res.status(403).json({error:error.message});
+      if(error?.code==='P0002')return res.status(404).json({error:'Venue not found'});
+      if(error)return res.status(500).json({error:'Could not save this experience rating.'});
+      return res.status(200).json({success:true});
+    }
+    if(experience_scope)return res.status(400).json({error:'Invalid experience scope.'});
     const {data,error} = await auth.supabaseAdmin.rpc('wadup_submit_visit_rating',{
       member:auth.user.id,target:venue_id,visit_kind:kind,
       overall:overall_rating,foods:subcategory_ratings,review_content:content,

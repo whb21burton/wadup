@@ -1,7 +1,9 @@
 // lib/data.js — venue data, category chips, and Ticketmaster helpers
 
-// ── Category chips shown on the map screen ── Events is the default/first
-// chip (no more "All"). The Bars & Nightlife chip's id is 'bars', which does
+import { ACTIVITY_GROUPS, ACTIVITY_SUBCATEGORIES } from './experience-categories.js';
+
+// Category chips use the stored taxonomy and the Bars & Nightlife alias.
+// The Bars & Nightlife chip's id is 'bars', which does
 // NOT match the 'nightlife' value venues are actually stored under — see
 // venueMatchesChip's alias below and CATEGORY_LABELS' comment for why this
 // list is kept separate from the real category-value space.
@@ -19,23 +21,7 @@
 // AdminEditPanel, or a mapping from the Google primaryType that means the
 // same thing ('pub' → Dive Bar, 'night club' → Dance Club).
 export const CATEGORY_CHIPS = [
-  { id: 'events', label: '🎟️ Events', subcategories: [
-    { id: 'Sports', label: 'Sports' },
-    { id: 'Music', label: 'Music' },
-    { id: 'Theater', label: 'Theater' },
-    { id: 'Comedy', label: 'Comedy' },
-    { id: 'Festivals & Markets', label: 'Festivals & Markets' },
-  ]},
-  { id: 'bars', label: '🍸 Bars & Nightlife', subcategories: [
-    { id: 'Sports Bar', label: 'Sports Bar' },
-    { id: 'Speakeasy', label: 'Speakeasy' },
-    { id: 'Dance Club', label: 'Dance Club' },
-    { id: 'Brewery', label: 'Brewery' },
-    { id: 'Dive Bar', label: 'Dive Bar' },
-    { id: 'Karaoke Bar', label: 'Karaoke Bar' },
-    { id: 'Rooftop Bar', label: 'Rooftop Bar' },
-    { id: 'Social Bar', label: 'Social Bar' },
-  ]},
+
   { id: 'restaurant', label: '🍔 Restaurants', subcategories: [
     { id: 'American', label: 'American' },
     { id: 'Italian/Greek', label: 'Italian/Greek' },
@@ -51,22 +37,25 @@ export const CATEGORY_CHIPS = [
     { id: 'Southern', label: 'Southern' },
     { id: 'Other Restaurants', label: 'Other Restaurants' },
   ]},
-  { id: 'outdoors', label: '🌳 Outdoors', subcategories: [
-    { id: 'Park', label: '🌳 Parks' },
-    { id: 'Dog Park', label: '🐕 Dog Parks' },
-    { id: 'Hiking Trail', label: '🥾 Hiking Trails' },
-    { id: 'Nature Preserve', label: '🌿 Nature Preserves' },
-    { id: 'Water Sports', label: '🌊 Water Sports' },
-    { id: 'Rock Climbing', label: '🧗 Outdoor Climbing' },
+  { id: 'bars', label: '🍸 Bars & Nightlife', subcategories: [
+    { id: 'Sports Bar', label: 'Sports Bar' },
+    { id: 'Speakeasy', label: 'Speakeasy' },
+    { id: 'Dance Club', label: 'Dance Club' },
+    { id: 'Brewery', label: 'Brewery' },
+    { id: 'Dive Bar', label: 'Dive Bar' },
+    { id: 'Karaoke Bar', label: 'Karaoke Bar' },
+    { id: 'Rooftop Bar', label: 'Rooftop Bar' },
+    { id: 'Social Bar', label: 'Social Bar' },
   ]},
+  { id: 'events', label: '🎟️ Events', subcategories: [
+    { id: 'Sports', label: 'Sports' },
+    { id: 'Music', label: 'Music' },
+    { id: 'Theater', label: 'Theater' },
+    { id: 'Comedy', label: 'Comedy' },
+    { id: 'Festivals & Markets', label: 'Festivals & Markets' },
+  ]},
+  { id: 'activities', label: '🎳 Activities', subcategories: ACTIVITY_SUBCATEGORIES, groups: ACTIVITY_GROUPS },
   { id: 'must-see', label: '⭐ Must-See', subcategories: [] },
-  { id: 'activities', label: '🎳 Activities', subcategories: [
-    { id: 'Bowling', label: '🎳 Bowling' },
-    { id: 'Golf', label: '⛳ Golf Courses' },
-    { id: 'Disc Golf', label: '🥏 Disc Golf' },
-    { id: 'Pickleball', label: '🏓 Pickleball Courts' },
-    { id: 'Games & Entertainment', label: '🎮 Games & Entertainment' },
-  ]},
 ];
 
 // Legacy values and Google Places primary types need to match the visible
@@ -204,6 +193,7 @@ export function venueMatchesChip(chip, venue, subcategory) {
     ? (cats.includes('nightlife') || cats.includes('bars'))
     : cats.includes(chip);
   if (!chipMatches) return false;
+  if (chip === 'activities' && !venueSubcategories(venue).some(value => ACTIVITY_SUBCATEGORIES.some(sub => sub.id === value))) return false;
   const selected = Array.isArray(subcategory) ? subcategory : (subcategory ? [subcategory] : []);
   if (selected.length) {
     const wants = new Set(selected.map(s => String(s).trim().toLowerCase()));
@@ -239,7 +229,7 @@ export function isChain(name) {
 export const VENUE_CATEGORIES = [
   { id: 'nightlife',  label: 'Bars & Nightlife' },
   { id: 'restaurant', label: 'Restaurant' },
-  { id: 'outdoors',   label: 'Outdoors' },
+
   { id: 'activities', label: 'Activities' },
 ];
 

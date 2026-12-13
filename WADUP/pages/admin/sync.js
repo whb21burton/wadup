@@ -12,7 +12,7 @@ const CATEGORIES = [
   { id: 'restaurant', label: '🍔 Restaurants' },
   { id: 'events', label: '🎵 Events' },
   { id: 'sports', label: '🏟️ Sports' },
-  { id: 'outdoors', label: '🌳 Outdoors' },
+
   { id: 'activities', label: '🎳 Activities' },
 ];
 

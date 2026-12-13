@@ -49,9 +49,20 @@ async function openPage(viewport, state, timezoneId) {
 async function shell(viewport, timezoneId) {
   const {page,faults}=await openPage(viewport,{lat:35.0456,lng:-85.3096,zoom:13},timezoneId);
   const controls=page.locator(viewport.width>600?'.sidebar-categories':'.chips').first();
-  for (const text of ['Events','Bars & Nightlife','Restaurants','Outdoors','Activities']) {
+  for (const text of ['Restaurants','Bars & Nightlife','Events','Activities','Must-See']) {
     assert.equal(await controls.getByRole('button',{name:new RegExp(text)}).first().isVisible(),true);
   }
+  assert.equal(await controls.getByRole('button',{name:/Outdoors/}).count(),0);
+  const activities=controls.getByRole('button',{name:viewport.width>600?/Activities.*select category/:/Activities subcategories/i}).first();
+  await activities.click();
+  if(viewport.width>600)await controls.getByRole('button',{name:/Activities.*expand subcategories/}).click();
+  const dropdown=viewport.width>600?controls:page.locator('#mobile-subcategories');
+  for(const label of ['Indoor Activities','Outdoor Activities','Games & Experiences','Whitewater Rafting','Scenic Spots']){
+    assert.equal(await dropdown.getByText(label,{exact:false}).last().isVisible(),true);
+  }
+  assert.equal(await dropdown.getByRole('button',{name:/Golf/}).count(),0);
+  await dropdown.getByRole('button',{name:/Bowling/}).click();
+  assert.equal(await controls.getByRole('button',{name:/Must-See/}).count(),1);
   const calendar=page.locator(viewport.width>600?'.sidebar-days':'.day-strip').first();
   await calendar.locator('.day-btn.active').waitFor({state:'attached'});
   assert.equal(await calendar.locator('.day-btn').count(),7);
@@ -60,6 +71,7 @@ async function shell(viewport, timezoneId) {
     const sidebar=page.locator('aside.sidebar');
     const wadup=sidebar.getByRole('button',{name:'WADUP happenings',exact:true});
     const feed=sidebar.getByText('HAPPENING TODAY',{exact:true});
+    await wadup.click();
     await feed.waitFor({state:'visible'});
     await wadup.click();
     await feed.waitFor({state:'hidden'});

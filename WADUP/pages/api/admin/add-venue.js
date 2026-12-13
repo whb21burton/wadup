@@ -5,6 +5,7 @@
 import { supabaseAdmin } from '../supabase-admin';
 import { requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
+import { ACTIVITY_SUBCATEGORIES, discoveryExcluded } from '../../../lib/experience-categories';
 
 const ALLOWED_FIELDS = [
   'name', 'address', 'city', 'state', 'lat', 'lng', 'phone', 'website',
@@ -27,6 +28,11 @@ export default async function handler(req, res) {
   }
   if (!canAccessCity(auth.adminRole, venue.city)) {
     return res.status(403).json({ error: 'Not authorized for this city' });
+  }
+
+  if(!Array.isArray(venue.categories)||venue.categories.some(category=>['outdoors','must-see'].includes(category))||
+      discoveryExcluded(venue)||venue.categories.includes('activities')&&!ACTIVITY_SUBCATEGORIES.some(item=>item.id===venue.subcategory)){
+    return res.status(422).json({error:'Choose an eligible venue and an approved activity type.'});
   }
 
   const row = {};

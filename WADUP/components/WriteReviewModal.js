@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { venueCategories } from '../lib/data';
+import { experienceOptions } from '../lib/experience-categories';
 import { profileDevelopmentEnabled } from '../lib/social-development';
 import { businessMenuEnabled } from '../lib/business-development';
 import DishRating from './business/DishRating';
@@ -27,8 +28,10 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
   const kindOptions = [
     ...(categories.includes('restaurant') ? [{id:'restaurant',label:'Restaurant'}] : []),
     ...(categories.some(category=>['bars','nightlife'].includes(category)) ? [{id:'bar',label:'Bar'}] : []),
+    ...experienceOptions(venue).map(scope=>({id:'experience:'+scope.id,label:scope.label})),
   ];
   const activeKind = ratingKind || kindOptions[0]?.id;
+  const experienceScope = activeKind?.startsWith('experience:') ? activeKind.slice(11) : null;
   const subcatOptions = profileDevelopmentEnabled
     ? (activeKind==='restaurant' ? venue?.foodSpecialties || [] : [])
     : subcatOptionsFor(venue || {}).map(label=>({id:label,label}));
@@ -60,10 +63,11 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
           venue_id: venue.id,
-          ...(profileDevelopmentEnabled ? {kind:activeKind} : {}),
+          ...(profileDevelopmentEnabled ? {kind:experienceScope?'experience':activeKind} : {}),
+          ...(profileDevelopmentEnabled && experienceScope ? {experience_scope:experienceScope} : {}),
           overall_rating: includeOverall ? overallRating : null,
-          subcategory_ratings: profileDevelopmentEnabled && activeKind==='bar' ? {} : subcatRatings,
-          content: content.trim() || null,
+          subcategory_ratings: profileDevelopmentEnabled && (activeKind==='bar'||experienceScope) ? {} : subcatRatings,
+          content: experienceScope ? null : content.trim() || null,
         }),
       });
       const data = await res.json();
@@ -142,13 +146,10 @@ export default function WriteReviewModal({ open, onClose, venue, session, onSubm
               </>
             )}
 
-            <label>Leave a review (optional)</label>
-            <textarea
-              rows={4}
-              placeholder="What was it like?"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
+            {!experienceScope&&<>
+              <label>Leave a review (optional)</label>
+              <textarea rows={4} placeholder="What was it like?" value={content} onChange={(e)=>setContent(e.target.value)}/>
+            </>}
 
             {error && <div className="auth-error">{error}</div>}
 

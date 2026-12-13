@@ -146,6 +146,7 @@ html, body {
   padding: 2px 0 6px 24px;
 }
 .subcat-list.open { display: flex; }
+.activity-subcategory-heading { flex-basis: 100%; font-size: 12px; color: inherit; margin-top: 4px; }
 .subcat-item {
   background: transparent;
   appearance: none;

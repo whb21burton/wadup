@@ -5,7 +5,7 @@ import { CATEGORY_CHIPS } from '../../../lib/data';
 
 const FIELDS=['name','description','phone','website','cover_photo_url','address'];
 const MAP_EMOJIS = new Set(['🍔','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕','🍺','🍻','🍸','🍹','🥃','🍷','🍾','🍶','🎤','🎱','🎯','🎶','💃','🪩','🎳','🎮','🕹️','🏓','🪓','🏌️','🎟️','🧩','🎨','winged-burger']);
-const CATEGORIES=new Set(['restaurant','nightlife','events','sports','outdoors','activities']);
+
 export default async function handler(req,res){
   if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
   const token=(req.headers.authorization||'').split(' ').pop();
@@ -41,14 +41,24 @@ export default async function handler(req,res){
     safe.lat=lat;safe.lng=lng;
   }
   if(updates.categories!==undefined){
-    if(!Array.isArray(updates.categories)||!updates.categories.length||updates.categories.length>3||!updates.categories.every(x=>['restaurant','nightlife','activities'].includes(x))||new Set(updates.categories).size!==updates.categories.length)return res.status(400).json({error:'Choose one primary category and up to two additional categories'});
-    safe.categories=updates.categories;safe.category=updates.categories[0];
+
+    const current=venue.categories?.length?venue.categories:[venue.category];
+    const curated=current.includes('must-see');
+    const choices=curated?['restaurant','nightlife','activities','must-see']:['restaurant','nightlife','activities'];
+    if(!Array.isArray(updates.categories)||!updates.categories.length||updates.categories.length>(curated?4:3)||
+       !updates.categories.every(item=>choices.includes(item))||new Set(updates.categories).size!==updates.categories.length){
+      return res.status(400).json({error:'Choose available categories. Must-See is curated separately.'});
+    }
+    safe.categories=curated?[...new Set([...updates.categories,'must-see'])]:updates.categories;
+    safe.category=safe.categories[0];
   }
   if(updates.subcategories!==undefined){
     if(!Array.isArray(updates.subcategories)||updates.subcategories.length>12||!updates.subcategories.every(x=>typeof x==='string'&&x.trim()&&x.length<=60))return res.status(400).json({error:'Invalid subcategories'});
     const selectedCategories=safe.categories||venue.categories?.length&&venue.categories||[venue.category].filter(Boolean);
     const allowed=new Set(CATEGORY_CHIPS.filter(ch=>selectedCategories.includes(ch.id==='bars'?'nightlife':ch.id)).flatMap(ch=>ch.subcategories.map(s=>s.id)));
-    if(!updates.subcategories.every(s=>allowed.has(s)))return res.status(400).json({error:'Select only subcategories available under your chosen categories'});
+    const previous=venue.subcategories?.length?venue.subcategories:[venue.subcategory].filter(Boolean);
+    const unchanged=updates.subcategories.length===previous.length&&updates.subcategories.every((item,index)=>item===previous[index]);
+    if(!unchanged&&!updates.subcategories.every(s=>allowed.has(s)))return res.status(400).json({error:'Select only subcategories available under your chosen categories'});
     if(new Set(updates.subcategories).size!==updates.subcategories.length)return res.status(400).json({error:'Duplicate subcategories'});
     const barTypes=new Set(CATEGORY_CHIPS.find(ch=>ch.id==='bars').subcategories.map(s=>s.id));
     const barCount=updates.subcategories.filter(s=>barTypes.has(s)).length;

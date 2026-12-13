@@ -8,19 +8,19 @@ const TYPES = [
   { type: 'restaurant', category: 'restaurant' },
   { type: 'bar', category: 'nightlife' },
   { type: 'cafe', category: 'coffee' },
-  { type: 'park', category: 'outdoors' },
+  { type: 'hiking_area', category: 'activities' },
   { type: 'bowling_alley', category: 'activities' },
   { type: 'concert_hall', category: 'events' },
   { type: 'clothing_store', category: 'shopping' },
-  { type: 'tourist_attraction', category: 'must-see' },
+  { type: 'museum', category: 'activities' },
 ];
 const SHOPPING_TYPES = new Set(['clothing_store','shoe_store','jewelry_store','book_store','gift_shop','shopping_mall','market','store']);
 const COFFEE_TYPES = new Set(['cafe','coffee_shop']);
 const RESTAURANT_TYPES = new Set(['restaurant','american_restaurant','italian_restaurant','mexican_restaurant','chinese_restaurant','japanese_restaurant','thai_restaurant','pizza_restaurant','sandwich_shop','bakery','steak_house','seafood_restaurant','hamburger_restaurant','barbecue_restaurant']);
 const NIGHTLIFE_TYPES = new Set(['bar','pub','night_club','brewery','sports_bar','cocktail_bar','wine_bar','karaoke']);
-const OUTDOORS_TYPES = new Set(['park','national_park','hiking_area','campground','dog_park']);
+const OUTDOOR_ACTIVITY_TYPES = new Set(['hiking_area','kayaking_area','rock_climbing']);
 const EVENTS_TYPES = new Set(['concert_hall','performing_arts_theater','comedy_club','event_venue','movie_theater']);
-const ACTIVITIES_TYPES = new Set(['bowling_alley','miniature_golf_course','amusement_center','escape_room','golf_course','sports_complex','museum']);
+const ACTIVITIES_TYPES = new Set(['bowling_alley','miniature_golf_course','amusement_center','escape_room','museum']);
 function categoryFor(place, searched) {
   const primary = place.primaryType;
   if (isBlockedPrimaryType(primary) && !(searched === 'shopping' && SHOPPING_TYPES.has(primary))) return null;
@@ -28,11 +28,11 @@ function categoryFor(place, searched) {
   if (COFFEE_TYPES.has(primary)) return 'coffee';
   if (NIGHTLIFE_TYPES.has(primary)) return 'nightlife';
   if (RESTAURANT_TYPES.has(primary)) return 'restaurant';
-  if (OUTDOORS_TYPES.has(primary)) return 'outdoors';
+  if (OUTDOOR_ACTIVITY_TYPES.has(primary)) return 'activities';
   if (EVENTS_TYPES.has(primary)) return 'events';
   if (ACTIVITIES_TYPES.has(primary)) return 'activities';
   if (SHOPPING_TYPES.has(primary)) return 'shopping';
-  if (primary === 'tourist_attraction') return 'must-see';
+
   // Avoid misclassifying a result from a broad Google includedTypes match.
   return primary ? null : searched;
 }

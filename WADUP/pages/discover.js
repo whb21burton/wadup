@@ -133,7 +133,7 @@ function normalizeVenueCard(v, rank) {
     external: false,
     image: v.cover_photo_url || null,
     name: v.name,
-    subtitle: [CATEGORY_LABELS[v.category] || v.category, ...venueSubcategories(v)].filter(Boolean).join(' · '),
+    subtitle: [v.category==='outdoors'?null:(CATEGORY_LABELS[v.category] || v.category), ...venueSubcategories(v)].filter(Boolean).join(' · '),
     // Same weighted → admin → Google chain the map ranks by (see
     // venueRatingTier in lib/data.js). This used to read
     // average_rating/total_ratings, which are empty for every venue in the
@@ -153,7 +153,7 @@ function normalizeVenueEventCard(ve) {
     external: false,
     image: v.cover_photo_url || null,
     name: ve.title,
-    subtitle: [CATEGORY_LABELS[v.category] || v.category, ...venueSubcategories(v)].filter(Boolean).join(' · '),
+    subtitle: [v.category==='outdoors'?null:(CATEGORY_LABELS[v.category] || v.category), ...venueSubcategories(v)].filter(Boolean).join(' · '),
     rating: venueRatingLabel(v),
     rank: null,
     city: v.city, state: v.state,

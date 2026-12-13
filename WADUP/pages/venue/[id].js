@@ -22,6 +22,7 @@ import { supabase } from '../../lib/supabase';
 import { publicWeekdayHours, researchedVenueHours } from '../../lib/public-venue-hours';
 import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
+import { experienceOptions } from '../../lib/experience-categories';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {profileDevelopmentEnabled,socialDevelopmentEnabled} from '../../lib/social-development';
@@ -543,6 +544,10 @@ export default function VenuePage() {
     if (profileDevelopmentEnabled) {
       const {data:specialties} = await supabase.from('venue_food_specialties').select('food_specialties(id,label)').eq('venue_id',id);
       venueData.foodSpecialties = (specialties || []).map(row=>row.food_specialties).filter(Boolean);
+    }
+    if(profileDevelopmentEnabled&&experienceOptions(venueData).length){
+      const {data:ratings}=await supabase.rpc('wadup_experience_rankings',{venue_ids:[id]});
+      venueData.experienceRatings=ratings||[];
     }
     setVenue(venueData);
     setCurrentFlame(venueData.current_flame || 0);
@@ -1240,8 +1245,12 @@ export default function VenuePage() {
               </select>
             </div>
 
+            {profileDevelopmentEnabled&&venue.experienceRatings?.map(item=><div key={item.scope}>
+              {experienceOptions(venue).find(option=>option.id===item.scope)?.label} · ⭐ {Number(item.score).toFixed(1)}/10
+            </div>)}
             <button className="write-review-btn" onClick={() => setShowReviewModal(true)}>
-              Write a Review
+              {profileDevelopmentEnabled&&experienceOptions(venue).length&&!venueCategories(venue).some(kind=>kind==='restaurant'||kind==='nightlife'||kind==='bars')
+                ? 'Rate experience' : 'Write a Review'}
             </button>
 
             {sortedReviews.length === 0 ? (

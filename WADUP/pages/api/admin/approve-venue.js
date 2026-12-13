@@ -6,6 +6,7 @@
 import { supabaseAdmin } from '../supabase-admin';
 import { requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
+import { discoveryExcluded } from '../../../lib/experience-categories';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -31,12 +32,19 @@ export default async function handler(req, res) {
     ? o.categories
     : (pending.categories?.length ? pending.categories : (pending.category ? [pending.category] : []));
 
+  const tags=Array.isArray(o.subcategories)?o.subcategories:
+    [o.subcategory!==undefined?o.subcategory:pending.subcategory].filter(Boolean);
+  if(categories.some(category=>category==='outdoors'||category==='must-see')||
+      [null,...tags].some(subcategory=>discoveryExcluded({name:o.name||pending.name,subcategory}))){
+    return res.status(422).json({error:'Review the venue against the approved discovery and curation rules.'});
+  }
   const venueRow = {
     google_place_id: pending.google_place_id,
     name: o.name || pending.name,
     categories,
     category: categories[0] || null,
-    subcategory: o.subcategory !== undefined ? o.subcategory : pending.subcategory,
+    subcategory: tags[0]||null,
+    subcategories:tags,
     custom_emoji: o.custom_emoji || null,
     address: pending.address,
     city: pending.city,

@@ -81,7 +81,8 @@ export function prepareRegionalReceipt(job){
       return {...result,sourceChecked:outcome.discoveries.length>0,hasEvents:outcome.discoveries.length>0,
         events:outcome.discoveries.length,duplicates:outcome.duplicates,held:outcome.held,discoveries:outcome.discoveries.slice(0,10)};
     case 'categorization':
-      return {...result,category:outcome.category??null,subcategory:outcome.subcategory??null};
+      return {...result,category:outcome.category??null,subcategory:outcome.subcategory??null,
+        ...(outcome.reason==='must_see_admin_review'?{sourceUrl:outcome.sourceUrl,reviewReason:outcome.reviewReason}:{})};
     case 'schedule_and_deals':
       return {...result,pendingHotDeal:outcome.pendingHotDeal??false};
     default:

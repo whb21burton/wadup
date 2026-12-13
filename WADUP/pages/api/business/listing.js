@@ -12,7 +12,7 @@ const target=z.uuid();
 const revision=z.number().int().min(0);
 const shortText=z.string().trim().max(200);
 const note=z.string().trim().min(5).max(500);
-const category=z.enum(['restaurant','nightlife','events','sports','outdoors','activities']);
+const category=z.enum(['restaurant','nightlife','events','sports','activities','must-see']);
 const links=z.union([
   z.literal(''),
   z.url({protocol:/^https$/}).max(400).refine(value=>{
@@ -36,7 +36,7 @@ const content=z.object({
 const identity=z.object({
   name:z.string().trim().min(1).max(140),address:z.string().trim().min(1).max(220),
   lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180),
-  categories:z.array(category).min(1).max(3).refine(values=>new Set(values).size===values.length),
+  categories:z.array(category).min(1).max(4).refine(values=>new Set(values).size===values.length&&values.filter(category=>category!=='must-see').length<=3),
 }).strict();
 const request=(action,fields={})=>z.object({action:z.literal(action),target,...fields}).strict();
 const input=z.discriminatedUnion('action',[
@@ -82,6 +82,12 @@ export default async function handler(req,res) {
   if (!parsed.success) return res.status(400).json({error:'Check the listing fields and try again.'});
   const {action,target:venue,...details}=parsed.data;
   const actor=auth.user.id;
+  if(action==='request_identity'&&details.changes.categories.includes('must-see')){
+    const {data}=await auth.supabaseAdmin.from('venues').select('category,categories').eq('id',venue).maybeSingle();
+    if(!data||(data.category!=='must-see'&&!data.categories?.includes('must-see'))){
+      return res.status(422).json({error:'Must-See inclusion is reviewed separately by a WADUP super administrator.'});
+    }
+  }
   let result;
   if (action==='upload') {
     const access=await rpc(auth.supabaseAdmin,actor,'manage',venue);
