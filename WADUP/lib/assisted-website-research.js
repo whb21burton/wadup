@@ -103,23 +103,45 @@ function matchesExplicitHours(observation,excerpt){
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const authoredDates=/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/gi;
 const isoDate=/\b20\d{2}-\d{2}-\d{2}\b/;
-function supportsDate(day,excerpt,times,checkedOn){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day??''))return false;
-  if(times.some(time=>time.datetime?.slice(0,10)===day)||excerpt.includes(day))return true;
-  const [year,month,date]=day.split('-').map(Number);
-  const authored=[...excerpt.matchAll(authoredDates)];
-  const matchingDay=authored.filter(match=>
+function authoredDayMatches(day,excerpt){
+  const [,month,date]=day.split('-').map(Number);
+  return [...excerpt.matchAll(authoredDates)].filter(match=>
     months.indexOf(match[1].slice(0,3).toLowerCase())+1===month&&Number(match[2])===date);
+}
+
+function hasAuthoredDateConflict(day,excerpt){
+  const year=Number(day.slice(0,4));
   const weekday=dayTerms.split('|')[new Date(day+'T00:00:00Z').getUTCDay()];
-  const conflicts=matchingDay.some(match=>{
+  return authoredDayMatches(day,excerpt).some(match=>{
     const preceding=excerpt.slice(Math.max(0,match.index-12),match.index);
     const statedDay=preceding.match(new RegExp('\\b('+dayTerms+')\\s*,?\\s*$','i'))?.[1];
     return Boolean(match[3]&&Number(match[3])!==year||statedDay&&weekdayKey(statedDay)!==weekdayKey(weekday));
   });
-  return !conflicts&&matchingDay.some(match=>{
-    const expectedYear=match[3]?Number(match[3]):Number(checkedOn.slice(0,4));
-    return expectedYear===year;
-  });
+}
+
+function supportsDate(day,excerpt,times,checkedOn){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day??'')||hasAuthoredDateConflict(day,excerpt))return false;
+  if(times.some(time=>time.datetime?.slice(0,10)===day)||excerpt.includes(day))return true;
+  return authoredDayMatches(day,excerpt).some(match=>(match[3]??checkedOn.slice(0,4))===day.slice(0,4));
+}
+
+function hasConflictingCardDate(observation,cited,document){
+  const day=String(observation.start??'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+  const title=compact(String(observation.title??''));
+  const headings=cited.flatMap(block=>block.headings??[]);
+  if(!title||!headings.some(heading=>compact(heading)===title))return false;
+  const blocks=[...document.blocks.values()];
+  const firstPosition=cited[0].position;
+  const lastPosition=cited.at(-1).position;
+  const card=blocks.slice(Math.max(0,firstPosition-20),lastPosition+1)
+    .findLast(block=>/^h[1-6]$/.test(block.kind)&&compact(block.text)===title);
+  const previous=card&&blocks[card.position-1];
+  if(!previous||previous.kind!==card.kind)return false;
+  // A standalone date heading can be part of this card. An adjacent event title is not.
+  const heading=previous.text.replace(new RegExp('^(?:'+dayTerms+')\s*,?\s*','i'),'').trim();
+  return [...heading.matchAll(authoredDates)].some(match=>match[0]===heading)&&
+    hasAuthoredDateConflict(day,previous.text);
 }
 
 function supportsClock(expected,day,excerpt,times){
@@ -226,7 +248,8 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     }
     if(venue.upcomingOnly&&observation.type==='event'&&/^\d{4}-\d{2}-\d{2}/.test(observation.start??'')&&
       observation.start.slice(0,10)<checkedOn){rejected.push({index,reason:'expired_showtime'});continue;}
-    if(doc.blocks&&observation.type==='event'&&!supportedShowtime(observation,excerpt,cited,checkedOn)){
+    if(doc.blocks&&observation.type==='event'&&(!supportedShowtime(observation,excerpt,cited,checkedOn)||
+        hasConflictingCardDate(observation,cited,doc))){
       rejected.push({index,reason:'unverified_dated_showtime'});continue;
     }
     const ticketLinks=block=>(block.links??[]).filter(link=>/\b(?:tickets?|admission)\b/i.test(link.text));

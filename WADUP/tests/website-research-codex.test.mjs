@@ -228,3 +228,21 @@ test('accepts an explicitly dated alternating-week anchor and keeps a holiday cl
     'unsupported_recurrence_details','unsupported_recurrence_details','dated_closure_not_weekly','offsite_event_excluded',
   ]);
 });
+
+test('holds an event when a nearby date heading conflicts with its cited structured date',async()=>{
+  const options=scenario(fixtures[0]);
+  options.transport.visitor=async()=>({status:'permitted',links:[],html:
+    '<h1>Thursday December 31st, 2027</h1><h1>New Year Quartet</h1>'+
+    '<p><time datetime="2026-12-31">Thursday December 31st, 2026</time>. Doors 6PM. Show 7PM.</p>'+
+    '<h1>Saturday January 2nd, 2027</h1><h1>New Quintet</h1>'+
+    '<p>Saturday January 2nd, 2027. Doors 5PM. Show 6PM.</p>'});
+  const session=createWebsiteResearchSession(options);
+  const page=await session.call('open_homepage');
+  const make=(title,date,time)=> {
+    const block=page.blocks.find(row=>row.kind==='p'&&row.headings.includes(title));
+    return {url:page.url,blockIds:[block.id],excerpt:block.text,observation:{type:'event',title,start:date,startTime:time}};
+  };
+  await session.call('submit_findings',{proposals:[make('New Year Quartet','2026-12-31','19:00'),make('New Quintet','2027-01-02','18:00')]});
+  assert.deepEqual(session.result().rejected,[{index:0,reason:'unverified_dated_showtime'}]);
+  assert.deepEqual(session.result().findings.events.map(event=>event.title),['New Quintet']);
+});
