@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { supabase } from '../../lib/supabase';
 import { getAdminRole, isSuperAdmin } from '../../lib/admin';
+import { discoveryReviewDevUrl } from '../../lib/discovery-review';
 import AdminSidebar from '../../components/AdminSidebar';
 
 export default function AdminOverview() {
@@ -71,6 +72,9 @@ export default function AdminOverview() {
 
           <div className="admin-quick-links">
             <a href="/admin/venues" className="admin-quick-link">📍 Manage Venues</a>
+            {isSuperAdmin(adminRole) && discoveryReviewDevUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) && (
+              <a href="/?discoveryReview=1" className="admin-quick-link">📍 Review staged venues on map</a>
+            )}
             {isSuperAdmin(adminRole) && (
               <a href="/admin/ambassadors" className="admin-quick-link">🧑‍🤝‍🧑 Manage Ambassadors</a>
             )}

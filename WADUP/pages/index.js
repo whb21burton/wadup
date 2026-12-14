@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabase';
 import { experienceOptions, rankExperiences } from '../lib/experience-categories';
 import { COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
 import { getAdminRole } from '../lib/admin';
+import { discoveryReviewPopup, matchesDiscoveryReviewVenue } from '../lib/discovery-review';
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
@@ -305,6 +306,7 @@ export default function WadUp() {
   const tmCacheRef = useRef(null);
   const tmRequestRef = useRef(0);
   const venuesRef    = useRef([]);
+  const discoveryReviewVenues = useRef([]);
   const loadedVenueViewport = useRef(null);
   const venueViewportRequest = useRef(null);
   const venueSearchTarget = useRef(null);
@@ -497,6 +499,71 @@ export default function WadUp() {
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [session,         setSession]         = useState(null);
+  const [discoveryReview, setDiscoveryReview] = useState(false);
+  const [discoveryReviewCount, setDiscoveryReviewCount] = useState(null);
+  const [discoveryReviewError, setDiscoveryReviewError] = useState('');
+  useEffect(() => {
+    setDiscoveryReview(window.location.hostname === 'dev.wadup.app' &&
+      new URLSearchParams(window.location.search).get('discoveryReview') === '1');
+  }, []);
+  useEffect(() => {
+    if (!discoveryReview || !session?.access_token) return;
+    const controller = new AbortController();
+    let loading = false;
+    const replaceReviewVenues = rows => {
+      const nextIds = new Set(rows.map(row => row.id));
+      for (const row of discoveryReviewVenues.current) {
+        if (nextIds.has(row.id)) continue;
+        const map = mapObj.current;
+        if (map?.__wadupSelectedVenueId === row.id) {
+          clearPinSelection(map);
+          infoWindow.current?.close();
+        }
+        mapMarkers.current[row.id]?.marker.setMap(null);
+        overlays.current[row.id]?.setMap(null);
+        delete mapMarkers.current[row.id];
+        delete overlays.current[row.id];
+        pinRegistry.current.delete(row.id);
+      }
+      discoveryReviewVenues.current = rows;
+      filterPinsRef.current?.();
+    };
+    async function refresh() {
+      if (loading) return;
+      loading = true;
+      try {
+        const response = await fetch('/api/admin/discovery-review', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: 'no-store', signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(response.status === 403 ?
+          'Super-admin access is required.' : 'The venue review could not be loaded.');
+        const { venues } = await response.json();
+        if (controller.signal.aborted) return;
+        replaceReviewVenues(venues.map(venue => ({ ...venue, live: true, _discoveryReview: true })));
+        setDiscoveryReviewCount(venues.length);
+        setDiscoveryReviewError('');
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        replaceReviewVenues([]);
+        setDiscoveryReviewCount(null);
+        setDiscoveryReviewError(error.message);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      replaceReviewVenues([]);
+      setDiscoveryReviewCount(null);
+      setDiscoveryReviewError('');
+    };
+  }, [discoveryReview, session?.access_token]);
   const friendPresence = useFriendPresence(socialDevelopmentEnabled ? session?.user.id : null);
   const friendPresenceByVenue = useRef(new Map());
   useEffect(()=>{
@@ -790,6 +857,11 @@ export default function WadUp() {
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
     const viewportIds = new Set(inViewport.filter(venue=>!musicOnly||musicById.has(venue.id)).map(venue => venue.id));
+    const reviewVenues = discoveryReviewVenues.current.filter(venue =>
+      bounds && matchesDiscoveryReviewVenue(venue, chip, activeSubcategoryRef.current[chip], musicOnly) &&
+      bounds.contains(new window.google.maps.LatLng(venue.lat, venue.lng))
+    );
+    for (const venue of reviewVenues) viewportIds.add(venue.id);
     const selectedId=map.__wadupSelectedVenueId;
     const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId&&(!musicOnly||musicById.has(venue.id)));
 
@@ -838,6 +910,10 @@ export default function WadUp() {
         continue;
       }
       dropPinForVenue(venue,chip==='wadup'?null:venue._areaRank,refreshAdornments);
+    }
+    for (const venue of reviewVenues) {
+      if (selectedId === venue.id && pinRegistry.current.has(venue.id)) continue;
+      dropPinForVenue(venue, null);
     }
 
     // Keep every eligible restaurant visible as a tiny discovery dot at wide zooms.
@@ -1290,7 +1366,7 @@ export default function WadUp() {
       foodViewIcon && !v.custom_emoji ? foodViewIcon : venueEmoji(v);
     const wadupView = activeCategoryRef.current === 'wadup';
     const wadupEvent = wadupView && !hotDealsEnabled ? getVenueEventForDay(v.id, dayIsoForPin) : null;
-    const specialIcon = wadupView
+    const specialIcon = v._discoveryReview ? null : wadupView
       ? (hotDealsEnabled ? venueEmoji(v) : getEventIcon(wadupEvent?.event_type,'🎉'))
       : isParkPin ? '🌳' : null;
     const indicator = activityForVenue(v.id);
@@ -1438,7 +1514,7 @@ export default function WadUp() {
       ` : '';
 
     const canEditPhoto = Boolean(adminRoleRef.current || (sessionRef.current?.user?.id && v.owner_id === sessionRef.current.user.id));
-    const iwHtml = `
+    const iwHtml = v._discoveryReview ? discoveryReviewPopup(v, markerEmoji) : `
       ${canEditPhoto ? `<button class="wu-popup-photo-edit" type="button" title="Edit map & phone photo" aria-label="Edit map and phone photo" onclick="event.stopPropagation();window.__wadupEditMapPhoto('${escapeHtml(v.id)}')">📷</button>` : ''}
       <div class="gm-iw ${v.cover_photo_mobile_url || v.cover_photo_url ? 'gm-iw-with-cover' : ''}" ${v.cover_photo_mobile_url || v.cover_photo_url ? `style="--wu-popup-cover:url(&quot;${escapeHtml(v.cover_photo_mobile_url || v.cover_photo_url)}&quot;)"` : ''}>
         <div class="popup-name">${escapeHtml(v.name)}</div>
@@ -1761,7 +1837,7 @@ export default function WadUp() {
         ${additionalImportedShowtimes(v.id,todayEvent)}
       ` : '';
 
-    const iwHtml = `
+    const iwHtml = v._discoveryReview ? discoveryReviewPopup(v, popupVenueEmoji(v)) : `
       <div class="gm-iw">
         <div class="popup-name">${escapeHtml(v.name)}</div>
         ${musicPopup(v._music)}
@@ -2280,7 +2356,7 @@ export default function WadUp() {
         if(previous){next.push(previous);nextIds.add(selected);}
       }
       for(const [id,entry] of Object.entries(mapMarkers.current)){
-        if(nextIds.has(id))continue;
+        if(nextIds.has(id)||discoveryReviewVenues.current.some(row=>row.id===id))continue;
         if(id===selected){clearPinSelection(map);infoWindow.current?.close();}
         entry.marker.setMap(null);
         overlays.current[id]?.setMap(null);
@@ -3539,6 +3615,21 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
+          {discoveryReview && <aside aria-live="polite" className="review-card"
+            style={{position:'absolute',top:48,right:12,zIndex:16,background:'#071522',color:'#fff',fontSize:12,padding:'7px 10px',maxWidth:'min(300px,calc(100% - 24px))'}}>
+            <strong>{discoveryReviewCount == null ? 'Private venue review' : `Private venue review · ${discoveryReviewCount} venues`}</strong>
+            <div>{discoveryReviewError || (!session ? 'Sign in as a super admin.' :
+              discoveryReviewCount === 0 ? 'No batches are currently available for review.' :
+              discoveryReviewCount == null ? 'Loading venues…' : '')}</div>
+            {discoveryReviewCount > 0 && <div>
+              <a href="https://www.openstreetmap.org/copyright" style={{color:'inherit'}}>© OpenStreetMap contributors</a>
+              {' · '}<a href="https://docs.overturemaps.org/attribution/#places" style={{color:'inherit'}}>Overture</a>
+              {' · '}<a href="https://github.com/microsoft/GlobalMLBuildingFootprints" style={{color:'inherit'}}>Microsoft</a>
+              {' · '}<a href="https://cdla.dev/permissive-2-0/" style={{color:'inherit'}}>CDLA 2.0</a>
+              {' · '}<a href="https://www.nps.gov/aboutus/disclaimer.htm" style={{color:'inherit'}}>NPS</a>
+              {' · '}<a href="https://www.usgs.gov/national-map-supporting-themes" style={{color:'inherit'}}>USGS</a>
+            </div>}
+          </aside>}
           {profileDevelopmentEnabled && !isMobileMap && <div className="desktop-food-map" style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
               onClick={()=>setFoodLeaderboardOpen(open=>!open)}>Food raters</button>
