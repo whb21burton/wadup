@@ -46,7 +46,7 @@ const SUBCATEGORY_OPTIONS = {
     'Seafood', 'Steakhouse', 'Burgers', 'Pizza', 'Sushi', 'Ramen',
     'Vegan', 'Farm to Table', 'Brunch', 'Breakfast', 'Food Truck',
     'Fine Dining', 'Casual Dining', 'Fast Casual', 'Diner', 'Buffet',
-    'Wings', 'Tacos', 'Soul Food', 'Southern', 'Sandwich Shop',
+    'Wings', 'Tacos', 'Soul Food', 'Southern', 'Sandwich Shop', 'Coffee & Cafés',
   ],
   events: [
     'Concert Hall', 'Theater', 'Comedy Club', 'Event Venue', 'Music Venue',

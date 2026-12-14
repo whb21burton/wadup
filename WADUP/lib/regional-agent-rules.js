@@ -44,7 +44,9 @@ export function rehearseRegionalRole(role,input){
     return planned(eligibility==='allow'?'review':'held','chain_'+eligibility,{venue});
   }
   if(role==='categorization'){
-    if(input.ownerCategory)return planned('held','owner_category',{category:input.ownerCategory});
+    if(input.ownerCategory||input.adminCategory)return planned('held','owner_category',{
+      category:input.adminCategory||input.ownerCategory,emoji:input.adminEmoji||null,
+    });
     const {category,subcategory,emoji}=input;
     if(discoveryExcluded({name:input.name,category,subcategory,type:input.type}))return planned('held','excluded_activity_type');
     if(category==='must-see'&&!subcategory){
@@ -55,7 +57,21 @@ export function rehearseRegionalRole(role,input){
     if(!categories.has(category)||(subcategory&&!labelsByCategory[category]?.has(subcategory))||(emoji&&!EMOJI_OPTIONS.includes(emoji))){
       return planned('held','category_approval_required',{category,subcategory});
     }
-    return planned('review','approved_taxonomy',{category,subcategory:subcategory??null,emoji:emoji??null});
+    const secondary=input.secondary??[];
+    if(!Array.isArray(secondary)||secondary.length>4||secondary.some(item=>!item||!categories.has(item.category)||
+        item.category==='must-see'||item.subcategory&&!labelsByCategory[item.category]?.has(item.subcategory)||
+        discoveryExcluded({subcategory:item.subcategory}))){
+      return planned('held','category_approval_required',{category,subcategory});
+    }
+    const sourceUrl=siteUrl(input.sourceUrl);
+    const evidence=typeof input.evidenceSummary==='string'?input.evidenceSummary.trim().slice(0,400):'';
+    if(input.uncertain||!input.permissionVerified||!sourceUrl||!evidence||
+       ([subcategory,...secondary.map(item=>item.subcategory)].includes('Southern')&&
+        !/\b(?:southern (?:cuisine|cooking|food|menu|restaurant)|meat[- ]and[- ]three|soul food)\b/i.test(evidence))){
+      return planned('held','classification_evidence_required',{category,subcategory:subcategory??null});
+    }
+    return planned('review','approved_taxonomy',{category,subcategory:subcategory??null,
+      secondary,emoji:input.adminEmoji||emoji||null,sourceUrl,evidence});
   }
   if(role==='schedule_and_deals'){
     if(input.conflict||!input.permissionVerified)return planned('held','verify_source_conflict');

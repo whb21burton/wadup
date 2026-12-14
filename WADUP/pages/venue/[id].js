@@ -23,6 +23,8 @@ import { publicWeekdayHours, researchedVenueHours } from '../../lib/public-venue
 import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
 import { experienceOptions } from '../../lib/experience-categories';
+import { nightlifeMapEmoji,COFFEE_SUBCATEGORY } from '../../lib/map-category-refinement';
+import { businessVenueDate } from '../../lib/business-dashboard';
 import AuthSidebar from '../../components/AuthSidebar';
 import WriteReviewModal from '../../components/WriteReviewModal';
 import {profileDevelopmentEnabled,socialDevelopmentEnabled} from '../../lib/social-development';
@@ -67,14 +69,17 @@ function VenueAgendaEntry({entry}) {
 
 const MAP_EMOJI_OPTIONS = {
   restaurant: ['🍔','winged-burger','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🥢','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕'],
-  nightlife: ['🍺','🍻','🍸','🍹','🥃','🍷','🍾','🍶','☕','🎤','🎱','🎯','🎶','💃','🪩','🍔','winged-burger'],
-  activities: ['🎳','🎮','🕹️','🎯','🏓','🪓','🏌️','🎟️','🧩','🎨','🎤','🎱']
+  nightlife: ['🍺','🍻','🍸','🍹','🥃','🍷','🍾','🍶','☕','🎤','🎱','🎯','🎶','💃','🪩','🌃','🏈','🏀','⚾','🎮','🍔','winged-burger'],
+  activities: ['🎳','🎮','🕹️','🎯','🏓','🪓','🏌️','🎟️','🧩','🎨','🎤','🎱','🔐','⛸️','🧗','🥾','🤸','🛼']
 };
 const mapEmojiLabel = emoji => emoji === 'winged-burger' ? '🍔🪽 Burger with wings' : emoji;
 
 const categorySubs = (venue, cat) => (Array.isArray(venue.subcategories) && venue.subcategories.length ? venue.subcategories : [venue.subcategory].filter(Boolean)).filter(sub => CATEGORY_CHIPS.some(ch => ch.id === (cat === 'nightlife' ? 'bars' : cat) && ch.subcategories.some(x => x.id === sub)));
 const foodEmoji = (venue) => {
+  if (venue.custom_emoji&&venueCategories(venue)[0]==='restaurant') return venue.custom_emoji;
   const subs = categorySubs(venue, 'restaurant');
+  if (subs[0]===COFFEE_SUBCATEGORY) return '☕';
+  if (/^Southern$/i.test(subs[0]||'')) return '🍽️';
   const main = subs.find(s => /^(Burgers|Wings|Pizza)$/i.test(s)) || subs[0] || '';
   const wings = subs.some(s => /^Wings$/i.test(s));
   if (/^Burgers$/i.test(main)) return wings ? 'winged-burger' : '🍔';
@@ -93,22 +98,7 @@ const foodDisplay = (venue) => {
   return icon === 'winged-burger' ? <img src="/icons/winged-burger.svg" alt="Winged burger" style={{height:27,width:32,objectFit:'contain',verticalAlign:'middle'}} /> : icon === 'winged-pizza' ? '🪽🍕🪽' : icon;
 };
 
-const nightlifeProfileEmoji = (venue) => {
-  if (venue.custom_emoji && MAP_EMOJI_OPTIONS.nightlife.includes(venue.custom_emoji)) return venue.custom_emoji;
-  const subs = categorySubs(venue, 'nightlife');
-  const type = String(venue.category === 'nightlife' ? venue.subcategory || subs[0] : subs[0] || '').toLowerCase();
-  const month = new Date().getMonth() + 1;
-  if (/sports bar/.test(type)) return month >= 9 || month === 1 ? '🏈' : month <= 3 ? '🏀' : '⚾';
-  if (/social bar/.test(type)) return '🎯';
-  if (/speakeasy/.test(type)) return '🥃';
-  if (/dance club/.test(type)) return '🪩';
-  if (/brewery/.test(type)) return '🍺';
-  if (/dive bar/.test(type)) return '🍻';
-  if (/karaoke/.test(type)) return '🎤';
-  if (/rooftop/.test(type)) return '🌃';
-  if (/pool hall/.test(type)) return '🎱';
-  return '🍺';
-};
+const nightlifeProfileEmoji = venue => nightlifeMapEmoji(venue,businessVenueDate(venue),venueCategories(venue)[0]==='nightlife');
 const profileCategoryEmoji = (venue, category) => {
   if (category === 'nightlife') return nightlifeProfileEmoji(venue);
   if (category === 'restaurant') return foodDisplay(venue);

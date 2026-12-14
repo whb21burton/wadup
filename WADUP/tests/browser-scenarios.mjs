@@ -61,7 +61,20 @@ async function shell(viewport, timezoneId) {
     assert.equal(await dropdown.getByText(label,{exact:false}).last().isVisible(),true);
   }
   assert.equal(await dropdown.getByRole('button',{name:/Golf/}).count(),0);
+  await dropdown.getByRole('button',{name:'Indoor Activities',exact:true}).click();
+  assert.equal(await dropdown.getByRole('button',{name:/Bowling/}).getAttribute('aria-pressed'),'true');
+  assert.equal(await dropdown.getByRole('button',{name:/Museums/}).getAttribute('aria-pressed'),'true');
+  assert.equal(await dropdown.getByRole('button',{name:/Hiking/}).getAttribute('aria-pressed'),'false');
+  await dropdown.getByRole('button',{name:'Outdoor Activities',exact:true}).click();
+  assert.equal(await dropdown.getByRole('button',{name:/Hiking/}).getAttribute('aria-pressed'),'true');
+  assert.equal(await dropdown.getByRole('button',{name:/Scenic Spots/}).getAttribute('aria-pressed'),'true');
+  assert.equal(await dropdown.getByRole('button',{name:/Bowling/}).getAttribute('aria-pressed'),'false');
   await dropdown.getByRole('button',{name:/Bowling/}).click();
+  const music=controls.getByRole('button',{name:/Restaurants live music/});
+  await music.click();
+  assert.equal(await music.getAttribute('aria-pressed'),'true');
+  await music.click();
+  assert.equal(await music.getAttribute('aria-pressed'),'false');
   assert.equal(await controls.getByRole('button',{name:/Must-See/}).count(),1);
   const calendar=page.locator(viewport.width>600?'.sidebar-days':'.day-strip').first();
   await calendar.locator('.day-btn.active').waitFor({state:'attached'});

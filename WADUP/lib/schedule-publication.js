@@ -54,6 +54,7 @@ export function calendarMapEvents(items, venues, firstDate, now, activation, ven
         start_time:occurrence.date+'T'+occurrence.start+':00',
         end_time:occurrence.end ? occurrence.date+'T'+occurrence.end+':00' : null,
         source:'venue_schedule',
+        ...(occurrence.kind==='live_music'&&item.verified_at?{verified_music:true}:{}),
       }));
   });
 }

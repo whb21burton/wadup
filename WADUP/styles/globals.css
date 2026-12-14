@@ -146,7 +146,14 @@ html, body {
   padding: 2px 0 6px 24px;
 }
 .subcat-list.open { display: flex; }
-.activity-subcategory-heading { flex-basis: 100%; font-size: 12px; color: inherit; margin-top: 4px; }
+.activity-subcategory-heading { flex-basis: 100%; background: transparent; border: 0; text-align: left; padding: 5px; font: inherit; font-size: 12px; font-weight: 700; color: inherit; cursor: pointer; }
+.activity-subcategory-heading[aria-pressed=true] { text-decoration: underline; text-underline-offset: 3px; }
+.desktop-category-heading { display: flex; align-items: stretch; }
+.desktop-category-heading .cat-item { flex: 1; min-width: 0; }
+.music-category-toggle { color: inherit; background: transparent; border: 0; cursor: pointer; min-width: 34px; padding: 0 6px; }
+.music-category-toggle[aria-pressed=true] { background: #fffc00; color: #181818; border-radius: 8px; }
+.mobile-category-chip .music-category-toggle { min-width: 30px; border-inline-start: 1px solid #0003; }
+.mobile-category-chip .music-category-toggle[aria-pressed=true] { background: #fffc00; }
 .subcat-item {
   background: transparent;
   appearance: none;
@@ -1089,6 +1096,24 @@ html, body {
 .zoom-mid  .wu-emoji-icon { font-size: 24px; }
 .zoom-mid  .wu-name   { font-size: 0.56rem; max-width: 84px; }
 .zoom-near .wu-name   { font-size: 0.66rem; max-width: 130px; }
+.wu-rank-title { display: flex; align-items: baseline; white-space: nowrap; gap: .22em; max-width: 100%; }
+.wu-rank-prefix { font: 700 .66rem 'Exo 2', sans-serif; }
+.zoom-mid .wu-rank-prefix { font-size: .56rem; }
+.zoom-far .wu-rank-prefix { font-size: .42rem; }
+.wu-venue-pin .wu-name { font-size: .53rem; }
+.wu-venue-pin .zoom-mid .wu-name { font-size: .45rem; }
+.wu-venue-pin .zoom-far .wu-name { font-size: .34rem; }
+.wu-venue-pin.wu-label-crowded .wu-name,
+.wu-venue-pin.wu-label-crowded .wu-discovery-label,
+.wu-venue-pin.wu-label-crowded .wu-rating { display: none; }
+.wu-venue-pin .wu-discovery-label { font-size: 7.2px; }
+.wu-venue-pin:not(.wu-label-crowded):hover .wu-discovery-label,
+.wu-venue-pin:not(.wu-label-crowded):focus-within .wu-discovery-label { display: block; }
+.wu-venue-pin[data-music-status="live"] :is(.wu-activity-indicator,.wu-bar-discovery-emoji) {
+  filter: drop-shadow(0 0 2px #66daba);
+}
+.wu-must-see .wu-bar-discovery-emoji,
+.wu-must-see .wu-ranked-attached-emoji { outline: 1px solid #c5a452; outline-offset: 2px; border-radius: 6px; }
 
 /* ── Tier 2 discovery pins — street-level dots, only ever meaningful once
    you're zoomed in past 17 (see pages/index.js's zoom_changed listener). ── */
@@ -1108,7 +1133,7 @@ html, body {
 .wu-pin-discovery .wu-discovery-label { display: none; }
 .wu-pin-discovery.wu-discovery-named .wu-discovery-label {
   display: block;
-  font-size: 9px;
+  font-size: 7.2px;
   font-weight: 600;
   color: #174e67;
   background: rgba(255,255,255,.88);

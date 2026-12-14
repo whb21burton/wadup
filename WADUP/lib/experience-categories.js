@@ -1,3 +1,5 @@
+import { COFFEE_SUBCATEGORY } from './map-category-refinement.js';
+
 export const ACTIVITY_GROUPS = [
   {id:'indoor',label:'Indoor Activities',subcategories:[
     {id:'Bowling',label:'🎳 Bowling'},
@@ -15,7 +17,7 @@ export const ACTIVITY_GROUPS = [
 ];
 
 export const ACTIVITY_SUBCATEGORIES = ACTIVITY_GROUPS.flatMap(group=>group.subcategories);
-export const EXPERIENCE_SCOPES = [...ACTIVITY_SUBCATEGORIES.map(({id})=>id),'must-see'];
+export const EXPERIENCE_SCOPES = [...ACTIVITY_SUBCATEGORIES.map(({id})=>id),'must-see',COFFEE_SUBCATEGORY];
 
 export function discoveryExcluded({name,category,subcategory,type}={}) {
   const label=String(name??'').toLowerCase().replace(/[_-]+/g,' ');
@@ -45,6 +47,7 @@ export function experienceOptions(venue) {
   const subcategories=venue?.subcategories?.length?venue.subcategories:[venue?.subcategory];
   return [
     ...(categories.includes('activities')?ACTIVITY_SUBCATEGORIES.filter(sub=>subcategories.includes(sub.id)):[]),
+    ...(categories.includes('restaurant')&&subcategories.includes(COFFEE_SUBCATEGORY)?[{id:COFFEE_SUBCATEGORY,label:'☕ Coffee & Cafés'}]:[]),
     ...(categories.includes('must-see')?[{id:'must-see',label:'Must-See experience'}]:[]),
   ];
 }

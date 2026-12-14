@@ -1,6 +1,7 @@
 // lib/data.js — venue data, category chips, and Ticketmaster helpers
 
 import { ACTIVITY_GROUPS, ACTIVITY_SUBCATEGORIES } from './experience-categories.js';
+import { COFFEE_SUBCATEGORY } from './map-category-refinement.js';
 
 // Category chips use the stored taxonomy and the Bars & Nightlife alias.
 // The Bars & Nightlife chip's id is 'bars', which does
@@ -36,6 +37,7 @@ export const CATEGORY_CHIPS = [
     { id: 'Breakfast', label: 'Breakfast' },
     { id: 'Southern', label: 'Southern' },
     { id: 'Other Restaurants', label: 'Other Restaurants' },
+    { id: COFFEE_SUBCATEGORY, label: '☕ Coffee & Cafés' },
   ]},
   { id: 'bars', label: '🍸 Bars & Nightlife', subcategories: [
     { id: 'Sports Bar', label: 'Sports Bar' },
@@ -147,7 +149,7 @@ export const EMOJI_OPTIONS = [
   '🍽️', '🕯️', '✨', '👑', '🔥', '⭐', '💎', '🏆',
   '🎉', '🎊', '🌙', '🌅', '🏙️', '🗺️',
   // Specific
-  '🎰', '🎲', '🃏',
+  '🎰', '🎲', '🃏', '🎱', '🔐', '⛸️', '🥾', '🤸', '🛼', '🐠', '💧', '🏞️', '🕹️', '🥃', '🪩', '🌃',
 ];
 
 // venues.categories is the array column (Phase 8); venues.category is kept

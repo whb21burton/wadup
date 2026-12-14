@@ -21,6 +21,7 @@ import {
 import { getLiveTrendingVenueIds, getBestRated, getScheduleTrendingVenues } from '../lib/rankings';
 import { supabase } from '../lib/supabase';
 import { experienceOptions, rankExperiences } from '../lib/experience-categories';
+import { COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
 import { getAdminRole } from '../lib/admin';
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
@@ -50,6 +51,8 @@ function restaurantFoodIcon(v) {
   if (!cats.includes('restaurant')) return null;
   if (v.custom_emoji) return v.custom_emoji;
   const subs = Array.isArray(v.subcategories) && v.subcategories.length ? v.subcategories : [v.subcategory].filter(Boolean);
+  if (subs[0] === COFFEE_SUBCATEGORY) return '☕';
+  if (/^Southern$/i.test(subs[0] || '')) return '🍽️';
   const food = subs.map(x => String(x).toLowerCase());
   const first = food.find(x => /burger|wings?|pizza|mexican|taco|steak|seafood|lobster|bbq|barbecue|sushi|japanese|italian|greek|breakfast|brunch/.test(x)) || '';
   const has = re => food.some(x => re.test(x));
@@ -214,6 +217,7 @@ function buildDays() {
 // fallback this reads from.
 function venueEmoji(v) {
   const primary = venueCategories(v)[0];
+  if(primary==='nightlife')return nightlifeMapEmoji(v,businessVenueClock(v)?.date);
   return venueCategories(v).includes('restaurant') ? restaurantFoodIcon(v) : v.custom_emoji || (primary === 'activities' ? activityIcon(v) : primary === 'outdoors' ? outdoorIcon(v) : CATEGORY_ICONS[primary]) || '📍';
 }
 
@@ -315,6 +319,15 @@ export default function WadUp() {
   // pattern fetchTM already uses for tm_events_cache below.
   const venueEventsRef = useRef([]);
   const venueEventsById = useRef(new Map());
+  const verifiedMusicByVenue = useRef(new Map());
+  const musicFilterRef = useRef({});
+  const [musicFilters,setMusicFilters] = useState({});
+  const musicForVenue = (venue,date,now=new Date()) => {
+    const events=verifiedMusicByVenue.current.get(venue.id);
+    return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
+  };
+  const musicPopup = (music) => music ? '<div class="popup-event-time">🎵 '+escapeHtml(MUSIC_STATUS_LABEL[music.status])+
+    ' · '+escapeHtml(music.title || 'Live music')+' · '+escapeHtml(formatTime(music.start))+'</div>' : '';
   const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
   const filterPinsRef = useRef(null);
@@ -717,7 +730,10 @@ export default function WadUp() {
   // sitting there minutes/hours after the thing they're advertising is over.
   useEffect(() => {
     const id = setInterval(() => {
-      if (activeCategoryRef.current === 'events' || activeCategoryRef.current === 'wadup') { filterPinsRef.current?.(); setFeedNow(Date.now()); }
+      if (activeCategoryRef.current === 'events' || activeCategoryRef.current === 'wadup' ||
+        musicFilterRef.current[activeCategoryRef.current] || activeCategoryRef.current==='bars') {
+        filterPinsRef.current?.(); setFeedNow(Date.now());
+      }
     }, 5 * 60 * 1000);
     return () => clearInterval(id);
   }, []);
@@ -748,22 +764,34 @@ export default function WadUp() {
     // whichever day is selected (see getVenueEventForDay). Every other chip
     // keeps the plain category match it always had.
     const eligible = venuesRef.current.filter(v =>
-      v.live && !v.is_hidden && isVenueEligible(v) && matchesSelectedVenue(v, dayIso)
+      v.live && !v.is_hidden &&
+      (isVenueEligible(v)||((musicFilterRef.current[chip]||chip==='restaurant'&&venueMatchesChip('restaurant',v,COFFEE_SUBCATEGORY))&&
+        (venueMatchesChip('restaurant',v,COFFEE_SUBCATEGORY)||musicForVenue(v,dayIso)))) && matchesSelectedVenue(v,dayIso)
     );
     const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
     const activityFilters = activeSubcategoryRef.current.activities || [];
-    const experienceRanked = chip==='activities' || chip==='must-see';
-    const experienceScope = chip==='must-see' ? 'must-see' : chip==='activities' && activityFilters.length===1 ? activityFilters[0] : null;
+    const coffeeOnly=chip==='restaurant'&&(activeSubcategoryRef.current.restaurant||[]).length===1&&
+      activeSubcategoryRef.current.restaurant[0]===COFFEE_SUBCATEGORY;
+    const experienceRanked = chip==='activities' || chip==='must-see' || coffeeOnly;
+    const experienceScope = coffeeOnly ? COFFEE_SUBCATEGORY : chip==='must-see' ? 'must-see' :
+      chip==='activities' && activityFilters.length===1 ? activityFilters[0] : null;
+    const musicOnly=Boolean(musicFilterRef.current[chip]);
+    const musicNow = musicOnly ? new Date() : null;
+    const musicById=new Map();
+    if(musicOnly)for(const venue of eligible){
+      const music=musicForVenue(venue,dayIso,musicNow);
+      if(music)musicById.set(venue.id,music);
+    }
     const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
     const inViewport = profileDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
       const count = v[ratingScope+'_rater_count'];
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
-    const viewportIds = new Set(inViewport.map(venue => venue.id));
+    const viewportIds = new Set(inViewport.filter(venue=>!musicOnly||musicById.has(venue.id)).map(venue => venue.id));
     const selectedId=map.__wadupSelectedVenueId;
-    const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId);
+    const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId&&(!musicOnly||musicById.has(venue.id)));
 
     // Events chip ranks live-right-now venues first, then the rest by the
     // admin's manual event_rank order (see pages/admin/venues.js's Event
@@ -781,7 +809,9 @@ export default function WadUp() {
         .sort((a, b) => selected[0] === 'wadup' ? String(a._todayEvent?.start_time || '').localeCompare(String(b._todayEvent?.start_time || '')) : (a.event_rank ?? 999) - (b.event_rank ?? 999));
       ranked = [...live, ...upcoming].map((v, i) => ({ ...v, _areaRank: i + 1 }));
     } else if (experienceRanked) {
-      ranked = rankExperiences(inViewport,experienceScope);
+      ranked = rankExperiences(inViewport,experienceScope).map(v=>({
+        ...v,_experienceScore:v.experienceScores?.[experienceScope]?.score??null,
+      }));
     } else if (profileDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
       const ranks = expertRanksRef.current;
       ranked = inViewport.map(v=>({...v,_areaRank:ranks.get(v.id) ?? null}));
@@ -792,6 +822,7 @@ export default function WadUp() {
         .map((v, i) => ({ ...v, _areaRank: i + 1 }));
     }
 
+    if(musicOnly)ranked=ranked.filter(venue=>musicById.has(venue.id)).map(venue=>({...venue,_music:musicById.get(venue.id)}));
     // Keep detached markers cached while the padded viewport owns their rows.
     for(const [id,entry] of Object.entries(mapMarkers.current)){
       if(viewportIds.has(id)||(keepSelected&&selectedId===id))continue;
@@ -860,7 +891,7 @@ export default function WadUp() {
       combined = ranked.map(v => ({...v,_type:'venue',_experienceScore:v.experienceScores?.[experienceScope]?.score}));
     } else {
       combined = [...ranked.map(v => ({ ...v, _type: 'venue' })), ...tmInBounds]
-        .map((item, i) => ({ ...item, _areaRank: i + 1 }));
+        .map((item, i) => musicOnly ? item : ({ ...item, _areaRank: i + 1 }));
     }
     // The WADUP opening view has no ranking; legacy ranking state is only used by other features.
     if (chip !== 'wadup') {
@@ -946,39 +977,20 @@ export default function WadUp() {
     // Ranked restaurant labels stay anchored above their exact emoji positions.
     // Never collision-shift the bubble without its pointer.
     for (const o of registry) if (o.__fixedEmojiLabel && o.__labelEl) o.__labelEl.style.translate = 'none';
-    // Keep labels at their natural positions at city/regional zoom.
-    // Only spread overlapping labels when zoomed into neighborhood/street level.
-    if ((map.getZoom() || 0) < 17) {
-      for (const o of registry) if (o.__labelEl) o.__labelEl.style.translate = 'none';
-      return;
+    const venuePins=[...pinRegistry.current.values()].filter(entry=>
+      entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
+    for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
+    const labels=[],glyphs=[];
+    for(const entry of [...venuePins,...tmPins]){
+      const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
+      if(glyph?.getClientRects().length)glyphs.push({id:entry.id,box:glyph.getBoundingClientRect()});
+      if(entry.type!=='venue')continue;
+      const label=entry.el.querySelector('.wu-pill,.wu-discovery-label');
+      if(label?.getClientRects().length)labels.push({id:entry.id,box:label.getBoundingClientRect(),
+        priority:entry.id===map.__wadupSelectedVenueId ? 2000 : Number.isFinite(entry.rank)?1000-entry.rank:0});
     }
-    const items = [...registry].filter(o => !o.__fixedEmojiLabel && !o.__tmEventPin && o.getMap() === map && o.__labelEl?.getClientRects().length)
-      .sort((a,b) => (b.__labelPriority || 0) - (a.__labelPriority || 0) || String(a.__labelId).localeCompare(String(b.__labelId)));
-    const occupied = [];
-    const candidates = [0,-24,24,-48,48,-72,72,-96,96];
-    for (const overlay of items) overlay.__labelEl.style.translate = 'none';
-    const labels = items.map(({__labelEl: label}) => ({label, r: label.getBoundingClientRect()}));
-    for (const {label, r} of labels) {
-      if (!r.width || !r.height) continue;
-      let best = { x:0, y:0, score:Infinity };
-      for (const y of candidates) {
-        for (const x of [0,-32,32,-64,64]) {
-          const rect = {left:r.left+x-4,right:r.right+x+4,top:r.top+y-3,bottom:r.bottom+y+3};
-          let overlaps = 0;
-          for (const q of occupied) {
-            const w = Math.max(0,Math.min(rect.right,q.right)-Math.max(rect.left,q.left));
-            const h = Math.max(0,Math.min(rect.bottom,q.bottom)-Math.max(rect.top,q.top));
-            overlaps += w*h;
-          }
-          const score = overlaps*100 + Math.abs(y)*2 + Math.abs(x)*3;
-          if (score < best.score) best={x,y,score};
-          if (overlaps === 0 && x === 0 && y === 0) break;
-        }
-        if (best.score === 0) break;
-      }
-      label.style.translate = best.x+'px '+best.y+'px';
-      occupied.push({left:r.left+best.x-4,right:r.right+best.x+4,top:r.top+best.y-3,bottom:r.bottom+best.y+3});
-    }
+    const hidden=crowdedVenueLabels(labels,glyphs);
+    for(const entry of venuePins)entry.el.classList.toggle('wu-label-crowded',hidden.has(entry.id));
   }
   function queueMapLabelLayout(map) {
     if (map.__wadupMoving || map.__wadupLabelFrame) return;
@@ -1192,7 +1204,7 @@ export default function WadUp() {
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
     const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, 11), activeCategoryRef.current, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
-      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id)]);
+      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id),activeCategoryRef.current==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
     const previous = pinRegistry.current.get(v.id);
     if(previous?.renderSignature===signature){
       const detached=previous.overlay.getMap()!==map;
@@ -1203,7 +1215,8 @@ export default function WadUp() {
       if(detached||refreshAdornments)applyVenueAdornments(previous.el,v);
       return;
     }
-    if (venueCategories(v).includes('nightlife') && !venueCategories(v).includes('restaurant')) {
+    if (activeCategoryRef.current==='bars' ||
+        (!['activities','must-see'].includes(activeCategoryRef.current)&&venueCategories(v).includes('nightlife')&&!venueCategories(v).includes('restaurant'))) {
       dropBarPinRef.current?.(v, areaRank);
     } else {
       dropVenuePinRef.current?.(v, areaRank);
@@ -1258,7 +1271,8 @@ export default function WadUp() {
     const hasRating = rating != null && (ratingCount || 0) > 0;
     // The rank badge's own rating line uses the NEW weighted (1-10) system,
     // not the community average above — see areaRatingOf's comment.
-    const areaRating = v.weighted_rating > 0 ? v.weighted_rating : null;
+    const scopedScore=v._experienceScore===undefined?v.weighted_rating:v._experienceScore;
+    const areaRating = Number(scopedScore)>0 ? Number(scopedScore) : null;
 
     // Parks and golf courses get a plain, larger emoji marker instead of a
     // pill or a discovery dot — regardless of tier — they read better on the
@@ -1266,12 +1280,19 @@ export default function WadUp() {
     // dot that vanishes below zoom 17.
     const cats = venueCategories(v);
     const isParkPin = cats.includes('outdoors') && /park/i.test(v.name || '');
-    const isGolfPin = cats.includes('activities') && (/golf/i.test(v.name || '') || /golf/i.test(v.subcategory || ''));
+    const premium = activeCategoryRef.current==='must-see' && cats.includes('must-see');
+    const activityView = activeCategoryRef.current==='activities';
+    const restaurantFilters=activeSubcategoryRef.current.restaurant||[];
+    const foodViewIcon=activeCategoryRef.current==='restaurant'&&restaurantFilters.length===1&&
+      venueMatchesChip('restaurant',v,restaurantFilters[0]) ?
+        ({[COFFEE_SUBCATEGORY]:'☕',Southern:'🍽️'}[restaurantFilters[0]]) : null;
+    const markerEmoji=activityView ? (v.custom_emoji||activityIcon(v)) :
+      foodViewIcon && !v.custom_emoji ? foodViewIcon : venueEmoji(v);
     const wadupView = activeCategoryRef.current === 'wadup';
     const wadupEvent = wadupView && !hotDealsEnabled ? getVenueEventForDay(v.id, dayIsoForPin) : null;
     const specialIcon = wadupView
       ? (hotDealsEnabled ? venueEmoji(v) : getEventIcon(wadupEvent?.event_type,'🎉'))
-      : isParkPin ? '🌳' : isGolfPin ? '⛳' : null;
+      : isParkPin ? '🌳' : null;
     const indicator = activityForVenue(v.id);
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
     const tier = specialIcon ? null : getVenueTier(areaRank);
@@ -1297,7 +1318,7 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible';
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
 
-      const chosenEmoji = cats.includes('restaurant') ? restaurantFoodIcon(v) : (v.custom_emoji || (indicator ? venueEmoji(v) : null));
+      const chosenEmoji = premium||activityView||cats.includes('restaurant')||v.custom_emoji||indicator ? markerEmoji : null;
       const dot = document.createElement(chosenEmoji ? 'span' : 'div');
       dot.className = chosenEmoji ? 'wu-bar-discovery-emoji' : 'wu-discovery-dot';
       if (chosenEmoji) {
@@ -1307,6 +1328,10 @@ export default function WadUp() {
       }
 
       contentEl.appendChild(dot);
+      const name=document.createElement('span');
+      name.className='wu-discovery-label';
+      name.textContent=v.name;
+      contentEl.appendChild(name);
     } else {
       contentEl.className = `wu-pin ${zoomClass}`;
       if (isLiveEvent && !hotDealsEnabled) contentEl.classList.add('wu-pin-live');
@@ -1340,9 +1365,16 @@ export default function WadUp() {
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'wu-name';
-      nameSpan.textContent = `${rankStyle.prefix} ${v.name}`;
+      const rankLabel=document.createElement('span');
+      rankLabel.className='wu-rank-prefix';
+      rankLabel.style.color=rankStyle.color;
+      rankLabel.textContent=rankStyle.prefix+' ';
+      nameSpan.textContent=v.name;
       nameSpan.style.color = rankStyle.color;
-      textWrap.appendChild(nameSpan);
+      const titleLine=document.createElement('span');
+      titleLine.className='wu-rank-title';
+      titleLine.append(rankLabel,nameSpan);
+      textWrap.appendChild(titleLine);
 
       if (areaRating != null) {
         const ratingSpan = document.createElement('span');
@@ -1372,6 +1404,12 @@ export default function WadUp() {
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';
     if (tier === 'discovery' && cats.includes('restaurant')) el.title = v.name;
+    if (premium) el.classList.add('wu-must-see');
+    if (tier==='discovery'&&map.getZoom()>=16)contentEl.classList.add('wu-discovery-named');
+    el.classList.add('wu-venue-pin');
+    el.dataset.venueId=v.id;
+    if(v._music)el.dataset.musicStatus=v._music.status;
+    el.title=v.name+(v._music?' · '+MUSIC_STATUS_LABEL[v._music.status]:'');
     if (baseZIndex != null) el.style.zIndex = String(baseZIndex);
     el.appendChild(contentEl);
 
@@ -1404,18 +1442,14 @@ export default function WadUp() {
       ${canEditPhoto ? `<button class="wu-popup-photo-edit" type="button" title="Edit map & phone photo" aria-label="Edit map and phone photo" onclick="event.stopPropagation();window.__wadupEditMapPhoto('${escapeHtml(v.id)}')">📷</button>` : ''}
       <div class="gm-iw ${v.cover_photo_mobile_url || v.cover_photo_url ? 'gm-iw-with-cover' : ''}" ${v.cover_photo_mobile_url || v.cover_photo_url ? `style="--wu-popup-cover:url(&quot;${escapeHtml(v.cover_photo_mobile_url || v.cover_photo_url)}&quot;)"` : ''}>
         <div class="popup-name">${escapeHtml(v.name)}</div>
+        ${musicPopup(v._music)}
         ${eventPopupHtml}
         <div class="popup-category-rows">${cats.map(cat => {
           const subs = (Array.isArray(v.subcategories) && v.subcategories.length ? v.subcategories : [v.subcategory].filter(Boolean))
             .filter(sub => CATEGORY_CHIPS.some(ch => ch.id === (cat === 'nightlife' ? 'bars' : cat) && ch.subcategories.some(x => x.id === sub)));
-          const emoji = cat === 'nightlife' ? (String(v.category) === 'nightlife' ? popupVenueEmoji(v) : (() => {
-            const type = String(subs[0] || '').toLowerCase();
-            if (/sports bar/.test(type)) { const m = new Date().getMonth() + 1; return m >= 9 || m === 1 ? '🏈' : m <= 3 ? '🏀' : '⚾'; }
-            if (/social bar/.test(type)) return '🎯';
-            if (/brewery/.test(type)) return '🍺';
-            if (/pool hall/.test(type)) return '🎱';
-            return '🍺';
-          })()) : cat === 'restaurant' ? restaurantFoodIcon(v) : ({activities:'🎳',outdoors:'🌳',coffee:'☕',shopping:'🛍️',sports:'🏟️',events:'🎟️'}[cat] || popupVenueEmoji(v));
+          const emoji = cat === 'nightlife' ? nightlifeMapEmoji(v,businessVenueClock(v)?.date,v.category==='nightlife') :
+            cat === 'restaurant' ? restaurantFoodIcon(v) : cat === 'activities' ? (v.custom_emoji||activityIcon(v)) :
+            ({outdoors:'🌳',coffee:'☕',shopping:'🛍️',sports:'🏟️',events:'🎟️'}[cat] || popupVenueEmoji(v));
           const emojiMarkup = emoji === 'winged-burger' ? '<img src="/icons/winged-burger.svg" alt="Burger" width="25" height="23"/>' : escapeHtml(emoji);
           return `<div class="popup-category-row"><span class="popup-category-badge">${emojiMarkup} ${escapeHtml(popupCategoryText(cat))}</span><span class="popup-category-subs">${escapeHtml(subs.join(' · '))}</span></div>`;
         }).join('')}</div>
@@ -1435,7 +1469,7 @@ export default function WadUp() {
     });
     const overlayAnchor = specialIcon ? 'center' : tier === 'discovery' ? 'top' : 'bottom';
     const overlay = makeOverlay(pos, el, map, overlayAnchor);
-    if (tier === 'top10' && (cats.includes('restaurant') || activity) && !eventsChipActive) {
+    if (tier === 'top10' && (cats.includes('restaurant') || activity || activityView || premium) && !eventsChipActive) {
       overlay.__fixedEmojiLabel = true;
       el.classList.add('wu-ranked-emoji-label');
     }
@@ -1476,7 +1510,7 @@ export default function WadUp() {
       handlePinInteraction(v.id);
     });
     mapMarkers.current[v.id] = { marker };
-    if (tier === 'top10' && ((!eventsChipActive && (cats.includes('restaurant') || activity)) || (hotDealsEnabled && todayEvent))) {
+    if (tier === 'top10' && ((!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
       // The emoji is a child of the same wrapper, not a separate OverlayView.
       const emojiShell = document.createElement('div');
@@ -1486,7 +1520,7 @@ export default function WadUp() {
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
       el.style.transformOrigin = 'center bottom';
-      const glyph = foodIconElement(cats.includes('restaurant') ? restaurantFoodIcon(v) : venueEmoji(v));
+      const glyph = foodIconElement(markerEmoji);
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
@@ -1563,34 +1597,9 @@ export default function WadUp() {
   // Owner-selected map icons are constrained to an approved set.
   // Default bars use beer; restaurant discovery keeps its dot unless an
   // owner explicitly selects an icon. No new visible filters are added.
-  const OWNER_MAP_EMOJIS = new Set(['🍔','🍕','🍗','🍖','🥩','🌮','🌯','🍣','🍜','🍝','🍤','🦞','🦀','🥪','🥞','🍳','🥐','🥗','🥘','🍛','🍱','🥟','🍲','🍟','🥙','🍚','🧀','🍽️','☕','🍺','🍻','🍸','🍹','🥃','🍷','🍾','🍶','🎤','🎱','🎯','🎶','💃','🪩','🎳','🎮','🕹️','🏓','🪓','🏌️','🎟️','🧩','🎨','🏈','🏀','⚾','⛳','🌃','winged-burger']);
-  // Nightlife emoji defaults follow the primary nightlife subcategory.
-  // A verified owner's approved custom_emoji always wins and remains fixed.
-  const seasonalSportsEmoji = (date = new Date()) => {
-    const month = date.getMonth() + 1;
-    return month >= 9 || month === 1 ? '🏈' : month <= 3 ? '🏀' : '⚾';
-  };
-  const nightlifeEmoji = (v) => {
-    const primary = String(v.category || '').toLowerCase();
-    const subs = Array.isArray(v.subcategories) ? v.subcategories : [];
-    const selected = primary === 'nightlife'
-      ? (v.subcategory || subs.find(x => /sports bar|speakeasy|dance club|brewery|dive bar|karaoke|rooftop|pool hall/i.test(String(x))) || '')
-      : '';
-    const type = String(selected).toLowerCase().trim();
-    if (/social bar/.test(type)) return '🎯';
-    if (/sports bar/.test(type)) return seasonalSportsEmoji();
-    if (/speakeasy/.test(type)) return '🥃';
-    if (/dance club|nightclub/.test(type)) return '🪩';
-    if (/brewery/.test(type)) return '🍺';
-    if (/dive bar/.test(type)) return '🍻';
-    if (/karaoke/.test(type)) return '🎤';
-    if (/rooftop/.test(type)) return '🌃';
-    if (/pool hall|billiard/.test(type)) return '🎱';
-    return '🍺';
-  };
   const venueMapEmoji = (v, fallback = null) =>
-    OWNER_MAP_EMOJIS.has(v.custom_emoji) ? v.custom_emoji
-      : (String(v.category || '').toLowerCase() === 'nightlife' ? nightlifeEmoji(v) : fallback);
+    (activeCategoryRef.current==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v,businessVenueClock(v)?.date) :
+      (v.custom_emoji || fallback);
 
   // Use the same venue-specific emoji in the map popup as on its pin.
   // Category labels are text only here: their generic emoji must never
@@ -1677,11 +1686,19 @@ export default function WadUp() {
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'wu-name';
-      nameSpan.textContent = `${rankStyle.prefix} ${v.name}`;
+      const rankLabel=document.createElement('span');
+      rankLabel.className='wu-rank-prefix';
+      rankLabel.style.color=rankStyle.color;
+      rankLabel.textContent=rankStyle.prefix+' ';
+      nameSpan.textContent=v.name;
       nameSpan.style.color = rankStyle.color;
-      textWrap.appendChild(nameSpan);
+      const titleLine=document.createElement('span');
+      titleLine.className='wu-rank-title';
+      titleLine.append(rankLabel,nameSpan);
+      textWrap.appendChild(titleLine);
 
-      const areaRating = v.weighted_rating > 0 ? v.weighted_rating : null;
+      const scopedScore=v._experienceScore===undefined?v.weighted_rating:v._experienceScore;
+    const areaRating = Number(scopedScore)>0 ? Number(scopedScore) : null;
       if (areaRating != null) {
         const ratingSpan = document.createElement('span');
         ratingSpan.className = 'wu-rating';
@@ -1718,7 +1735,10 @@ export default function WadUp() {
 
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';
-    if (!showName) el.title = v.name;
+    el.title = v.name+(v._music?' · '+MUSIC_STATUS_LABEL[v._music.status]:'');
+    el.classList.add('wu-venue-pin');
+    el.dataset.venueId=v.id;
+    if(v._music)el.dataset.musicStatus=v._music.status;
     el.style.zIndex = String(baseZIndex);
     el.appendChild(contentEl);
 
@@ -1744,6 +1764,7 @@ export default function WadUp() {
     const iwHtml = `
       <div class="gm-iw">
         <div class="popup-name">${escapeHtml(v.name)}</div>
+        ${musicPopup(v._music)}
         ${eventPopupHtml}
         <div class="popup-type">${escapeHtml(popupVenueEmoji(v))} ${escapeHtml(popupCategoryText('nightlife'))}${v.subcategory ? ' · ' + escapeHtml(v.subcategory) : ''}</div>
         ${ratingHtml}
@@ -2336,6 +2357,13 @@ export default function WadUp() {
       ? await fetch('/api/calendar-events?date='+encodeURIComponent(localIsoDate(now)))
           .then(response => response.ok ? response.json() : null).catch(() => null)
       : null;
+    const verifiedMusic=new Map();
+    for(const event of published?.events || []){
+      if(event.verified_music!==true)continue;
+      if(!verifiedMusic.has(event.venue_id))verifiedMusic.set(event.venue_id,[]);
+      verifiedMusic.get(event.venue_id).push(event);
+    }
+    verifiedMusicByVenue.current=verifiedMusic;
     const originalRows = eventRows || [];
     const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.replace(' ','T').slice(0,16),event.member||null,
       event.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()]);
@@ -2859,6 +2887,25 @@ export default function WadUp() {
     setOpenDropdown(null);
     filterPins();
   };
+  const toggleMusic = (catId) => {
+    const next={...musicFilterRef.current,[catId]:!musicFilterRef.current[catId]};
+    musicFilterRef.current=next;
+    setMusicFilters(next);
+    if(mapObj.current){clearPinSelection(mapObj.current);infoWindow.current?.close();}
+    selectCategory(catId,false);
+    setSheetExpanded(false);
+    filterPins();
+  };
+  const selectActivityGroup = (group) => {
+    const ids=group.subcategories.map(item=>item.id);
+    const current=activeSubcategoryRef.current.activities || [];
+    const values=current.length===ids.length&&ids.every(id=>current.includes(id))?[]:ids;
+    selectCategory('activities',false);
+    activeSubcategoryRef.current={...activeSubcategoryRef.current,activities:values};
+    setSubcategoryByChip(activeSubcategoryRef.current);
+    setActiveSubcategory(values);
+    filterPins();
+  };
   const onChipClick = selectCategory;
   const onCategoryClick = selectCategory;
   const onMobileCategoryClick = catId => {
@@ -2869,7 +2916,10 @@ export default function WadUp() {
   const onSubcategoryClick = (catId, subcatId, e) => {
     e.stopPropagation();
     const previous = activeSubcategoryRef.current[catId] || [];
-    const next = previous.includes(subcatId) ? previous.filter(id => id !== subcatId) : [...previous, subcatId];
+    const group=catId==='activities'&&CATEGORY_CHIPS.find(chip=>chip.id===catId)?.groups?.find(entry=>entry.subcategories.some(item=>item.id===subcatId));
+    const groupSelected=group&&group.subcategories.every(item=>previous.includes(item.id));
+    const next = groupSelected ? [subcatId] :
+      previous.includes(subcatId) ? previous.filter(id => id !== subcatId) : [...previous, subcatId];
     activeSubcategoryRef.current = { ...activeSubcategoryRef.current, [catId]: next };
     setSubcategoryByChip(activeSubcategoryRef.current);
     setActiveSubcategory(next);
@@ -3014,6 +3064,12 @@ export default function WadUp() {
     </button>
   );
 
+  const renderMusicToggle = category => ['restaurant','bars'].includes(category.id)&&
+    <button type="button" className="music-category-toggle" aria-pressed={Boolean(musicFilters[category.id])}
+      aria-label={category.label+' live music'} onClick={()=>toggleMusic(category.id)}><span aria-hidden="true">🎵</span></button>;
+  const renderActivityGroup = group => group.label&&
+    <button type="button" className="activity-subcategory-heading" aria-pressed={group.subcategories.every(item=>(subcategoryByChip.activities||[]).includes(item.id))}
+      onClick={()=>selectActivityGroup(group)}>{group.label}</button>;
   const renderMobileChips = () => (
     <div className="chips" role="group" aria-label="Map categories">
       {CATEGORY_CHIPS.map(c => (
@@ -3027,6 +3083,7 @@ export default function WadUp() {
               setSheetExpanded(false);
               setMobileDropdown(current=>current===c.id?null:c.id);
             }}><span aria-hidden="true">▾</span></button>}
+          {renderMusicToggle(c)}
         </div>
       ))}
     </div>
@@ -3041,6 +3098,7 @@ export default function WadUp() {
           const isOpen = openDropdown === c.id;
           return (
             <div key={c.id}>
+              <div className="desktop-category-heading">
               <button
                 type="button"
                 className={`cat-item${isActive ? ' active' : ''}`}
@@ -3053,10 +3111,12 @@ export default function WadUp() {
                 <span>{c.label}</span>
                 {hasSubcats && <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>}
               </button>
+              {renderMusicToggle(c)}
+              </div>
               {hasSubcats && (
                 <div className={`subcat-list${isOpen ? ' open' : ''}`}>
                   {(c.groups || [{id:c.id,subcategories:c.subcategories}]).map(group=><Fragment key={group.id}>
-                  {group.label&&<strong className="activity-subcategory-heading">{group.label}</strong>}
+                  {renderActivityGroup(group)}
                   {group.subcategories.map(sub => (
                     <button
                       type="button"
@@ -3216,11 +3276,12 @@ export default function WadUp() {
       return (
         <div key={item.id} className={rowClass} onClick={() => flyTo(item.lng, item.lat)}>
           {rank!=null&&<div className="t-rank">{medal} #{rank}</div>}
-          <div className="t-icon">{venueEmoji(item)}</div>
+          <div className="t-icon">{activeChip==='bars'?nightlifeMapEmoji(item,businessVenueClock(item)?.date):venueEmoji(item)}</div>
           <div className="t-info">
             <div className="t-name">{item.name}</div>
+            {item._music&&<div className="t-sub">🎵 {MUSIC_STATUS_LABEL[item._music.status]} · {formatTime(item._music.start)}</div>}
           </div>
-          {activeChip==='activities'||activeChip==='must-see' ?
+          {activeChip==='activities'||activeChip==='must-see'||activeSubcategory.length===1&&activeSubcategory[0]===COFFEE_SUBCATEGORY ?
             (item._experienceScore!=null&&<div className="t-rating">⭐ {Number(item._experienceScore).toFixed(1)}/10</div>) :
             ((item.weighted_rating_count || 0) > 0 && <div className="t-rating">⭐ {(item.weighted_rating || 0).toFixed(1)}/10</div>)}
         </div>
@@ -3246,7 +3307,8 @@ export default function WadUp() {
       <div className="panel-header">
         <div className="panel-title">
           <div className="panel-title-dot" />
-          {activeChip==='must-see'?'⭐ Must-See rankings':activeChip==='activities'?'🏆 Activities':'🏆 Top 10'}
+          {activeChip==='must-see'?'⭐ Must-See rankings':activeChip==='activities'?'🏆 Activities':
+            activeChip==='restaurant'&&activeSubcategory.length===1&&activeSubcategory[0]===COFFEE_SUBCATEGORY?'☕ Café rankings':'🏆 Top 10'}
         </div>
         <div className="panel-radius">
           {activeSubcategory.length===1
@@ -3526,7 +3588,7 @@ export default function WadUp() {
                 </div>
                 <div className="mobile-subcategory-list">
                   {(mobileCategory.groups || [{id:mobileCategory.id,subcategories:mobileCategory.subcategories}]).map(group=><Fragment key={group.id}>
-                    {group.label&&<strong className="activity-subcategory-heading">{group.label}</strong>}
+                    {renderActivityGroup(group)}
                     {group.subcategories.map(sub=><button type="button" key={sub.id} className={`chip${(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)?' active':''}`}
                     aria-pressed={(subcategoryByChip[mobileCategory.id]||[]).includes(sub.id)}
                     onClick={event=>onSubcategoryClick(mobileCategory.id,sub.id,event)}>{sub.label}</button>)}</Fragment>)}

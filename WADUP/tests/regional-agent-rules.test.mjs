@@ -46,9 +46,12 @@ test('discovery preserves venue identity, holds duplicates, and respects chain d
 });
 
 test('categorization uses existing taxonomy and never replaces an owner choice',()=>{
-  assert.equal(rehearseRegionalRole('categorization',{category:'nightlife',subcategory:'Sports Bar',emoji:'🍺'}).reason,'approved_taxonomy');
+  assert.equal(rehearseRegionalRole('categorization',{category:'nightlife',subcategory:'Sports Bar',emoji:'🏈',permissionVerified:true,
+    sourceUrl:'https://venue.example/',evidenceSummary:'Operator lists ongoing sports coverage and a bar menu.'}).reason,'approved_taxonomy');
   assert.equal(rehearseRegionalRole('categorization',{category:'events',subcategory:'New Category'}).reason,'category_approval_required');
   assert.equal(rehearseRegionalRole('categorization',{category:'nightlife',ownerCategory:'restaurant'}).category,'restaurant');
+  assert.equal(rehearseRegionalRole('categorization',{category:'restaurant',subcategory:'Southern',permissionVerified:true,
+    sourceUrl:'https://venue.example/',evidenceSummary:'The restaurant is located in Tennessee.'}).reason,'classification_evidence_required');
 });
 
 test('schedule proposals never confer approval or an indicator',()=>{
