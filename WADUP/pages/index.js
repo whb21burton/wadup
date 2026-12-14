@@ -2981,6 +2981,10 @@ export default function WadUp() {
       if (toggleActive) setOpenDropdown(prev => prev === catId ? null : catId);
       return;
     }
+    if (mapObj.current?.__wadupSelectedVenueId) {
+      clearPinSelection(mapObj.current);
+      infoWindow.current?.close();
+    }
     activeCategoryRef.current = catId;
     setActiveChip(catId);
     setActiveSubcategory(activeSubcategoryRef.current[catId] || []);
