@@ -1,6 +1,6 @@
 import {researchWebsite} from './website-research.js';
 
-const proposalTypes=new Set(['event','series','closed_day','complex']);
+const proposalTypes=new Set(['event','series','closed_day','complex','offsite']);
 const privateResult='private_review';
 const normalize=value=>value.replace(/\s+/g,' ').trim();
 const nonweekly=/\b(?:every other week|every other (?:sun|mon|tues|wednes|thurs|fri|satur)day|of (?:each|the|every) month|once a month|monthly)\b|\b(?:first|second|third|fourth|fifth|last|1st|2nd|3rd|4th|5th)\s+(?:sun|mon|tues|wednes|thurs|fri|satur)day\b/i;
@@ -22,7 +22,9 @@ function supportedRecurrence(observation,context){
     });
   }
   const match=context.match(alternatingRule);
-  return Boolean(match&&(!match[1]||days.length===1&&weekdayKey(match[1])===days[0]));
+  const anchorDay=observation.anchorDate&&new Date(observation.anchorDate+'T00:00:00Z').getUTCDay();
+  return Boolean(match&&days.length===1&&(!match[1]||weekdayKey(match[1])===days[0])&&
+    (!observation.anchorDate||dayTerms.split('|')[anchorDay]?.slice(0,3).toLowerCase()===days[0]));
 }
 
 function slotTime(value){
@@ -99,14 +101,24 @@ function matchesExplicitHours(observation,excerpt){
 }
 
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const authoredDates=/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/gi;
+const isoDate=/\b20\d{2}-\d{2}-\d{2}\b/;
 function supportsDate(day,excerpt,times,checkedOn){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day??''))return false;
   if(times.some(time=>time.datetime?.slice(0,10)===day)||excerpt.includes(day))return true;
   const [year,month,date]=day.split('-').map(Number);
-  const authored=[...excerpt.matchAll(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/gi)];
-  return authored.some(match=>{
+  const authored=[...excerpt.matchAll(authoredDates)];
+  const matchingDay=authored.filter(match=>
+    months.indexOf(match[1].slice(0,3).toLowerCase())+1===month&&Number(match[2])===date);
+  const weekday=dayTerms.split('|')[new Date(day+'T00:00:00Z').getUTCDay()];
+  const conflicts=matchingDay.some(match=>{
+    const preceding=excerpt.slice(Math.max(0,match.index-12),match.index);
+    const statedDay=preceding.match(new RegExp('\\b('+dayTerms+')\\s*,?\\s*$','i'))?.[1];
+    return Boolean(match[3]&&Number(match[3])!==year||statedDay&&weekdayKey(statedDay)!==weekdayKey(weekday));
+  });
+  return !conflicts&&matchingDay.some(match=>{
     const expectedYear=match[3]?Number(match[3]):Number(checkedOn.slice(0,4));
-    return months.indexOf(match[1].slice(0,3).toLowerCase())+1===month&&Number(match[2])===date&&expectedYear===year;
+    return expectedYear===year;
   });
 }
 
@@ -172,13 +184,16 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
     if(observation.type==='series'&&observation.kind==='business_hours'&&!matchesExplicitHours(observation,evidenceText)){
       rejected.push({index,reason:'unsupported_business_hours'});continue;
     }
+    if(observation.type==='closed_day'&&(isoDate.test(excerpt)||[...excerpt.matchAll(authoredDates)].length)){
+      rejected.push({index,reason:'dated_closure_not_weekly'});continue;
+    }
     const scheduleContext=[evidenceText,...cited.flatMap(block=>Array.isArray(block.headings)?block.headings:[])].join(' ');
     if(observation.type==='series'&&observation.recurrence==='weekly'&&nonweekly.test(scheduleContext)){
       rejected.push({index,reason:'nonweekly_evidence_for_weekly_series'});continue;
     }
     if(observation.type==='series'&&['monthly','alternating_week'].includes(observation.recurrence)&&
-      (!supportedRecurrence(observation,scheduleContext)||observation.anchorDate&&!scheduleContext.includes(observation.anchorDate)&&
-        !cited.some(block=>block.times?.some(time=>time.datetime?.startsWith(observation.anchorDate))))){
+      (!supportedRecurrence(observation,scheduleContext)||observation.anchorDate&&!supportsDate(
+        observation.anchorDate,evidenceText,cited.flatMap(block=>block.times??[]),''))){
       rejected.push({index,reason:'unsupported_recurrence_details'});continue;
     }
     if(observation.discounts!==undefined&&(!Array.isArray(observation.discounts)||
@@ -193,17 +208,18 @@ export function reviewAssistedWebsiteProposals({venue,documents,proposals,checke
         ![...excerpt.matchAll(/\$\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d)/g)].some(match=>Number(match[1])===numeric)&&
         ![...excerpt.matchAll(/\b(\d+)\s*(?:¢|cents\b)/gi)].some(match=>Number(match[1])/100===numeric);
     })){rejected.push({index,reason:'unsupported_offer_price'});continue;}
-    if((observation.type==='event'||observation.type==='series'&&observation.kind!=='business_hours')&&doc.blocks){
+    if((observation.type==='offsite'||observation.type==='event'||observation.type==='series'&&observation.kind!=='business_hours')&&doc.blocks){
       const after=[...doc.blocks.values()][cited.at(-1)?.position+1];
       const headings=cited.at(-1)?.headings??[];
       const locationContinuation=after&&
         JSON.stringify(after.headings??[])===JSON.stringify(headings)&&/^(?:at|on)\s/i.test(after.text);
       const locationContext=[scheduleContext,locationContinuation?after.text:''].join(' ');
-      const namedLocation=locationContext.match(/\b(?:at|on) (?:the )?([A-Z][\p{L}'’-]*(?: [A-Z][\p{L}'’-]*){0,4} (?:Square|Park|Plaza|Library|Stadium|Arena|Theatre|Theater|Museum))\b/u)?.[1];
+      const namedLocation=locationContext.match(/\b(?:at|on) (?:the )?([A-Z][\p{L}'’-]*(?: [A-Z][\p{L}'’-]*){0,4} (?:Square|Park|Plaza|Library|Stadium|Arena|Theatre|Theater|Museum|Books|Bookstore))\b/u)?.[1];
       if(namedLocation&&!normalize(venue.label??'').toLowerCase().includes(namedLocation.toLowerCase())){
-        rejected.push({index,reason:'schedule_venue_attribution_unverified'});continue;
+        rejected.push({index,reason:observation.type==='offsite'?'offsite_event_excluded':'schedule_venue_attribution_unverified'});continue;
       }
     }
+    if(observation.type==='offsite'){rejected.push({index,reason:'offsite_location_unverified'});continue;}
     const ticket=observation.ticket;
     if(ticket&&(typeof ticket!=='string'||!excerpt.includes(ticket)&&!cited.some(block=>Array.isArray(block?.links)&&block.links.some(link=>link?.url===ticket&&/\b(?:tickets?|admission)\b/i.test(link.text))))){
       rejected.push({index,reason:'unverified_ticket_link'});continue;

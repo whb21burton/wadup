@@ -170,3 +170,61 @@ test('the retained Woodshop TicketSpice links are limited to their reviewed venu
  assert.equal(session.result().citations[0].ticketBlockId,page.blocks[0].id);
  assert.deepEqual(session.result().rejected.map(e=>e.reason),['unverified_dated_showtime','unapproved_ticket_destination']);
 });
+
+test('holds a showtime when its title card and details disagree on the year',async()=>{
+  const options=scenario(fixtures[0]);
+  const html='<p>Example Quartet, January 9th, 2027. WHEN: January 9th, 2026. Show 6PM.</p>';
+  options.transport.visitor=async()=>({status:'permitted',html,links:[]});
+  const session=createWebsiteResearchSession(options);
+  const page=await session.call('open_homepage');
+  const row=page.blocks[0];
+  await session.call('submit_findings',{proposals:[{url:page.url,blockIds:[row.id],excerpt:row.text,
+    observation:{type:'event',title:'Example Quartet',start:'2027-01-09',startTime:'18:00'}}]});
+  assert.equal(session.result().rejected[0].reason,'unverified_dated_showtime');
+  assert.equal(session.result().findings.events.length,0);
+});
+
+test('an unrecognized citation URL gets one correction with only actually opened pages',async()=>{
+  const options=scenario(fixtures[0]);
+  const session=createWebsiteResearchSession({...options,allowCitationCorrection:true});
+  const home=await session.call('open_homepage');
+  const page=await session.call('follow_link',{linkId:home.links[1].id});
+  const row=page.blocks.find(block=>block.text.includes('6:30 PM'));
+  const proposal={url:page.url,blockIds:[row.id],excerpt:row.text,
+    observation:{type:'event',title:'Ribbon Quartet',start:'2026-12-21',startTime:'18:30'}};
+  const retry=await session.call('submit_findings',{proposals:[{...proposal,url:'https'+page.url}]});
+  assert.equal(retry.rejected[0].reason,'unverified_evidence_page');
+  assert.deepEqual(retry.openedPages,[home.url,page.url]);
+  assert.equal(session.result(),null);
+  await session.call('submit_findings',{proposals:[proposal]});
+  assert.equal(session.result().findings.events.length,1);
+  assert.equal(options.reads.length,2);
+});
+
+test('accepts an explicitly dated alternating-week anchor and keeps a holiday closure and offsite event out',async()=>{
+  const options=scenario(fixtures[0]);
+  options.scope={...options.scope,label:'Test Library'};
+  const html='<p>Robotics Club, January 8, 2027, 5:00 PM to 6:00 PM. Every other week.</p>'+
+    '<p>Closed Saturday, December 26, 2026 for the holiday.</p>'+
+    '<p>Writing Circle at Pennington’s Books on January 8, 2027 at 5:00 PM.</p>';
+  options.transport.visitor=async()=>({status:'permitted',html,links:[]});
+  const session=createWebsiteResearchSession(options);
+  const page=await session.call('open_homepage');
+  const proposal=(index,observation)=>({url:page.url,blockIds:[page.blocks[index].id],excerpt:page.blocks[index].text,observation});
+  const series={type:'series',title:'Robotics Club',kind:'activity',recurrence:'alternating_week',
+    days:['Friday'],anchorDate:'2027-01-08',startTime:'17:00',endTime:'18:00'};
+  await session.call('submit_findings',{proposals:[
+    proposal(0,series),
+    proposal(0,{...series,days:['Thursday']}),
+    proposal(0,{...series,anchorDate:'2027-01-15'}),
+    proposal(1,{type:'closed_day',day:'Saturday'}),
+    proposal(2,{type:'offsite',title:'Writing Circle'}),
+  ]});
+  const result=session.result();
+  assert.deepEqual(result.findings.series.map(row=>[row.days,row.anchorDate]),[[['fri'],'2027-01-08']]);
+  assert.equal(result.findings.closedDays.length,0);
+  assert.equal(result.findings.events.length,0);
+  assert.deepEqual(result.rejected.map(item=>item.reason),[
+    'unsupported_recurrence_details','unsupported_recurrence_details','dated_closure_not_weekly','offsite_event_excluded',
+  ]);
+});
