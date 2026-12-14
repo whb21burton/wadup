@@ -81,6 +81,8 @@ test('happy-hour clock and flame follow both approved anchors without changing t
   showName=false;
   applyActivityIndicator(marker,'exceptional_happy_hour');
   assert.deepEqual(glyph.dataset,{activity:'exceptional_happy_hour',activityGlyph:'🕒',activityPosition:'emoji-corner'});
+  applyActivityIndicator(marker,'exceptional_happy_hour',true);
+  assert.deepEqual(glyph.dataset,{activity:'exceptional_happy_hour',activityGlyph:'🕒',activityPosition:'clock-center'});
   assert.deepEqual(pill.dataset,{});
   assert.equal(glyph.textContent,'🍔');
   assert.equal(pill.textContent,'🥈 Acropolis Grill');

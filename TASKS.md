@@ -756,3 +756,8 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Restored the selected-day happenings-only home map and shared event eligibility with its list. Ordinary public inventory and privately staged discovery listings belong in matching category views. Keep venue intake paused until the DEV correction is verified.
 - [x] Audited active protected intake and ordinary DEV venue emoji overrides. Three staged BBQ records used the reserved flame: Highway 58 BBQ, Holloway's, and Stadium BBQ. Those pins use 🍖 through the shared rendering safeguard. Stable IDs and staged payload hashes are preserved.
 - [x] Added automated checks for day selection, canceled and expired entries, separately ticketed showtimes, approved-offer dates, staged category visibility, and reserved flame rendering. Added permanent map requirements to AGENTS.md.
+
+## DEV happening markers and happy hours
+
+- [x] Restored venue glyphs with shared happening indicators. WADUP excludes ordinary happy hours. An active exceptional happy hour from the existing explicitly approved offer feed uses the flaming clock as its marker.
+- [x] Added clock filters to Restaurants and Bars & Nightlife. They intersect with existing subcategory and music filters and use verified schedule occurrences for the selected local date. Added regression coverage for homepage exclusion, calendar verification, cancellation, and marker treatments.

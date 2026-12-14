@@ -6,7 +6,7 @@ import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {hotDealsEnabled} from '../../lib/hot-deals';
 import {businessDevelopmentEnabled} from '../../lib/business-development';
 import {businessVenueClock} from '../../lib/business-dashboard';
-import {calendarMapEvents,schedulePolicyDate,SCHEDULED_EVENT_KINDS} from '../../lib/schedule-publication';
+import {calendarMapEvents,calendarMapHappyHours,schedulePolicyDate,SCHEDULED_EVENT_KINDS} from '../../lib/schedule-publication';
 import {supabaseAdmin} from './supabase-admin';
 
 export default async function handler(req,res) {
@@ -48,7 +48,7 @@ export default async function handler(req,res) {
     return res.json({
       events:mergeCalendarPerformers(events,series,date,to),
       happyHours:hotDealsEnabled
-        ? calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock,kind=>kind==='happy_hour')
+        ? calendarMapHappyHours(items,publicVenues,date,now,policy,businessVenueClock)
         : [],
     });
   } catch (error) {

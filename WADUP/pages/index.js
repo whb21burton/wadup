@@ -7,7 +7,7 @@ import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds,ordinaryMapEmoji} from '../lib/event-icons';
-import {homeHappenings,happeningIsLive,homeHappeningEmoji} from '../lib/home-happenings';
+import {activeOffersOnDay,homeHappenings,happeningIsLive,homeHappeningEmoji,matchesHappyHourDate} from '../lib/home-happenings';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { Fragment, useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -340,6 +340,8 @@ export default function WadUp() {
   const verifiedMusicByVenue = useRef(new Map());
   const musicFilterRef = useRef({});
   const [musicFilters,setMusicFilters] = useState({});
+  const happyHourFilterRef = useRef({});
+  const [happyHourFilters,setHappyHourFilters] = useState({});
   const musicForVenue = (venue,date,now=new Date()) => {
     const events=verifiedMusicByVenue.current.get(venue.id);
     return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
@@ -396,11 +398,11 @@ export default function WadUp() {
     if (venue._discoveryReview) return [];
     return homeHappenings(
       (venueEventsById.current.get(venue.id) || []).filter(event => !isReplacedLegacyEvent(event)),
-      happyHoursRef.current.get(venue.id) || [], activeOffersRef.current.get(venue.id) || [],
+      activeOffersRef.current.get(venue.id) || [],
       day, businessVenueClock(venue, now)
     );
   }
-  function activityForVenue(id) {
+  function activityForVenue(id, homeEvent) {
     if (!hotDealsEnabled) return null;
     const events=(venueEventsById.current.get(id)||[]).filter(event=> markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
     const offers = activeOffersRef.current.get(id) || [];
@@ -410,9 +412,13 @@ export default function WadUp() {
     const day=activeDateRef.current || todayIsoStr();
     const venue=venuesRef.current.find(row=>row.id===id);
     const local=venue ? businessVenueClock(venue) : null;
+    const activeOffers = activeOffersOnDay(offers,day,local);
+    if (chip === 'wadup') {
+      if (activeOffers.some(offer => offer.kind === 'happy_hour')) return 'exceptional_happy_hour';
+      if (activeOffers.length) return 'deal';
+      return markerActivityKinds.has(homeEvent?.event_type) ? homeEvent.event_type : null;
+    }
     const scheduledKind=getVenueEventForDay(id,day,events)?.event_type;
-    const activeOffers = offers.filter(offer => local && day === local.date && offer.local_date === day &&
-      local.time >= offer.start_time.slice(0,5) && local.time < offer.end_time.slice(0,5));
     return chooseActivityIndicator({
       events,scheduledKind,local,selectedDate:day,happyHours,
       hasDeal:activeOffers.some(offer => offer.kind !== 'happy_hour'),
@@ -763,9 +769,8 @@ export default function WadUp() {
   // running long after the render that created it — always sees the current
   // filter, not whatever was current when this particular closure was made.
   function applyVenueAdornments(marker,venue) {
-    const indicator=activityForVenue(venue.id);
-    const duplicateGlyph=activeCategoryRef.current==='wadup' && !['deal','exceptional_happy_hour'].includes(indicator);
-    applyActivityIndicator(marker,duplicateGlyph ? null : indicator);
+    const indicator=activityForVenue(venue.id,venue._todayEvent);
+    applyActivityIndicator(marker,indicator,activeCategoryRef.current==='wadup');
     if(!performersEnabled)return;
     const day=activeDateRef.current||todayIsoStr();
     const performers=(venueEventsById.current.get(venue.id)||[]).filter(show=>show.member&&show.start_time?.slice(0,10)===day);
@@ -849,9 +854,15 @@ export default function WadUp() {
     // keeps the plain category match it always had.
     const clockNow = new Date();
     const homeRows = new Map();
+    const happyHourOnly=Boolean(happyHourFilterRef.current[chip]);
     const eligible = venuesRef.current.filter(v => {
       if (!v.live || v.is_hidden || v.is_private || v.regional_excluded) return false;
-      if (chip !== 'wadup') return matchesSelectedVenue(v,dayIso);
+      if (chip !== 'wadup') {
+        return matchesSelectedVenue(v,dayIso) && (!happyHourOnly ||
+          matchesHappyHourDate(happyHoursRef.current.get(v.id) || [],dayIso) ||
+          activeOffersOnDay(activeOffersRef.current.get(v.id) || [],dayIso,businessVenueClock(v,clockNow))
+            .some(offer => offer.kind === 'happy_hour'));
+      }
       const rows = happeningsForVenue(v,dayIso,clockNow);
       if (!rows.length) return false;
       homeRows.set(v.id,rows);
@@ -880,7 +891,7 @@ export default function WadUp() {
     }) : visibleVenues;
     const viewportIds = new Set(inViewport.filter(venue=>!musicOnly||musicById.has(venue.id)).map(venue => venue.id));
     const reviewVenues = discoveryReviewVenues.current.filter(venue =>
-      bounds && matchesDiscoveryReviewVenue(venue, chip, activeSubcategoryRef.current[chip], musicOnly) &&
+      bounds && matchesDiscoveryReviewVenue(venue, chip, activeSubcategoryRef.current[chip], musicOnly || happyHourOnly) &&
       bounds.contains(new window.google.maps.LatLng(venue.lat, venue.lng))
     );
     for (const venue of reviewVenues) viewportIds.add(venue.id);
@@ -1303,7 +1314,7 @@ export default function WadUp() {
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
     const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, 11), activeCategoryRef.current, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
-      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id),activeCategoryRef.current==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
+      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),activeCategoryRef.current==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
     const previous = pinRegistry.current.get(v.id);
     if(previous?.renderSignature===signature){
       const detached=previous.overlay.getMap()!==map;
@@ -1389,7 +1400,7 @@ export default function WadUp() {
     const override=ordinaryMapEmoji(v.custom_emoji);
     const markerEmoji=activityView ? (override||activityIcon(v)) :
       foodViewIcon && !override ? foodViewIcon : venueEmoji(v);
-    const indicator = activityForVenue(v.id);
+    const indicator = activityForVenue(v.id,v._todayEvent);
     const specialIcon = wadupView ? homeHappeningEmoji(todayEvent,markerEmoji,indicator) :
       !v._discoveryReview && isParkPin ? '🌳' : null;
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
@@ -1821,7 +1832,7 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible wu-bar-discovery' + (wadupVenue ? ' '+zoomClass : '');
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
       const venueGlyph = venueMapEmoji(v, '🍺');
-      const emoji = foodIconElement(wadupView ? homeHappeningEmoji(todayEvent,venueGlyph,activityForVenue(v.id)) : venueGlyph);
+      const emoji = foodIconElement(wadupView ? homeHappeningEmoji(todayEvent,venueGlyph,activityForVenue(v.id,v._todayEvent)) : venueGlyph);
       emoji.className = wadupVenue ? 'wu-bar-discovery-emoji wu-map-venue-glyph' : 'wu-bar-discovery-emoji';
       if (!wadupVenue) emoji.style.fontSize = 'calc(var(--wu-dot-size, 8px) * 1.5)';
       emoji.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,.25))';
@@ -2991,10 +3002,10 @@ export default function WadUp() {
     setOpenDropdown(null);
     filterPins();
   };
-  const toggleMusic = (catId) => {
-    const next={...musicFilterRef.current,[catId]:!musicFilterRef.current[catId]};
-    musicFilterRef.current=next;
-    setMusicFilters(next);
+  const toggleCategoryScheduleFilter = (catId, filterRef, setFilters) => {
+    const next={...filterRef.current,[catId]:!filterRef.current[catId]};
+    filterRef.current=next;
+    setFilters(next);
     if(mapObj.current){clearPinSelection(mapObj.current);infoWindow.current?.close();}
     selectCategory(catId,false);
     setSheetExpanded(false);
@@ -3168,9 +3179,12 @@ export default function WadUp() {
     </button>
   );
 
-  const renderMusicToggle = category => ['restaurant','bars'].includes(category.id)&&
+  const renderScheduleToggles = category => ['restaurant','bars'].includes(category.id)&& <>
     <button type="button" className="music-category-toggle" aria-pressed={Boolean(musicFilters[category.id])}
-      aria-label={category.label+' live music'} onClick={()=>toggleMusic(category.id)}><span aria-hidden="true">🎵</span></button>;
+      aria-label={category.label+' live music'} onClick={()=>toggleCategoryScheduleFilter(category.id,musicFilterRef,setMusicFilters)}><span aria-hidden="true">🎵</span></button>
+    {hotDealsEnabled && <button type="button" className="music-category-toggle" aria-pressed={Boolean(happyHourFilters[category.id])}
+      aria-label={category.label+' happy hours'} onClick={()=>toggleCategoryScheduleFilter(category.id,happyHourFilterRef,setHappyHourFilters)}><span aria-hidden="true">🕒</span></button>}
+  </>;
   const renderActivityGroup = group => group.label&&
     <button type="button" className="activity-subcategory-heading" aria-pressed={group.subcategories.every(item=>(subcategoryByChip.activities||[]).includes(item.id))}
       onClick={()=>selectActivityGroup(group)}>{group.label}</button>;
@@ -3187,7 +3201,7 @@ export default function WadUp() {
               setSheetExpanded(false);
               setMobileDropdown(current=>current===c.id?null:c.id);
             }}><span aria-hidden="true">▾</span></button>}
-          {renderMusicToggle(c)}
+          {renderScheduleToggles(c)}
         </div>
       ))}
     </div>
@@ -3215,7 +3229,7 @@ export default function WadUp() {
                 <span>{c.label}</span>
                 {hasSubcats && <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>}
               </button>
-              {renderMusicToggle(c)}
+              {renderScheduleToggles(c)}
               </div>
               {hasSubcats && (
                 <div className={`subcat-list${isOpen ? ' open' : ''}`}>

@@ -20,7 +20,9 @@ The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. P
 
 ## WADUP homepage and map pins
 
-- The default map and the WADUP logo show only verified happenings on the selected date, including events, live music, trivia, karaoke, happy hours and verified scheduled specials. Use event-specific emojis. Scheduled activities use the venue's local date and time. Preserve approved Hot Deal indicators and eligibility.
+- The default map and the WADUP logo show only verified happenings on the selected date. Use the shared activity icons for trivia, karaoke, live music, sports and other scheduled happenings. Preserve the venue glyph and approved activity indicator placement at established venues, and use event-specific emojis for standalone events. Scheduled activities use the venue's local date and time.
+- Keep ordinary happy hours off the WADUP homepage. Only explicitly approved exceptional happy hours may appear there while active, with a clock engulfed in flames. Do not automatically classify or qualify an exceptional happy hour.
+- Put a clock filter beside the music filter in Restaurants and Bars & Nightlife. The filter shows verified happy hours for the selected venue-local date, intersects with the selected subcategories and preserves the existing map styling and interactions.
 - Ordinary venue pins belong in their matching categories, including protected DEV discovery review inventory. A staged venue must never appear on WADUP merely because review mode is active.
 - Reserve 🔥 on map markers for active, independently approved qualifying Hot Deals, including exceptional happy hours. Use food or other appropriate emojis for ordinary venue pins. Keep regression coverage for homepage eligibility, date switching, category navigation and protected review.
 

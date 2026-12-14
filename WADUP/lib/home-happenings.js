@@ -1,4 +1,4 @@
-import {getEventIcon} from './event-icons.js';
+import {getEventIcon,markerActivityKinds} from './event-icons.js';
 
 const wallTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -11,11 +11,19 @@ export function selectedDayHappening(event, date, local) {
   return !local || local.date !== date || !wallTime.test(end || '') || end > local.date + 'T' + local.time;
 }
 
-export function homeHappenings(events, happyHours, activeOffers, date, local) {
-  const rows = [...events, ...happyHours].filter(event => selectedDayHappening(event, date, local));
-  for (const offer of activeOffers) {
-    if (!local || local.date !== date || offer.local_date !== date ||
-        local.time < offer.start_time.slice(0, 5) || local.time >= offer.end_time.slice(0, 5)) continue;
+export function activeOffersOnDay(activeOffers, date, local) {
+  if (!local || local.date !== date) return [];
+  return activeOffers.filter(offer => offer.local_date === date &&
+    local.time >= offer.start_time.slice(0, 5) && local.time < offer.end_time.slice(0, 5));
+}
+
+export function matchesHappyHourDate(verifiedHours, date) {
+  return verifiedHours.some(event => event.event_type === 'happy_hour' && selectedDayHappening(event, date));
+}
+
+export function homeHappenings(events, activeOffers, date, local) {
+  const rows = events.filter(event => event.event_type !== 'happy_hour' && selectedDayHappening(event, date, local));
+  for (const offer of activeOffersOnDay(activeOffers, date, local)) {
     rows.push({
       id: offer.id, title: offer.title, start_time: date + 'T' + offer.start_time,
       end_time: date + 'T' + offer.end_time, active_offer: true,
@@ -45,8 +53,8 @@ export function happeningIsLive(row, local) {
 }
 
 export function homeHappeningEmoji(event, venueEmoji, indicator) {
-  // The approved deal animation surrounds the venue glyph. The exceptional
-  // happy-hour animation instead uses the clock in the corner of the venue glyph.
-  return indicator === 'deal' || indicator === 'exceptional_happy_hour'
+  if (indicator === 'exceptional_happy_hour') return getEventIcon('happy_hour');
+  // At established venues the scheduled glyph stays on the approved marker anchor.
+  return indicator === 'deal' || markerActivityKinds.has(indicator)
     ? venueEmoji : getEventIcon(event?.event_type, '🎉');
 }

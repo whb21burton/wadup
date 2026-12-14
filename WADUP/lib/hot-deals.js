@@ -35,7 +35,7 @@ export function chooseActivityIndicator({hasDeal,hasExceptionalHappyHour,events,
   return active[0]?.event_type ?? (activeHappyHour ? happyHour : scheduled ?? happyHour);
 }
 
-export function applyActivityIndicator(marker, kind) {
+export function applyActivityIndicator(marker, kind, home = false) {
   const previous = marker.querySelector('[data-activity-position]');
   if (previous) {
     delete previous.dataset.activity;
@@ -49,7 +49,8 @@ export function applyActivityIndicator(marker, kind) {
   if (!anchor) return;
   anchor.dataset.activity = kind;
   anchor.dataset.activityGlyph = kind==='deal' ? '🔥' : getEventIcon(kind==='exceptional_happy_hour' ? 'happy_hour' : kind);
-  anchor.dataset.activityPosition = pill ? 'corner' : kind==='deal' ? 'behind' : 'emoji-corner';
+  anchor.dataset.activityPosition = home && kind==='exceptional_happy_hour' ? 'clock-center' :
+    pill ? 'corner' : kind==='deal' ? 'behind' : 'emoji-corner';
 }
 
 export async function hotDealCommand(session, payload) {

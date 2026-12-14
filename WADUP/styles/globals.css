@@ -4074,6 +4074,16 @@ html, body {
 }
 .wu-pin-wrapper .zoom-far [data-activity="exceptional_happy_hour"][data-activity-position="corner"]::before { font-size: 10px; }
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::after { z-index: 2; }
+.wu-pin-wrapper [data-activity-position="clock-center"] { position: relative; isolation: isolate; }
+.wu-pin-wrapper [data-activity-position="clock-center"]::before {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  translate: -50% -50%;
+  z-index: -1;
+  font-size: 1em;
+}
+.wu-pin-wrapper [data-activity-position="clock-center"]::after { content: none; }
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
 .wu-pin-wrapper [data-activity="deal"]::after { animation: wadup-deal-pulse 2.8s ease-in-out infinite; }
 @keyframes wadup-deal-pulse {
