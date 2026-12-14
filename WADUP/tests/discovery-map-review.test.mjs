@@ -13,7 +13,7 @@ test('the review endpoint is bound to the exact WADUP-DEV origin', () => {
 });
 
 test('unranked review venues follow existing categories without showing as events', () => {
-  assert.equal(matchesDiscoveryReviewVenue(venue, 'wadup'), true);
+  assert.equal(matchesDiscoveryReviewVenue(venue, 'wadup'), false);
   assert.equal(matchesDiscoveryReviewVenue(venue, 'activities', ['Games & Experiences']), true);
   assert.equal(matchesDiscoveryReviewVenue(venue, 'activities', ['Museums']), false);
   assert.equal(matchesDiscoveryReviewVenue(venue, 'events'), false);

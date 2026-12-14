@@ -7,6 +7,9 @@ const icons = {
 export function getEventIcon(type,fallback='📍') {
   return Object.hasOwn(icons,type) ? icons[type] : fallback;
 }
+export function ordinaryMapEmoji(value) {
+  return typeof value === 'string' && value.includes('🔥') ? null : value;
+}
 export const markerActivityKinds = new Set([
   'trivia','karaoke','live_music','comedy','game_night','dj','special_event',
   'watch_party','themed_party','sports_game','sports','festival','farmers_market','art','event',

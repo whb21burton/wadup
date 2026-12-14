@@ -11,7 +11,7 @@ export function discoveryReviewDevUrl(value) {
 
 export function matchesDiscoveryReviewVenue(venue, chip, subcategories, musicOnly) {
   return !musicOnly && (
-    chip === 'wadup' || ['restaurant', 'bars', 'activities'].includes(chip) &&
+    ['restaurant', 'bars', 'activities', 'must-see'].includes(chip) &&
     venueMatchesChip(chip, venue, subcategories)
   );
 }

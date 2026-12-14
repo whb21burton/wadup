@@ -18,6 +18,12 @@ WADUP is an existing application. The owner's existing design decisions take pre
 
 The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. Preserve the glowing WADUP header, category positions and original white and yellow styling, attached dropdown arrows and dropdown styling, bottom safe-area date placement, colors, typography, and overall mobile layout. Changes to any of these require the owner's explicit approval. Keep Food Raters in Account and keep Happening Today conditional on having content.
 
+## WADUP homepage and map pins
+
+- The default map and the WADUP logo show only verified happenings on the selected date, including events, live music, trivia, karaoke, happy hours and verified scheduled specials. Use event-specific emojis. Scheduled activities use the venue's local date and time. Preserve approved Hot Deal indicators and eligibility.
+- Ordinary venue pins belong in their matching categories, including protected DEV discovery review inventory. A staged venue must never appear on WADUP merely because review mode is active.
+- Reserve 🔥 on map markers for active, independently approved qualifying Hot Deals, including exceptional happy hours. Use food or other appropriate emojis for ordinary venue pins. Keep regression coverage for homepage eligibility, date switching, category navigation and protected review.
+
 ## WADUP deployment and owner review
 
 - wadup.app is production. Changes to production require separate owner authorization.

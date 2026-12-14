@@ -1,3 +1,5 @@
+import {ordinaryMapEmoji} from './event-icons.js';
+
 export const COFFEE_SUBCATEGORY = 'Coffee & Cafés';
 
 const barIcons = {
@@ -14,7 +16,8 @@ export function seasonalSportsEmoji(localDate) {
 }
 
 export function nightlifeMapEmoji(venue, localDate, honorOverride=true) {
-  if(honorOverride&&venue.custom_emoji)return venue.custom_emoji;
+  const override=honorOverride&&ordinaryMapEmoji(venue.custom_emoji);
+  if(override)return override;
   const tags=[venue.subcategory,...venue.subcategories||[]].map(value=>String(value||'').trim().toLowerCase());
   const first=tags.find(tag=>tag==='sports bar'||barIcons[tag]);
   return first==='sports bar'?seasonalSportsEmoji(localDate):barIcons[first]||'🍺';

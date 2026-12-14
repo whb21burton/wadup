@@ -146,7 +146,7 @@ export const EMOJI_OPTIONS = [
   // Nature & Outdoors
   '🌳', '🌲', '⛰️', '🏔️', '🌊', '🏕️', '🌿', '🌺',
   // Places & Vibes
-  '🍽️', '🕯️', '✨', '👑', '🔥', '⭐', '💎', '🏆',
+  '🍽️', '🕯️', '✨', '👑', '⭐', '💎', '🏆',
   '🎉', '🎊', '🌙', '🌅', '🏙️', '🗺️',
   // Specific
   '🎰', '🎲', '🃏', '🎱', '🔐', '⛸️', '🥾', '🤸', '🛼', '🐠', '💧', '🏞️', '🕹️', '🥃', '🪩', '🌃',
@@ -365,7 +365,7 @@ export function getVenueBadges(v, isTrending, isBestRated, hasEventToday) {
   if (v.has_specials_today)   badges.push({ id: 'specials',   icon: '🏷️', label: 'Specials' });
   if (hasEventToday)          badges.push({ id: 'event_today',icon: '🎫', label: 'Event Today' });
   if (isVenueOpenNow(v.hours))badges.push({ id: 'open_now',   icon: '🟢', label: 'Open Now' });
-  if (isTrending)             badges.push({ id: 'trending',   icon: '🔥', label: 'Trending' });
+  if (isTrending)             badges.push({ id: 'trending',   icon: '📈', label: 'Trending' });
   if (isBestRated)            badges.push({ id: 'best_rated', icon: '⭐', label: 'Best Rated' });
   return badges;
 }
