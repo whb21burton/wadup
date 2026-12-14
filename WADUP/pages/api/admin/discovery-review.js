@@ -18,7 +18,13 @@ export default async function handler(req, res) {
     const { data, error } = await supabaseAdmin.rpc('wadup_discovery_map_review', { p_actor: auth.user.id });
     if (error?.code === '42501') return res.status(403).json({ error: 'Super admin access required' });
     if (error) return res.status(503).json({ error: 'The discovery review is temporarily unavailable.' });
-    return res.json({ venues: data ?? [] });
+    const venues = data ?? [];
+    if (req.query.summary === '1') {
+      return res.json({ count: venues.length,
+        propertyCount: venues.filter(venue => venue.location_accuracy === 'property verified').length,
+        accessCount: venues.filter(venue => venue.location_accuracy === 'entrance verified').length });
+    }
+    return res.json({ venues });
   } catch {
     return res.status(503).json({ error: 'The discovery review is temporarily unavailable.' });
   }

@@ -257,6 +257,22 @@ html, body {
   height: 100%;
 }
 
+.map-data-attribution {
+  display: block;
+  width: fit-content;
+  margin: 0 8px;
+  padding: 1px 4px;
+  background: #fffffff0;
+  color: #222;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.map-data-attribution a { color: inherit; text-decoration: underline; white-space: nowrap; }
+.map-frame > .map-data-attribution { position: absolute; left: 0; bottom: 20px; z-index: 5; }
+.mobile-map-bottom .map-data-attribution {
+  margin-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+}
+
 .map-loading {
   position: absolute;
   inset: 0;

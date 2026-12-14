@@ -260,6 +260,19 @@ function trendingReasonBadge(v) {
   return `${icon} ${label} in ${diff}min`;
 }
 
+function DiscoveryMapAttribution() {
+  return (
+    <small className="map-data-attribution" aria-label="Venue data attribution">
+      <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      {' · '}<a href="https://docs.overturemaps.org/attribution/#places">Overture</a>
+      {' · '}<a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a>
+      {' · '}<a href="https://cdla.dev/permissive-2-0/">CDLA 2.0</a>
+      {' · '}<a href="https://www.nps.gov/aboutus/disclaimer.htm">NPS</a>
+      {' · '}<a href="https://www.usgs.gov/national-map-supporting-themes">USGS</a>
+    </small>
+  );
+}
+
 export default function WadUp() {
   const mapRef       = useRef(null);
   const mapObj       = useRef(null);
@@ -500,8 +513,7 @@ export default function WadUp() {
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [session,         setSession]         = useState(null);
   const [discoveryReview, setDiscoveryReview] = useState(false);
-  const [discoveryReviewCount, setDiscoveryReviewCount] = useState(null);
-  const [discoveryReviewError, setDiscoveryReviewError] = useState('');
+  const [showDiscoveryAttribution, setShowDiscoveryAttribution] = useState(false);
   useEffect(() => {
     setDiscoveryReview(window.location.hostname === 'dev.wadup.app' &&
       new URLSearchParams(window.location.search).get('discoveryReview') === '1');
@@ -536,18 +548,15 @@ export default function WadUp() {
           headers: { Authorization: `Bearer ${session.access_token}` },
           cache: 'no-store', signal: controller.signal,
         });
-        if (!response.ok) throw new Error(response.status === 403 ?
-          'Super-admin access is required.' : 'The venue review could not be loaded.');
+        if (!response.ok) throw new Error('Review unavailable');
         const { venues } = await response.json();
         if (controller.signal.aborted) return;
         replaceReviewVenues(venues.map(venue => ({ ...venue, live: true, _discoveryReview: true })));
-        setDiscoveryReviewCount(venues.length);
-        setDiscoveryReviewError('');
-      } catch (error) {
+        setShowDiscoveryAttribution(venues.length > 0);
+      } catch {
         if (controller.signal.aborted) return;
         replaceReviewVenues([]);
-        setDiscoveryReviewCount(null);
-        setDiscoveryReviewError(error.message);
+        setShowDiscoveryAttribution(false);
       } finally {
         loading = false;
       }
@@ -560,8 +569,7 @@ export default function WadUp() {
       window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
       replaceReviewVenues([]);
-      setDiscoveryReviewCount(null);
-      setDiscoveryReviewError('');
+      setShowDiscoveryAttribution(false);
     };
   }, [discoveryReview, session?.access_token]);
   const friendPresence = useFriendPresence(socialDevelopmentEnabled ? session?.user.id : null);
@@ -3615,21 +3623,7 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
-          {discoveryReview && <aside aria-live="polite" className="review-card"
-            style={{position:'absolute',top:48,right:12,zIndex:16,background:'#071522',color:'#fff',fontSize:12,padding:'7px 10px',maxWidth:'min(300px,calc(100% - 24px))'}}>
-            <strong>{discoveryReviewCount == null ? 'Private venue review' : `Private venue review · ${discoveryReviewCount} venues`}</strong>
-            <div>{discoveryReviewError || (!session ? 'Sign in as a super admin.' :
-              discoveryReviewCount === 0 ? 'No batches are currently available for review.' :
-              discoveryReviewCount == null ? 'Loading venues…' : '')}</div>
-            {discoveryReviewCount > 0 && <div>
-              <a href="https://www.openstreetmap.org/copyright" style={{color:'inherit'}}>© OpenStreetMap contributors</a>
-              {' · '}<a href="https://docs.overturemaps.org/attribution/#places" style={{color:'inherit'}}>Overture</a>
-              {' · '}<a href="https://github.com/microsoft/GlobalMLBuildingFootprints" style={{color:'inherit'}}>Microsoft</a>
-              {' · '}<a href="https://cdla.dev/permissive-2-0/" style={{color:'inherit'}}>CDLA 2.0</a>
-              {' · '}<a href="https://www.nps.gov/aboutus/disclaimer.htm" style={{color:'inherit'}}>NPS</a>
-              {' · '}<a href="https://www.usgs.gov/national-map-supporting-themes" style={{color:'inherit'}}>USGS</a>
-            </div>}
-          </aside>}
+          {showDiscoveryAttribution && !isMobileMap && <DiscoveryMapAttribution />}
           {profileDevelopmentEnabled && !isMobileMap && <div className="desktop-food-map" style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
               onClick={()=>setFoodLeaderboardOpen(open=>!open)}>Food raters</button>
@@ -3701,6 +3695,7 @@ export default function WadUp() {
                   <span>{mobileHappeningsTitle} · {wadupItems.length}</span><span aria-hidden="true">{sheetExpanded?'▾':'▴'}</span>
                 </button>
               </>}
+              {showDiscoveryAttribution && isMobileMap && <DiscoveryMapAttribution />}
               {renderDayStrip('day-strip')}
             </div>
           </div>

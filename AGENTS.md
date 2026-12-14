@@ -3,6 +3,7 @@
 WADUP is an existing application. The owner's existing design decisions take precedence over personal design recommendations.
 
 - Redesign the website only when explicitly requested.
+- Never add visible UI elements to the main WADUP screen without the owner's explicit approval. Administrative information belongs in the Admin section.
 - Make surgical, targeted changes to the existing code. Preserve all existing layouts, colors, fonts, spacing, map behavior, and functionality unrelated to the task.
 - Reuse existing functions and components whenever possible. Avoid unnecessary dependencies and duplicate code.
 - Identify the root cause of bugs before attempting fixes. Avoid layering speculative fixes on top of broken code.

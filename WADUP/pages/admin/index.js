@@ -11,6 +11,8 @@ export default function AdminOverview() {
   const [checking, setChecking] = useState(true);
   const [adminRole, setAdminRole] = useState(null);
   const [stats, setStats] = useState(null);
+  const [review, setReview] = useState(null);
+  const canReview = isSuperAdmin(adminRole) && discoveryReviewDevUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
   const bootstrap = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -27,6 +29,14 @@ export default function AdminOverview() {
 
     setAdminRole(role);
     setChecking(false);
+    if (isSuperAdmin(role) && discoveryReviewDevUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)) {
+      fetch('/api/admin/discovery-review?summary=1', {
+        headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store',
+      }).then(async response => {
+        if (!response.ok) throw new Error('Review unavailable');
+        setReview(await response.json());
+      }).catch(() => setReview({ unavailable: true }));
+    }
 
     let venueQuery = supabase.from('venues').select('id, is_hidden', { count: 'exact' });
     if (!isSuperAdmin(role) && role.cities?.length) venueQuery = venueQuery.in('city', role.cities);
@@ -70,9 +80,22 @@ export default function AdminOverview() {
             </div>
           )}
 
+          {canReview && (
+            <div className="admin-stat-cards">
+              <div className="admin-stat-card" aria-live="polite">
+                {review?.count != null && <div className="admin-stat-num">{review.count}</div>}
+                <div className="admin-stat-label">Protected map review</div>
+                <div>{review?.unavailable ? 'Review status is unavailable.' :
+                  review == null ? 'Loading review status…' :
+                  review.count === 0 ? 'No active review venues.' :
+                  `${review.propertyCount} verified properties · ${review.accessCount} verified entrances`}</div>
+              </div>
+            </div>
+          )}
+
           <div className="admin-quick-links">
             <a href="/admin/venues" className="admin-quick-link">📍 Manage Venues</a>
-            {isSuperAdmin(adminRole) && discoveryReviewDevUrl(process.env.NEXT_PUBLIC_SUPABASE_URL) && (
+            {canReview && (
               <a href="/?discoveryReview=1" className="admin-quick-link">📍 Review staged venues on map</a>
             )}
             {isSuperAdmin(adminRole) && (

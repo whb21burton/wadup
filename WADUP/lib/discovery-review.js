@@ -21,6 +21,5 @@ export function discoveryReviewPopup(venue, emoji) {
     <div class="popup-name">${escapeHtml(venue.name)}</div>
     <div class="popup-type">${escapeHtml(emoji)} ${escapeHtml(venue.subcategory)}</div>
     <div class="popup-address">${escapeHtml([venue.address, venue.city, venue.state].filter(Boolean).join(', '))}</div>
-    <div class="popup-event-time">DEV review · ${escapeHtml(venue.location_accuracy)}</div>
   </div>`;
 }
