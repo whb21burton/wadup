@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {venueMatchesChip,CATEGORY_CHIPS} from '../lib/data.js';
 import {experienceOptions,rankExperiences} from '../lib/experience-categories.js';
-import {COFFEE_SUBCATEGORY,nightlifeMapEmoji,verifiedMusicStatus,crowdedVenueLabels} from '../lib/map-category-refinement.js';
+import {COFFEE_SUBCATEGORY,MAP_RANK_LIMIT,isMapRanked,nightlifeMapEmoji,verifiedMusicStatus,crowdedVenueLabels} from '../lib/map-category-refinement.js';
 
 test('coffee remains a restaurant subtype with its own residency-ranked voting scope',()=>{
   const cafe={id:'1',name:'Cafe',categories:['restaurant','coffee'],subcategory:COFFEE_SUBCATEGORY,
@@ -37,4 +37,16 @@ test('glyphs outrank labels and equal geometry falls back to the higher-ranked n
   const labels=[{id:'bad',priority:100,box:rect(10,10)},{id:'first',priority:9,box:rect(80,20)},{id:'next',priority:3,box:rect(85,20)}];
   assert.deepEqual([...crowdedVenueLabels(labels,[{id:'icon',box:rect(15,12)}])],['bad','next']);
   assert.equal(crowdedVenueLabels([labels[0]],[{id:'bad',box:rect(15,12)}]).size,0);
+});
+
+test('the map shows ranks one to five and collision handling preserves every ranked name',()=>{
+  assert.equal(MAP_RANK_LIMIT,5);
+  assert.deepEqual([null,0,1,2,3,4,5,6,10].filter(isMapRanked),[1,2,3,4,5]);
+  const box={left:10,top:10,right:60,bottom:25};
+  const labels=[
+    {id:'fifth',required:true,priority:1,box},
+    {id:'first',required:true,priority:5,box},
+    {id:'unranked',priority:2000,box},
+  ];
+  assert.deepEqual([...crowdedVenueLabels(labels,[{id:'another-pin',box}])],['unranked']);
 });

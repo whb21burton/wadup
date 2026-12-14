@@ -1119,9 +1119,15 @@ html, body {
 .wu-venue-pin .wu-name { font-size: .53rem; }
 .wu-venue-pin .zoom-mid .wu-name { font-size: .45rem; }
 .wu-venue-pin .zoom-far .wu-name { font-size: .34rem; }
-.wu-venue-pin.wu-label-crowded .wu-name,
-.wu-venue-pin.wu-label-crowded .wu-discovery-label,
-.wu-venue-pin.wu-label-crowded .wu-rating { display: none; }
+.wu-venue-pin .wu-rank-title .wu-name {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.wu-rank-prefix { flex-shrink: 0; }
+.wu-venue-pin.wu-label-crowded .wu-discovery-label { display: none; }
 .wu-venue-pin .wu-discovery-label { font-size: 7.2px; }
 .wu-venue-pin:not(.wu-label-crowded):hover .wu-discovery-label,
 .wu-venue-pin:not(.wu-label-crowded):focus-within .wu-discovery-label { display: block; }

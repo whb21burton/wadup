@@ -22,7 +22,7 @@ import {
 import { getLiveTrendingVenueIds, getBestRated, getScheduleTrendingVenues } from '../lib/rankings';
 import { supabase } from '../lib/supabase';
 import { experienceOptions, rankExperiences } from '../lib/experience-categories';
-import { COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
+import { COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, MAP_RANK_LIMIT, isMapRanked, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
 import { getAdminRole } from '../lib/admin';
 import { discoveryReviewPopup, matchesDiscoveryReviewVenue } from '../lib/discovery-review';
 import AuthSidebar from '../components/AuthSidebar';
@@ -215,7 +215,7 @@ function buildDays() {
   });
 }
 
-// ── "🔥 Trending Now" / "🏆 Top 10" sidebar helpers ──
+// ── "🔥 Trending Now" / "🏆 Top 5" sidebar helpers ──
 // A venue's pin/card icon always reflects its *primary* (first) category —
 // see venueCategories() in lib/data.js for the categories[]-with-category
 // fallback this reads from.
@@ -232,9 +232,9 @@ function areaRatingOf(v) {
 
 // A venue's _areaRank is scoped to the current map viewport (see
 // updateAreaRanks) — undefined/null (never computed, e.g. currently outside
-// the viewport) falls through to 'discovery' same as any rank beyond 10.
+// the viewport) falls through to 'discovery' same as any rank beyond 5.
 function getVenueTier(areaRank) {
-  return areaRank != null && areaRank <= 10 ? 'top10' : 'discovery';
+  return isMapRanked(areaRank) ? 'ranked' : 'discovery';
 }
 
 function getRankStyle(rank) {
@@ -746,7 +746,7 @@ export default function WadUp() {
     sheetTouchDeltaY.current = 0;
   }, []);
 
-  // ── 🔥 Trending Now / 🏆 Top 10 sidebar lists — city-scoped, filtered by
+  // ── 🔥 Trending Now / 🏆 Top 5 sidebar lists — city-scoped, filtered by
   // the active chip only (not the day strip or Tonight/Weekend, which only
   // affect TM event pins). Independent of the map/viewport entirely, unlike
   // the old viewport-scoped trending list this replaces. ──
@@ -829,15 +829,15 @@ export default function WadUp() {
 
   // Ranks ONLY the venues currently visible in the map viewport by
   // areaRatingOf (the shared WADUP rating tier) — the top
-  // 10 of what's on screen get the Olympic-styled pill, everything else
+  // 5 of what's on screen get the Olympic-styled pill, everything else
   // in view becomes a Tier 2 discovery dot, and anything outside the
   // viewport is hidden entirely. This is fully viewport-relative on purpose:
   // panning/zooming into a single neighborhood re-ranks against just that
   // neighborhood (so a genuinely great local spot isn't buried under
   // city-wide competition), and zooming back out re-ranks city-wide. A direct
-  // consequence: a sparse viewport with fewer than 11 chip-matching venues
+  // consequence: a sparse viewport with fewer than six chip-matching venues
   // will show zero discovery dots — that's correct, not a bug, since there's
-  // no "#11" to demote when only a handful of venues are on screen at all.
+  // no "#6" to demote when only a handful of venues are on screen at all.
   const updateAreaRanks = useCallback((refreshAdornments=false) => {
     const map = mapObj.current;
     if (!map) return;
@@ -952,7 +952,7 @@ export default function WadUp() {
 
     // Keep every eligible restaurant visible as a tiny discovery dot at wide zooms.
     // Never suppress venues based on screen-space spacing or a per-zoom cap.
-    // The top-10 ranked pills and true venue coordinates are unchanged.
+    // The top-5 ranked pills and true venue coordinates are unchanged.
 
     // Ticketmaster events have no WadUp rating to sort against, so rather
     // than fabricate a score to interleave them with rated venues, they're
@@ -1007,7 +1007,7 @@ export default function WadUp() {
     if (chip !== 'wadup') {
       const seen = new Set();
       const distinct=combined.filter(item => { const key = item._type + ':' + item.id; if (seen.has(key)) return false; seen.add(key); return true; });
-      setTopRanked(experienceRanked ? distinct : distinct.slice(0,10));
+      setTopRanked(experienceRanked ? distinct : distinct.slice(0,MAP_RANK_LIMIT));
     }
   }, []);
 
@@ -1097,7 +1097,7 @@ export default function WadUp() {
       if(entry.type!=='venue')continue;
       const label=entry.el.querySelector('.wu-pill,.wu-discovery-label');
       if(label?.getClientRects().length)labels.push({id:entry.id,box:label.getBoundingClientRect(),
-        priority:entry.id===map.__wadupSelectedVenueId ? 2000 : Number.isFinite(entry.rank)?1000-entry.rank:0});
+        required:entry.tier==='ranked',priority:entry.id===map.__wadupSelectedVenueId ? 2000 : 0});
     }
     const hidden=crowdedVenueLabels(labels,glyphs);
     for(const entry of venuePins)entry.el.classList.toggle('wu-label-crowded',hidden.has(entry.id));
@@ -1312,7 +1312,7 @@ export default function WadUp() {
     const day = activeDateRef.current || todayIsoStr();
     const event = activeCategoryRef.current === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
-    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, 11), activeCategoryRef.current, day, event,
+    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), activeCategoryRef.current, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
       bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),activeCategoryRef.current==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
     const previous = pinRegistry.current.get(v.id);
@@ -1344,7 +1344,7 @@ export default function WadUp() {
 
   // ── Drop a venue pin ── `areaRank` (1-based, scoped to the current
   // viewport — see updateAreaRanks) decides which of the two tiers this pin
-  // renders as: rank 1-10 gets an Olympic-styled Top 10 pill, anything else
+  // renders as: rank 1–5 gets an Olympic-styled Top 5 pill, anything else
   // (including "not currently ranked at all", e.g. undefined during a
   // relocate-preview drop) becomes a Tier 2 discovery dot.
   const dropVenuePin = useCallback((v, areaRank) => {
@@ -1405,7 +1405,7 @@ export default function WadUp() {
       !v._discoveryReview && isParkPin ? '🌳' : null;
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
     const tier = specialIcon ? null : getVenueTier(areaRank);
-    const rankStyle = tier === 'top10' ? getRankStyle(areaRank) : null;
+    const rankStyle = tier === 'ranked' ? getRankStyle(areaRank) : null;
 
     // contentEl is the visual bubble — it gets the hover-scale transform via
     // CSS. el (below) is a plain positioning shell makeOverlay moves around
@@ -1422,7 +1422,7 @@ export default function WadUp() {
       contentEl.appendChild(iconSpan);
     } else if (tier === 'discovery') {
 
-      // Keep non-top-10 restaurants discoverable at every zoom level.
+      // Keep non-top-5 restaurants discoverable at every zoom level.
       // Their smaller dot remains clickable and opens the existing venue popup.
       contentEl.className = 'wu-pin-discovery visible';
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
@@ -1508,7 +1508,7 @@ export default function WadUp() {
     // dropBarPin) — #1 gets the highest baseline, #10 the lowest, and
     // anything not a ranked pill (discovery dots, park/golf emoji) keeps no
     // explicit baseline at all, same as before this fix.
-    const baseZIndex = tier === 'top10' ? 1000 + (10 - Math.min(areaRank || 10, 10)) : null;
+    const baseZIndex = tier === 'ranked' ? 1000 + MAP_RANK_LIMIT - areaRank : null;
 
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';
@@ -1578,7 +1578,7 @@ export default function WadUp() {
     });
     const overlayAnchor = specialIcon ? 'center' : tier === 'discovery' ? 'top' : 'bottom';
     const overlay = makeOverlay(pos, el, map, overlayAnchor);
-    if (tier === 'top10' && (cats.includes('restaurant') || activity || activityView || premium) && !eventsChipActive) {
+    if (tier === 'ranked' && (cats.includes('restaurant') || activity || activityView || premium) && !eventsChipActive) {
       overlay.__fixedEmojiLabel = true;
       el.classList.add('wu-ranked-emoji-label');
     }
@@ -1619,7 +1619,7 @@ export default function WadUp() {
       handlePinInteraction(v.id);
     });
     mapMarkers.current[v.id] = { marker };
-    if (tier === 'top10' && ((!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
+    if (tier === 'ranked' && ((!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
       // The emoji is a child of the same wrapper, not a separate OverlayView.
       const emojiShell = document.createElement('div');
@@ -1742,10 +1742,10 @@ export default function WadUp() {
     }
     if (!v.live) return;
 
-    // Use the exact same viewport-relative top-10 rank as restaurant pins.
-    // Do not override it with a permanent admin rank or hide ranks 6-10 on zoom.
+    // Use the exact same viewport-relative top-5 rank as restaurant pins.
+    // Do not override it with a permanent admin rank or hide a ranked name on zoom.
     const rank = areaRank;
-    const showName = getVenueTier(areaRank) === 'top10';
+    const showName = getVenueTier(areaRank) === 'ranked';
     const rankStyle = showName ? getRankStyle(rank) : null;
 
     const flameLevel = v.current_flame || 0;
@@ -1842,7 +1842,7 @@ export default function WadUp() {
     // Ranked pill bubbles need to consistently paint in front of the small
     // beer-icon pins — #1 gets the highest baseline, #10 the lowest, and
     // every icon-only bar sits at a fixed low baseline below all of them.
-    const baseZIndex = showName ? 1000 + (10 - Math.min(rank || 10, 10)) : 1;
+    const baseZIndex = showName ? 1000 + MAP_RANK_LIMIT - rank : 1;
 
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';
@@ -1946,7 +1946,7 @@ export default function WadUp() {
     };
     mapMarkers.current[v.id] = { marker };
     overlays.current[v.id] = overlay;
-    const entry = { id: v.id, type: 'venue', tier: showName ? 'top10' : 'discovery', rank: areaRank, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
+    const entry = { id: v.id, type: 'venue', tier: showName ? 'ranked' : 'discovery', rank: areaRank, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(v.id, entry);
     if (socialDevelopmentEnabled && friendPresenceByVenue.current.has(v.id)) drawFriendPresence(el,friendPresenceByVenue.current.get(v.id));
     if (map.__wadupSelectedVenueId === v.id) {
@@ -2613,7 +2613,7 @@ export default function WadUp() {
     pinRegistry.current.delete(venueId);
     venuesRef.current = venuesRef.current.filter(v => v.id !== venueId);
     // Re-rank what's left in view immediately (e.g. promotes the next
-    // discovery dot into the vacated Top 10 slot) instead of leaving a gap
+    // discovery dot into the vacated Top 5 slot) instead of leaving a gap
     // until the next pan/zoom triggers updateAreaRanks on its own.
     updateAreaRanks();
   }, [updateAreaRanks]);
@@ -3416,7 +3416,7 @@ export default function WadUp() {
         <div className="panel-title">
           <div className="panel-title-dot" />
           {activeChip==='must-see'?'⭐ Must-See rankings':activeChip==='activities'?'🏆 Activities':
-            activeChip==='restaurant'&&activeSubcategory.length===1&&activeSubcategory[0]===COFFEE_SUBCATEGORY?'☕ Café rankings':'🏆 Top 10'}
+            activeChip==='restaurant'&&activeSubcategory.length===1&&activeSubcategory[0]===COFFEE_SUBCATEGORY?'☕ Café rankings':'🏆 Top 5'}
         </div>
         <div className="panel-radius">
           {activeSubcategory.length===1

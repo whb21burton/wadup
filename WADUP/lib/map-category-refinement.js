@@ -1,6 +1,11 @@
 import {ordinaryMapEmoji} from './event-icons.js';
 
 export const COFFEE_SUBCATEGORY = 'Coffee & Cafés';
+export const MAP_RANK_LIMIT = 5;
+
+export function isMapRanked(rank) {
+  return Number.isInteger(rank) && rank >= 1 && rank <= MAP_RANK_LIMIT;
+}
 
 const barIcons = {
   'speakeasy':'🥃','dance club':'🪩','nightclub':'🪩','night club':'🪩','brewery':'🍺',
@@ -46,7 +51,7 @@ export const MUSIC_STATUS_LABEL = {
   live:'Live Now',later:'Later Today',scheduled:'Scheduled',ended:'Earlier Today',unconfirmed:'End time unconfirmed',
 };
 
-// Labels are optional. Reserve every visible glyph before placing any names.
+// Reserve glyphs and required ranked names before placing optional labels.
 export function crowdedVenueLabels(labels,glyphs) {
   const overlaps=(a,b)=>a.left<b.right+2&&a.right>b.left-2&&a.top<b.bottom+2&&a.bottom>b.top-2;
   const grid=new Map();
@@ -64,8 +69,9 @@ export function crowdedVenueLabels(labels,glyphs) {
     }
   };
   for(const glyph of glyphs)occupy(glyph,cells(glyph.box));
+  for(const label of labels)if(label.required)occupy(label,cells(label.box));
   const hidden=new Set();
-  for(const item of [...labels].sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+  for(const item of labels.filter(label=>!label.required).sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
     const keys=cells(item.box);
     if(keys.some(key=>grid.get(key)?.some(other=>other.id!==item.id&&overlaps(item.box,other.box)))){
       hidden.add(item.id);

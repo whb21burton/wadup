@@ -761,3 +761,9 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 - [x] Restored venue glyphs with shared happening indicators. WADUP excludes ordinary happy hours. An active exceptional happy hour from the existing explicitly approved offer feed uses the flaming clock as its marker.
 - [x] Added clock filters to Restaurants and Bars & Nightlife. They intersect with existing subcategory and music filters and use verified schedule occurrences for the selected local date. Added regression coverage for homepage exclusion, calendar verification, cancellation, and marker treatments.
+
+## DEV rankings, specials, and photo audit
+
+- [x] Limited map rank pills to the first five and restored full, wrapping names through the existing collision and zoom paths. Ranking calculations and marker interactions are unchanged. Desktop and mobile browser fixtures passed for two categories with long names and protected discovery enabled. The Node suite passed 201 tests with one optional test skipped.
+- [x] Confirmed the December 9 Bad Daddy’s Chattanooga research hold. Current official local happy-hour evidence does not establish the separate 50-cent wing offer. It remains unpublished.
+- [x] Compared all 615 public production listings with the 400 public DEV listings and confirmed 117 previously staged records remain protected. DEV already references the only linked, working WADUP cover found in production. [Evidence and parity findings](WADUP/docs/dev-rankings-specials-photos-audit.md)
