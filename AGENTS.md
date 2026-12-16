@@ -53,3 +53,10 @@ APPROVALS NEEDED:
 RECOMMENDED NEXT STEPS:
 
 Select exactly one status. Include the technical details another ChatGPT conversation needs to understand the current state and provide the next instructions. Report any unverified results and use None or Not applicable where appropriate. Never include passwords, API keys, tokens, or other secrets.
+
+## Event locations and shared properties
+
+- Identify the actual operator, branch and performance space from evidence for that occurrence. Multiple establishments, rooms or stages can share an address or coordinates. Address similarity flags a review and never establishes a duplicate by itself. Preserve separate identities and existing owner corrections. Hold ambiguous assignments.
+- Use the existing event infrastructure for verified temporary or event-only locations. Show the location only for qualifying happenings on the selected local date. Suppress expired, cancelled and withdrawn occurrences. A location used only for events cannot qualify for ordinary venue inventory, rankings, ratings or business discovery through that association.
+- Bind each start to its actual venue or room, local date, local time and individual ticket destination. Preserve admission terms, age limits, accessibility, holiday exceptions and unconfirmed end times. Keep doors separate from performance times. Preserve distinct showtimes when grouping. Never transfer ticket links to another performance.
+- Before release test shared-address venues, different rooms, temporary locations, repeated showtimes, date switching, cancellation and ordinary category and ranking exclusion.
