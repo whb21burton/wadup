@@ -772,3 +772,9 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 - [x] Matched public production UUIDs to all DEV venue rows. Of 615 public production UUIDs, 400 are public in DEV, 13 are intentionally excluded in DEV, and 202 lack a same-UUID DEV row. Six of those 202 have a confirmed public keeper under another ID. The 117 staged venues share no public production UUIDs and remain private.
 - [x] Rechecked the Google Places Photo restrictions, prioritized authorized business-supplied photo channels and specific license-verified open alternatives, and investigated alternate official references for the Bad Daddy's Chattanooga wing offer. No Chattanooga offer terms or Google Photo reuse exception were established. [Counts, source links, and next decisions](WADUP/docs/dev-venue-restoration-reconciliation.md)
+
+## December 15, 2026 • Songbirds showtime reconciliation on DEV
+
+- [x] Decode only named and numeric ampersands in performance titles. Match the same venue, date and minute. Keep distinct titles, ticket destinations and owner corrections intact. No stored records changed.
+- [x] Replayed the December 16–22 DEV responses against both homepage layouts. The December 19 Bella Lam show fell from two entries to one. All 33 official starts retained their links. The 107 ordinary happy-hour windows stayed in the category filters. All 54 targeted tests passed.
+- [ ] Keep separately reviewed profile, recurring and dated proposals private until approved. Southside Social is closed on Mondays. The Woodshop early sets have distinct links and do not replace Friday bluegrass.

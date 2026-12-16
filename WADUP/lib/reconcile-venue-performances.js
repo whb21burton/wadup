@@ -1,4 +1,4 @@
-import {matchPerformance} from './venue-schedule.js';
+import {matchPerformance,performanceTitle} from './venue-schedule.js';
 import {ticketDestination,ticketStatus,ticketQuality,preferredTicketRecord} from './ticket-quality.js';
 import {EVENT_VENUES,matchEventVenue} from './event-venues.js';
 
@@ -58,7 +58,7 @@ export function mergeOfficialEventRows(officialRows, ticketRows) {
   const {location, preferredTicket} = performance;
   return {...preferredTicket,
    tm_id: preferredTicket?.tm_id || 'official_' + [performance.venueId, performance.name, performance.dateStr, performance.timeStr].map(encodeURIComponent).join('_'),
-   name: performance.name, venue_name: performance.venueName, city: performance.city, state: performance.state,
+   name: performanceTitle(performance.name), venue_name: performance.venueName, city: performance.city, state: performance.state,
    lat: location.lat, lng: location.lng, address: location.address,
    date_str: performance.dateStr, time_str: performance.timeStr,
    segment: preferredTicket?.segment || (performance.venueType === 'theater' ? 'Theater' : 'Music'),

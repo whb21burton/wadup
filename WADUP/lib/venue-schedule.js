@@ -27,8 +27,13 @@ export function parseVenueSchedule(html, venue) {
  const key=e=>[e.venueId,e.name.toLowerCase().trim(),e.dateStr,e.timeStr].join('|');
  return [...new Map(rows.map(e=>[key(e),e])).values()];
 }
+// Official show titles sometimes contain HTML-encoded ampersands. Decode only
+// this character, never markup, URL query strings or ticket identifiers.
+export function performanceTitle(value) {
+ return typeof value==='string' ? value.replace(/&(?:amp|#0*38|#x0*26);/gi,'&') : value;
+}
 export function matchPerformance(official, source) {
- const norm=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const norm=s=>performanceTitle(String(s||'')).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  return Boolean(official.venueId && official.timeStr && source.timeStr &&
   official.venueId===source.venueId && norm(official.name)===norm(source.name) &&
   official.dateStr===source.dateStr && official.timeStr.slice(0,5)===source.timeStr.slice(0,5));

@@ -2,13 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {affiliateTicketUrl,officialTicketLink,ticketDestination,ticketFallback,ticketStatus,suppressTicketDuplicates} from '../lib/ticket-quality.js';
 import {allianceProduction,parseAllianceShowtimes,parseFoxShowings,parseSignalSchedule,parseTivoliSchedule,parseVenueSchedule,matchPerformance} from '../lib/venue-schedule.js';
-import {mergeOfficialEventRows,reconcileVenuePerformances} from '../lib/reconcile-venue-performances.js';
+import {performanceTitle} from '../lib/venue-schedule.js';
+import {excludeOwnerCorrectedShowtimes,mergeOfficialEventRows,reconcileVenuePerformances} from '../lib/reconcile-venue-performances.js';
 import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
 import {renderEventPopup} from '../lib/event-popup.js';
 import {fetchOfficialSchedule} from '../lib/venue-schedule-fetch.js';
 import {matchEventVenue} from '../lib/event-venues.js';
 import {fetchSongbirdsEvents} from '../lib/songbirdsEvents.mjs';
+test('Songbirds matches encoded ampersands at the same venue, date and minute only',()=>{
+ const show={venueId:'chattanooga-songbirds',name:'Bella Lam & The Boys: A Hometown Christmas',dateStr:'2026-12-19',timeStr:'19:00:00'};
+ for(const entity of ['&amp;','&AMP;','&#38;','&#x26;']){
+  const encoded={...show,name:show.name.replace('&',entity)};
+  assert.equal(matchPerformance(encoded,show),true);
+  assert.equal(matchPerformance(show,encoded),true);
+  for(const change of [{name:'Bella Lam solo'},{dateStr:'2026-12-20'},{timeStr:'19:01'},{venueId:'other'},{timeStr:null}]){
+   assert.equal(matchPerformance(encoded,{...show,...change}),false);
+  }
+ }
+ assert.equal(performanceTitle('&lt;b&gt; &amp; &copy;'),'&lt;b&gt; & &copy;');
+});
+test('official times and individual links survive, including a correction to just one performance',()=>{
+ const rows=['19:00:00','21:30:00'].map((timeStr,i)=>({venueId:'chattanooga-songbirds',venueName:'Songbirds',
+  name:'Bella Lam &amp; The Boys: A Hometown Christmas',dateStr:'2026-12-19',timeStr,location:{lat:35.03,lng:-85.3},
+  officialUrl:'https://eventim.us/show'+i+'?a=1&b=2'}));
+ const merged=mergeOfficialEventRows(rows,[]);
+ assert.equal(merged.length,2);
+ assert.deepEqual(merged.map(row=>[row.name,row.time_str,row.official_url]),rows.map(row=>['Bella Lam & The Boys: A Hometown Christmas',row.timeStr,row.officialUrl]));
+ const correction={venue_id:'4352828a-d448-4e40-9827-94942784e5ff',venues:{name:'Songbirds',city:'Chattanooga',state:'TN'},
+  title:'Bella Lam & The Boys: A Hometown Christmas',start_time:'2026-12-19T19:00:00'};
+ assert.deepEqual(excludeOwnerCorrectedShowtimes(rows,[correction]),[rows[1]]);
+});
 test('reported Lupita duplicate is suppressed only when replacement exists',()=>{
  const bad={tm_id:'Z7r9jZ1A7Pv4y'},good={tm_id:'rZ7HnEZ1Afr3OS'};
  assert.deepEqual(suppressTicketDuplicates([bad,good]),[good]);

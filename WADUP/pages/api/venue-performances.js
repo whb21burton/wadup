@@ -1,4 +1,5 @@
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
+import {performanceTitle} from '../../lib/venue-schedule';
 import {importedCorrectionsEnabled} from '../../lib/imported-calendar';
 import {excludeOwnerCorrectedShowtimes} from '../../lib/reconcile-venue-performances';
 import {schedulePolicyDate,shiftScheduleDate} from '../../lib/schedule-publication';
@@ -27,7 +28,7 @@ export default async function handler(req,res){
   if(shows.error||corrections.error||shows.data?.length===1000||corrections.data?.length===1000)return res.status(503).json({error:'Schedule unavailable'});
   const performances=(shows.data||[]).map(row=>({id:row.performance_key,venueId:reference.id,name:row.name,dateStr:row.local_date,timeStr:row.local_time,url:row.official_url}));
   const publicShows=excludeOwnerCorrectedShowtimes(performances,(corrections.data||[]).map(row=>({...row,venues:venue})));
-  return res.json({events:publicShows.map(show=>({id:'stored-'+show.id,title:show.name,event_type:reference.type==='music'?'live_music':'event',
+  return res.json({events:publicShows.map(show=>({id:'stored-'+show.id,title:performanceTitle(show.name),event_type:reference.type==='music'?'live_music':'event',
     start_time:show.timeStr?show.dateStr+'T'+show.timeStr:show.dateStr,ticket_url:show.url}))});
  }
  if(!devReadEnabled && process.env.VENUE_SYNC_ENABLED!=='1')return res.status(200).json({performances:[],enabled:false});
