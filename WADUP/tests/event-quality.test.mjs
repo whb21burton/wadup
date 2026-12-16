@@ -8,7 +8,36 @@ import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
 import {renderEventPopup} from '../lib/event-popup.js';
 import {fetchOfficialSchedule} from '../lib/venue-schedule-fetch.js';
-import {matchEventVenue} from '../lib/event-venues.js';
+import {eventPresenceVenueId, matchEventVenue} from '../lib/event-venues.js';
+
+test('co-located rooms do not inherit a different business or replace its showtime', () => {
+ const site={city:'Chattanooga',state:'TN',address:'29 Station St',lat:35.03693,lng:-85.30631};
+ const bar={...site,id:'bar',name:'Backstage Bar'};
+ assert.equal(eventPresenceVenueId({...site,venueName:'The Comedy Catch'},[bar]),null);
+ const slot={name:'Matinee',dateStr:'2099-12-19',timeStr:'15:00:00'};
+ const hall={...slot,venueId:'memorial',venueName:'Soldiers and Sailors Memorial Auditorium',
+   city:site.city,state:site.state,address:'399 McCallie Avenue'};
+ assert.equal(matchPerformance(hall,{...slot,venueId:'chattanooga-walker'}),false);
+ assert.notEqual(matchEventVenue(hall)?.id,'chattanooga-walker');
+});
+
+test('an event-only stage can present separate dated shows without a business record', () => {
+ const location={address:'1 Festival Square',lat:35,lng:-85};
+ const room={venueId:'festival-stage',venueName:'Festival Stage',city:'Chattanooga',state:'TN',location,
+   name:'Benefit',dateStr:'2099-12-19',venueType:'music'};
+ const performances=['19:00:00','21:15:00'].map((timeStr,i)=>({...room,timeStr,officialUrl:'https://example.org/shows/'+i}));
+ const rows=mergeOfficialEventRows(performances,[]);
+ assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(row=>row.official_url),performances.map(p=>p.officialUrl));
+ assert.ok(rows.every(row=>row.lat===location.lat && row.lng===location.lng && !row.venue_id));
+ const ev={...room,showings:performances};
+ const today=renderEventPopup(ev,room.dateStr,'🎵');
+ for(const p of performances){
+   assert.ok(today.includes(p.officialUrl));
+   assert.ok(!renderEventPopup(ev,'2099-12-20','🎵').includes(p.officialUrl));
+ }
+ assert.equal(mergeOfficialEventRows([],[]).length,0);
+});
 import {fetchSongbirdsEvents} from '../lib/songbirdsEvents.mjs';
 test('Songbirds matches encoded ampersands at the same venue, date and minute only',()=>{
  const show={venueId:'chattanooga-songbirds',name:'Bella Lam & The Boys: A Hometown Christmas',dateStr:'2026-12-19',timeStr:'19:00:00'};

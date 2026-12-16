@@ -27,6 +27,13 @@ The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. P
 - Display map rank pills for positions 1–5 only. Every ranked pin shows its rank and full venue name at every zoom. Allow names to wrap and keep ranked names visible in crowded areas. Preserve the ranking calculation, medal colors, emojis and marker interactions.
 - Reserve 🔥 on map markers for active, independently approved qualifying Hot Deals, including exceptional happy hours. Use food or other appropriate emojis for ordinary venue pins. Keep regression coverage for homepage eligibility, date switching, category navigation and protected review.
 
+## Shared addresses and event-only locations
+
+- Multiple legitimate establishments, stages or rooms can share an address, coordinates, operator or box office. A shared address alone never establishes a duplicate. Check the actual operator, branch, room, aliases, identifiers and official program. Keep uncertain matches private. Preserve separate IDs and owner corrections.
+- A verified happening can use a confirmed event location without creating a permanent business. Use the existing official performance path and a distinct location identity. Never attach it to the nearest business merely to get a pin.
+- An event-only location appears only for eligible, uncanceled happenings on the selected local date. Exclude it from ordinary business inventory, unrelated category results, ratings and rankings. Any permanent venue must qualify independently.
+- Preserve each performance's local date and start, known end, doors, admission, prices, age and accessibility terms, actual location and exact ticket or RSVP destination. A shared sales page never merges different times. A different door time is not a second show. Preserve source attribution and hold unsupported details.
+
 ## WADUP deployment and owner review
 
 - wadup.app is production. Changes to production require separate owner authorization.
