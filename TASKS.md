@@ -778,3 +778,9 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Decode only named and numeric ampersands in performance titles. Match the same venue, date and minute. Keep distinct titles, ticket destinations and owner corrections intact. No stored records changed.
 - [x] Replayed the December 16–22 DEV responses against both homepage layouts. The December 19 Bella Lam show fell from two entries to one. All 33 official starts retained their links. The 107 ordinary happy-hour windows stayed in the category filters. All 54 targeted tests passed.
 - [ ] Keep separately reviewed profile, recurring and dated proposals private until approved. Southside Social is closed on Mondays. The Woodshop early sets have distinct links and do not replace Friday bluegrass.
+
+## 2026-12-16 — Event locations
+
+- [x] Documented the owner's shared-property and event-only location rules in AGENTS.md.
+- [ ] Verify the exact owner-approved 54-change DEV file, rehearse rollback, then apply only eligible entries and verify the rendered calendar.
+- [ ] Review the separate Chattanooga event-location proposal before intake. Test same-address identities and event-only exclusions per AGENTS.md. Keep private evidence outside Git.
