@@ -17,6 +17,7 @@ export function matchEventVenue(event) {
 }
 
 export function eventPresenceVenueId(event, venues) {
+ if (event.program) return null;
  const reference = EVENT_VENUES.find(venue=>venue.id===event.venueId);
  const name = event.venueName || reference?.name;
  if (!name || event.lat==null || event.lng==null) return null;

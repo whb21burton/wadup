@@ -6,7 +6,43 @@ import {performanceTitle} from '../lib/venue-schedule.js';
 import {excludeOwnerCorrectedShowtimes,mergeOfficialEventRows,reconcileVenuePerformances} from '../lib/reconcile-venue-performances.js';
 import {canRunLegacyCron} from '../lib/cron-auth.js';
 import {verifyTicket} from '../lib/ticket-verifier.js';
-import {renderEventPopup} from '../lib/event-popup.js';
+import {programStatus,renderEventPopup} from '../lib/event-popup.js';
+import {reviewedPerformance} from '../lib/reconcile-venue-performances.js';
+
+function reviewedSlot(kind, change={}) {
+ const location={id:'room',name:'Main stage',address:'1 Center St',state:'TN',city:'Chattanooga',
+   lat:35.04,lng:-85.31,use:'event-only',inventory:false,ranked:false};
+ const url='https://example.org/slot/1';
+ return {performance_key:'reviewed:1',local_date:'2026-12-19',local_time:'19:00:00',
+   name:'Performance',venue_id:'room',official_url:url,event_details:{kind,title:'Performance',
+    location,date:'2026-12-19',start:'19:00',end:'20:00',source:'https://example.org/calendar',
+    terms:'18+ & $5 minimum <ID>',doors:'18:00',room:'Room 2',ticket_url:url,...change}};
+}
+
+test('reviewed location, admission and classification survive the complete official projection',()=>{
+ for(const [kind,segment] of Object.entries({comedy:'Comedy',special_event:'Special Event',
+   farmers_market:'Festivals & Markets',live_music:'Music',theater:'Theater'})){
+  const data=reviewedPerformance(reviewedSlot(kind));
+  const [out]=mergeOfficialEventRows([data],[]);
+  assert.equal(out.segment,segment);
+  assert.equal(out.program.kind,kind);
+  const show={...data,...out,address:out.address};
+  const now=new Date('2026-12-20T00:30:00Z');
+  const html=renderEventPopup(show,'2026-12-19','🎟️',null,now);
+  for(const text of ['Main stage','1 Center St','Room 2','6:00 PM','7:00 PM','8:00 PM','18+ &amp; $5 minimum &lt;ID&gt;',data.officialUrl])assert.ok(html.includes(text),text);
+  assert.equal(eventPresenceVenueId(show,[{...data.location,city:show.city,state:show.state,name:show.venueName,id:'other'}]),null);
+  assert.equal(programStatus(show,show.dateStr,now).live,true);
+  assert.equal(programStatus(show,show.dateStr,new Date('2026-12-20T01:00:00Z')).visible,false);
+  assert.equal(programStatus(show,'2026-12-20',now).visible,false);
+ }
+});
+
+test('never invent ends or attach malformed, conflicting or withdrawn official details',()=>{
+ for(const change of [{start:'21:00'},{canceled:true},{ticket_url:'javascript:bad'},{end:'17:00'},{location:{}},{kind:'deal'}])
+  assert.equal(reviewedPerformance(reviewedSlot('comedy',change)),null);
+ const row=reviewedPerformance(reviewedSlot('comedy',{end:null}));
+ assert.deepEqual(programStatus({...row,...row.location},row.dateStr,new Date('2026-12-20T00:30:00Z')),{visible:true,live:false});
+});
 import {fetchOfficialSchedule} from '../lib/venue-schedule-fetch.js';
 import {eventPresenceVenueId, matchEventVenue} from '../lib/event-venues.js';
 

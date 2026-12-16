@@ -1,7 +1,7 @@
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
 import {performanceTitle} from '../../lib/venue-schedule';
 import {importedCorrectionsEnabled} from '../../lib/imported-calendar';
-import {excludeOwnerCorrectedShowtimes} from '../../lib/reconcile-venue-performances';
+import {excludeOwnerCorrectedShowtimes,reviewedPerformance} from '../../lib/reconcile-venue-performances';
 import {schedulePolicyDate,shiftScheduleDate} from '../../lib/schedule-publication';
 export default async function handler(req,res){
  if(req.method!=='GET')return res.status(405).end();
@@ -58,7 +58,22 @@ export default async function handler(req,res){
    if(mapped)excludedIds.add(mapped.id);
   }
  }
+ // Only enrich the exact slots returned by the freshness-checked RPC.
+ const details=new Map();
+ const slots=devReadEnabled ? rows.filter(r=>r.performance_key.startsWith('reviewed:')) : [];
+ for(let offset=0;offset<slots.length;offset+=50){
+  const batch=slots.slice(offset,offset+50);
+  const {data,error}=await supabaseAdmin.from('official_venue_performances')
+   .select('venue_id,performance_key,event_details').eq('local_date',date)
+   .in('performance_key',batch.map(r=>r.performance_key));
+  if(error||!data)return res.status(503).json({error:'Schedule unavailable'});
+  for(const d of data)details.set(JSON.stringify([d.venue_id,d.performance_key]),d.event_details);
+ }
  let performances=rows.flatMap(r=>{
+ if(r.performance_key.startsWith('reviewed:')){
+  const program=reviewedPerformance({...r,event_details:details.get(JSON.stringify([r.venue_id,r.performance_key]))});
+  return program&&!excludedIds.has(r.venue_id)?[program]:[];
+ }
  const v=venues.get(r.venue_id);if(!v||excludedIds.has(v.id))return [];
  return [{venueId:v.id,venueName:v.name,venueType:v.type,venueWebsite:v.website,location:v.location||null,city:v.city,state:v.state,name:r.name,dateStr:r.local_date,timeStr:r.local_time,officialUrl:r.official_url,lastVerifiedAt:r.last_seen_at}];
  });

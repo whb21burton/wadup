@@ -49,6 +49,37 @@ export function reconcileVenuePerformances(officialRows,ticketRows){
  return {performances,unmatchedTicketRows:ticketRows.filter(t=>!consumed.has(t))};
 }
 
+// A reviewed community location is never a business or a fallback for a nearby room.
+// Keep the public shape explicit. Audit, approval and licensing metadata stay private.
+const segments = new Map([
+ ['live_music','Music'], ['comedy','Comedy'], ['farmers_market','Festivals & Markets'],
+ ['festival','Festivals & Markets'], ['special_event','Special Event'], ['theater','Theater'],
+]);
+export function reviewedPerformance(row) {
+ const d=row.event_details, place=d?.location;
+ if (!row.performance_key?.startsWith('reviewed:') || !place || place.id!==row.venue_id ||
+     place.use!=='event-only' || place.inventory!==false || place.ranked!==false ||
+     !place.name || !place.address || !Number.isFinite(place.lat) || Math.abs(place.lat)>90 ||
+     !Number.isFinite(place.lng) || Math.abs(place.lng)>180 || !segments.has(d.kind) ||
+     d.date!==row.local_date || d.start!==row.local_time?.slice(0,5) || row.name!==d.title ||
+     (d.end!=null && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.end) || d.end<=d.start)) ||
+     !d.terms || d.canceled || d.status==='canceled') return null;
+ const destination=d.ticket_url || d.showSelector || d.bookingSelector || d.source;
+ if (destination!==row.official_url) return null;
+ for (const raw of [destination,d.source]) {
+  try {
+   const link=new URL(raw);
+   if(link.protocol!=='https:' || link.username || link.password || link.port)return null;
+  } catch {return null;}
+ }
+ return {venueId:place.id,venueName:place.name,venueType:'event-only',city:place.city,state:place.state,
+  location:{address:place.address,lat:place.lat,lng:place.lng},name:row.name,dateStr:row.local_date,
+  timeStr:row.local_time,officialUrl:destination,lastVerifiedAt:row.last_seen_at,
+  program:{kind:d.kind,segment:segments.get(d.kind),end:d.end,doors:d.doors,room:d.room,terms:d.terms,
+   free:d.free,priceCents:d.price_cents,ageMin:d.age_min,minimumCents:d.minimum_food_or_drink_cents_per_person,
+   source:d.source,linkKind:d.ticket_url?'tickets':d.showSelector?'selector':d.bookingSelector?'booking':d.rsvp?'rsvp':'listing'}};
+}
+
 export function mergeOfficialEventRows(officialRows, ticketRows) {
  const locatedRows = officialRows.filter(({location}) => Number.isFinite(location?.lat) && Number.isFinite(location?.lng));
  if (!locatedRows.length) return ticketRows;
@@ -61,7 +92,8 @@ export function mergeOfficialEventRows(officialRows, ticketRows) {
    name: performanceTitle(performance.name), venue_name: performance.venueName, city: performance.city, state: performance.state,
    lat: location.lat, lng: location.lng, address: location.address,
    date_str: performance.dateStr, time_str: performance.timeStr,
-   segment: preferredTicket?.segment || (performance.venueType === 'theater' ? 'Theater' : 'Music'),
+   ...(performance.program ? {program:performance.program,locationId:performance.venueId} : {}),
+   segment: performance.program?.segment || preferredTicket?.segment || (performance.venueType === 'theater' ? 'Theater' : 'Music'),
    official_url: performance.officialUrl, is_official: true, url: preferredTicket?.url || '',
   };
  })];

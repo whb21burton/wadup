@@ -28,7 +28,7 @@ import { discoveryReviewPopup, matchesDiscoveryReviewVenue } from '../lib/discov
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
-import { escapeHtml, eventPerformancesOnDay, renderEventPopup } from '../lib/event-popup';
+import { escapeHtml, eventPerformancesOnDay, renderEventPopup, programStatus } from '../lib/event-popup';
 import { profileDevelopmentEnabled, socialDevelopmentEnabled } from '../lib/social-development';
 import { foodMapArea } from '../lib/food-map-area';
 import FoodLeaderboard from '../components/FoodLeaderboard';
@@ -145,6 +145,7 @@ function outdoorIcon(v) {
 // the venue's category. Ticketmaster's segment/genre are more reliable than
 // title guesses, with title-based specificity for the actual emoji.
 function eventKind(ev) {
+  if (ev.program) return ev.program.segment;
   const title = String(ev.name || ev.title || '').toLowerCase();
   const segment = String(ev.segment || '').toLowerCase();
   const genre = String(ev.genre || ev.subGenre || '').toLowerCase();
@@ -160,6 +161,7 @@ function eventKind(ev) {
   return 'Festivals & Markets';
 }
 function specificEventEmoji(ev) {
+  if (ev.program) return getEventIcon(ev.program.kind, '🎫');
   const title = String(ev.name || ev.title || '').toLowerCase();
   const all = [title, ev.segment, ev.genre, ev.subGenre, ev.event_type].filter(Boolean).join(' ').toLowerCase();
   // Prefer specific event titles/genres over generic source-provided icons.
@@ -1259,6 +1261,7 @@ export default function WadUp() {
     return new Date(`${ev.dateStr}T${normalizeTimeStr(ev.timeStr) || '20:00'}:00`);
   }
   function isTMEventLiveNow(ev) {
+    if (ev.program) return programStatus(ev,ev.dateStr).live;
     if (!ev.dateStr || ev.dateStr !== todayIsoStr()) return false;
     const start = tmEventStart(ev);
     const end = new Date(start.getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
@@ -1269,6 +1272,7 @@ export default function WadUp() {
   // is today — hasn't been over (start + ~3hrs) for more than the grace
   // window built into TM_ASSUMED_SHOW_LENGTH_MS.
   function isTMEventVisibleForDay(ev, dayIso) {
+    if (ev.program) return programStatus(ev,dayIso).visible;
     if (ev.dateStr !== dayIso) return false;
     if (dayIso !== todayIsoStr()) return true;
     const end = new Date(tmEventStart(ev).getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
@@ -2192,11 +2196,12 @@ export default function WadUp() {
       const events = mergeOfficialEventRows(officialRows, ticketRows);
       const grouped = new Map();
       for (const row of suppressTicketDuplicates(events)) {
-        const venue = matchEventVenue(row);
+        const venue = row.program ? null : matchEventVenue(row);
         const location = venue?.location;
         const show = {
           id: 'tm_' + row.tm_id, _isTM: true, name: row.name, cat: 'events',
-          venueId: venue?.id, venueType: venue?.type, venueWebsite: venue?.website,
+          venueId: row.locationId || venue?.id, venueType: venue?.type, venueWebsite: venue?.website,
+          program: row.program,
           officialUrl: row.official_url, isOfficial: row.is_official, venueName: venue?.name || row.venue_name,
           segment: row.segment, genre: row.genre, subGenre: row.sub_genre, sportEmoji: row.sport_emoji,
           address: location?.address || row.address || '', city: row.city || '', state: row.state || '',
@@ -3285,6 +3290,15 @@ export default function WadUp() {
     const items = [];
     for (const ev of tmEventsRef.current) {
       if (ev.dateStr !== activeDate || !inside(ev.lat, ev.lng)) continue;
+      if (ev.program) {
+        for (const show of eventPerformancesOnDay(ev,activeDate,new Date(now))) {
+          const at = time => new Date(activeDate+'T'+time.slice(0,5)+':00').getTime();
+          items.push({id:show.id,name:show.name,venue:show.venueName,lat:show.lat,lng:show.lng,
+            start:at(show.timeStr),end:show.program.end ? at(show.program.end) : null,
+            icon:specificEventEmoji(show),url:show.officialUrl,live:programStatus(show,activeDate,new Date(now)).live});
+        }
+        continue;
+      }
       const normalized = normalizeTimeStr(ev.timeStr);
       const start = normalized ? new Date(activeDate + 'T' + normalized + ':00').getTime() : null;
       const end = start == null ? null : start + 3 * 60 * 60 * 1000;
