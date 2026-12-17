@@ -86,7 +86,15 @@ export function mergeOfficialEventRows(officialRows, ticketRows) {
  const tickets = ticketRows.map(row => ({...row, venueId: matchEventVenue(row)?.id, dateStr: row.date_str, timeStr: row.time_str}));
  const {performances, unmatchedTicketRows} = reconcileVenuePerformances(locatedRows, tickets);
  return [...unmatchedTicketRows, ...performances.map(performance => {
-  const {location, preferredTicket} = performance;
+  const {location, ticketCandidates} = performance;
+  // Preserve the venue's branded URL when both sources identify the same
+  // Ticketmaster performance. Matching a title alone is insufficient.
+  const id=providerPerformance(performance.officialUrl);
+  const catalogMatch=id?.startsWith('ticketmaster:') && ticketCandidates.find(row=>
+    row.devCatalog && ticketStatus(row)!=='dead' && providerPerformance(row.url)===id);
+  const preferredTicket=catalogMatch
+    ? {...catalogMatch,url:performance.officialUrl}
+    : performance.preferredTicket;
   return {...preferredTicket,
    tm_id: preferredTicket?.tm_id || 'official_' + [performance.venueId, performance.name, performance.dateStr, performance.timeStr].map(encodeURIComponent).join('_'),
    name: performanceTitle(performance.name), venue_name: performance.venueName, city: performance.city, state: performance.state,

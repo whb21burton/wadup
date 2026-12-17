@@ -1,5 +1,5 @@
 import {sampleDestination, sampleLabel} from './ticketmaster-cache.js';
-import {CATEGORY_LABELS, formatTime} from './data.js';
+import {formatTime} from './data.js';
 import {businessVenueClock} from './business-dashboard.js';
 import {catalogTicketUrl,affiliateTicketUrl, officialTicketLink, ticketFallback, ticketStatus} from './ticket-quality.js';
 
@@ -32,31 +32,35 @@ export function eventPerformancesOnDay(ev, selectedDay, now = new Date()) {
 
 export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = new Date()) {
   const performances = eventPerformancesOnDay(ev, selectedDay, now);
+  const day = selectedDay ? new Date(selectedDay + 'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Date TBD';
+  let affiliate = false;
   const showingRows = performances.map(show => {
-    const day = show.dateStr ? new Date(show.dateStr + 'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Date TBD';
-    const fallback = show.sampleSlot ? null : officialTicketLink(show.officialUrl, show.venueWebsite, affiliateAccount) || ticketFallback(show) ||
-      (show.venueWebsite ? {url:show.venueWebsite,label:'View venue schedule'} : null);
+    const time = show.timeStr ? formatTime(show.timeStr) : 'Time TBD';
     const p = show.program;
+    const fallback = show.sampleSlot ? null : officialTicketLink(show.officialUrl, show.venueWebsite, affiliateAccount) || ticketFallback(show);
     if (p && fallback) {
-      const labels = {tickets:'Get tickets',selector:'Choose performance',rsvp:'RSVP via organizer',booking:'Choose class',listing:'View official event'};
+      const labels = {tickets:'Get Tickets',selector:'Choose performance',rsvp:'RSVP via organizer',booking:'Choose class',listing:'View official event'};
       fallback.label = labels[p.linkKind] || 'View official event';
     }
     const ticketLink = show.sampleSlot ? sampleDestination(show.id.replace(/^tm_/, '')) : !p && ticketStatus(show) !== 'dead' ? (show.devCatalog ? catalogTicketUrl(show.url) : affiliateTicketUrl(show.url, affiliateAccount)) : null;
+    const href = ticketLink || fallback?.url;
+    const label = ticketLink ? 'Get Tickets' : fallback?.label;
+    const tracked = href?.startsWith('https://ticketmaster.evyy.net/');
+    if (tracked) affiliate = true;
     const extra = p ? [p.end && '– ' + formatTime(p.end), p.doors && 'Doors ' + formatTime(p.doors),
-      p.free === true && 'Free', p.room].filter(Boolean).join(' · ') : '';
-    return `<div style="padding:10px 0;border-top:1px solid #e4e7eb">
-      <div class="popup-row"><span class="popup-stat">📅 ${escapeHtml(day)} · ${escapeHtml(show.timeStr ? formatTime(show.timeStr) : 'Time TBD')}</span>
-      ${show.price ? `<span class="popup-stat popup-price">${escapeHtml(show.price)}</span>` : ''}</div>
-      ${p ? escapeHtml([extra, p.terms].filter(Boolean).join(' · ')) : ''}
-      ${ticketLink ? `<a class="popup-link" href="${escapeHtml(ticketLink)}" target="_blank" rel="noopener noreferrer sponsored">🎟️ Get Tickets for ${escapeHtml(show.timeStr ? formatTime(show.timeStr) : day)} →</a>` : fallback ? `<a class="popup-link" href="${escapeHtml(fallback.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(fallback.label)} →</a>` : `<span style="color:#777">${escapeHtml(sampleLabel(show.sampleSlot) || "Ticket information unavailable.")}</span>`}
+      p.free === true && 'Free', p.room, p.terms].filter(Boolean).join(' · ') : '';
+    return `<div style="border-top:1px solid #e4e7eb;padding:6px 0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <strong style="font-size:14px;color:#122136">${escapeHtml(time)}${show.price ? ' · '+escapeHtml(show.price) : ''}</strong>
+        ${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;background:#ffed24;color:#071825;font:700 13px system-ui;border-radius:12px;text-decoration:none">${escapeHtml(label)} →</a>` : `<span style="color:#536274">${escapeHtml(sampleLabel(show.sampleSlot) || 'Tickets unavailable')}</span>`}
+      </div>${extra ? `<div>${escapeHtml(extra)}</div>` : ''}
     </div>`;
   }).join('');
-
-  return `
-    <div class="gm-iw">
-      <div class="popup-name">${icon} ${escapeHtml(ev.name)}</div>
-      <div class="popup-type">${ev.program ? escapeHtml([ev.venueName,ev.address,ev.city,ev.state].join(' · ')) : escapeHtml(CATEGORY_LABELS[ev.cat] || ev.cat)+(ev.city ? ' · ' + escapeHtml(ev.city) + ', ' + escapeHtml(ev.state) : '')}</div>
-      <div class="tm-showtimes" style="max-height:300px;overflow-y:auto;overscroll-behavior:contain">${showingRows || '<div style="padding:10px 0">No performances scheduled for this day.</div>'}</div>
-      <div class="popup-source">${performances.some(show => show.isOfficial || show.officialUrl) ? 'Official venue schedule' : ev.sampleSlot ? 'Ticketmaster preview · test data' : ev.devCatalog ? 'Ticketmaster · WADUP may earn a commission' : 'via Ticketmaster'}</div>
-    </div>`;
+  const venue = ev.program ? [ev.venueName,ev.address,ev.city,ev.state].filter(Boolean).join(' · ') : ev.venueName || ev.city;
+  return `<div class="gm-iw">
+    <div class="popup-name">${icon} ${escapeHtml(ev.name)}</div>
+    <div style="font:500 13px/1.4 system-ui;color:#475569;margin:4px 0 10px">${escapeHtml([venue,day].filter(Boolean).join(' · '))}</div>
+    <div class="tm-showtimes" style="max-height:300px;overflow-y:auto;overscroll-behavior:contain">${showingRows || 'No performances scheduled for this day.'}</div>
+    ${affiliate ? '<div style="font:12px system-ui;color:#536274;margin-top:5px">Ticketmaster · WADUP may earn a commission</div>' : ev.sampleSlot ? '<small>Test events</small>' : ''}
+  </div>`;
 }

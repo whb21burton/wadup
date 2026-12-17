@@ -1995,56 +1995,7 @@ export default function WadUp() {
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
     const openPopup = () => {
-      const account = sessionRef.current?.user;
-      const html = buildTMPopup();
-      if (profileDevelopmentEnabled && account?.email_confirmed_at) {
-        const content = document.createElement('div');
-        content.innerHTML = html;
-        const day = activeDateRef.current || todayIsoStr();
-        const showingRows = content.querySelectorAll('.tm-showtimes > div');
-        eventPerformancesOnDay(ev, day).forEach((show, index) => {
-          if (!show.id || !show.name || !showingRows[index]) return;
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'popup-link';
-          button.textContent = 'Save showtime privately';
-          button.addEventListener('click', async () => {
-            if (sessionRef.current?.user?.id !== account.id) return;
-            button.disabled = true;
-            const {error} = await supabase.from('saved_events').insert({
-              user_id: account.id, event_key: String(show.id), event_name: show.name.slice(0,200),
-              event_date: day, event_time: show.timeStr || null, lat: ev.lat, lng: ev.lng,
-              venue_id: eventPresenceVenueId(ev,venuesRef.current),
-            });
-            button.textContent = !error || error.code === '23505' ? 'Saved privately' : 'Could not save. Try again';
-            button.disabled = !error || error.code === '23505';
-          });
-          showingRows[index].appendChild(button);
-          if (!socialDevelopmentEnabled) return;
-          const attendance = document.createElement('button');
-          const result = document.createElement('div');
-          result.setAttribute('role','status');
-          attendance.type = 'button';
-          attendance.className = 'popup-link';
-          attendance.textContent = 'See shared attendance';
-          attendance.addEventListener('click',async()=>{
-            if (sessionRef.current?.user?.id!==account.id) return;
-            attendance.disabled=true;
-            const {data,error}=await supabase.rpc('wadup_friend_event_attendance',{performance:String(show.id)});
-            if (sessionRef.current?.user?.id===account.id) {
-              result.textContent=error ? 'Could not load attendance.' : (data || []).map(friend=>
-                (friend.display_name || friend.username)+(friend.attendance==='going'?' is going':' is interested')
-                +(friend.recently_verified_at ? ' · venue verified at '+new Date(friend.recently_verified_at).toLocaleTimeString() : '')
-              ).join(' · ') || 'No mutual friends have shared attendance.';
-            }
-            attendance.disabled=false;
-          });
-          showingRows[index].append(attendance,result);
-        });
-        infoWindow.current.setContent(content);
-      } else {
-        infoWindow.current.setContent(html);
-      }
+      infoWindow.current.setContent(buildTMPopup());
       infoWindow.current.open(map, marker);
     };
 
