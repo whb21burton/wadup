@@ -808,3 +808,4 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Verified direct film and venue profile opening at zoom 10 and tap-away dismissal on dev abbc4bd. Stabilized event offsets across profile animations.
 
 - [x] Replaced viewport-dependent event offsets with fixed geographic anchors and earliest-first vertical same-venue pins. Show side labels from zoom 15 when space allows. Baseline 5641aa1.
+- [x] Gate 11 chronological order and direct profile dismissal verified at zoom 15. Keep separate room profiles at the exact same map point in one vertical column, with no proximity grouping.

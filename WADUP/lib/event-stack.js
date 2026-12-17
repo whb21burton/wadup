@@ -39,7 +39,18 @@ export function eventGroups(pins,day) {
 // Only a shared venue can change the vertical offset. Map movement, zoom,
  // neighboring pins and label measurements never move a glyph.
 export function eventPlacements(pins,day) {
- return eventGroups(pins,day).flatMap(group=>group.map(({pin},index)=>({
+ // Different rooms can share one map point. Stack visually without changing
+ // venue identity, profile links, or the show's geographic coordinates.
+ const columns=new Map();
+ for(const group of eventGroups(pins,day)){
+  const {lat,lng}=group[0].pin;
+  const key=Number.isFinite(lat)&&Number.isFinite(lng)?JSON.stringify([lat,lng]):group;
+  if(!columns.has(key))columns.set(key,[]);
+  columns.get(key).push(...group);
+ }
+ return [...columns.values()].flatMap(group=>group.sort((a,b)=>
+  (a.times[0]||'99').localeCompare(b.times[0]||'99')||String(a.pin.id).localeCompare(String(b.pin.id))
+ ).map(({pin},index)=>({
   pin, stacked:group.length>1, dy:(index+1-group.length)*46
  })));
 }

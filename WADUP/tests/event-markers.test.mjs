@@ -11,12 +11,12 @@ test('ticket badge follows seller and date, including affiliate links',()=>{
 });
 const pin=(id,venueId,timeStr)=>({id,lat:35,lng:-85,event:{venueId,timeStr,dateStr:'today'}});
 const early=pin('class','Gate 11','18:00:00'),late=pin('concert','Gate 11','19:00:00');
-const other=pin('other','different venue','17:00:00');
+const other={...pin('other','different venue','17:00:00'),lat:35.000001};
 test('same venue is chronological from top to bottom and individually addressable',()=>{
  const result=eventPlacements([late,early],'today');
  assert.deepEqual(result.map(p=>[p.pin.id,p.dy]),[['class',-46],['concert',0]]);
 });
-test('different venues sharing coordinates do not displace each other',()=>{
+test('nearby but distinct coordinates never displace each other',()=>{
  assert.deepEqual(eventPlacements([early,other],'today').map(p=>p.dy),[0,0]);
 });
 test('viewport inventory and ordering cannot move an existing stack',()=>{
@@ -27,4 +27,9 @@ test('use first selected-day showing and keep unknown times last',()=>{
  const multi={...late,event:{...late.event,showings:[{dateStr:'tomorrow',timeStr:'10:00'},{dateStr:'today',timeStr:'19:00'}]}};
  const tbd=pin('tbd','Gate 11','');
  assert.deepEqual(eventPlacements([multi,tbd,early],'today').map(p=>p.pin.id),['class','concert','tbd']);
+});
+test('identical map point with different rooms keeps both profiles in start order',()=>{
+ const room={...other,lat:early.lat};
+ assert.deepEqual(eventPlacements([early,room],'today').map(p=>[p.pin.event.venueId,p.dy]),
+  [['different venue',-46],['Gate 11',0]]);
 });
