@@ -1,3 +1,4 @@
+import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
 import { layoutEventPins, mapEmojiSize } from '../lib/event-stack.js';
@@ -1577,10 +1578,7 @@ export default function WadUp() {
       });
     };
 
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handlePinInteraction(v.id);
-    });
+    bindMapPin(el,map,()=>handlePinInteraction(v.id));
     mapMarkers.current[v.id] = { marker };
     if (tier === 'ranked' && ((!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
@@ -1611,7 +1609,7 @@ export default function WadUp() {
     const setHoverScale = (hovered) => {
       hoverVisual.style.transform = hovered ? 'scale(1.12)' : 'scale(1)';
     };
-    el.addEventListener('pointerenter', () => setHoverScale(true));
+    el.addEventListener('pointerenter', e => { if(e.pointerType==='mouse')setHoverScale(true); });
     el.addEventListener('pointerleave', () => setHoverScale(false));
 
     // Every pin is one interactive overlay. Hovering its label OR emoji
@@ -1625,7 +1623,7 @@ export default function WadUp() {
         el.style.zIndex = active ? '2147483000' : hovered ? '2147482000' : restingZ;
         el.classList.toggle('wu-pin-front', active || hovered);
       };
-      el.addEventListener('pointerenter', syncStack);
+      el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncStack();});
       el.addEventListener('pointerleave', syncStack);
       el.addEventListener('focusin', syncStack);
       el.addEventListener('focusout', () => requestAnimationFrame(syncStack));
@@ -1863,10 +1861,7 @@ export default function WadUp() {
       infoWindow.current.open(map, marker);
     };
 
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handlePinInteraction(v.id);
-    });
+    bindMapPin(el,map,()=>handlePinInteraction(v.id));
     // Ranked nightlife pins use ONE overlay for name, arrow, and emoji.
     // No independent emoji overlay: it can drift and paint above the label.
     if (showName && (!eventsChipActive || (hotDealsEnabled && todayEvent))) {
@@ -1899,7 +1894,7 @@ export default function WadUp() {
       el.classList.toggle('wu-pin-front', active || hovered);
       hoverVisual.style.transform = hovered ? 'scale(1.12)' : 'scale(1)';
     };
-    el.addEventListener('pointerenter', syncStack);
+    el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncStack();});
     el.addEventListener('pointerleave', syncStack);
     el.addEventListener('focusin', syncStack);
     el.addEventListener('focusout', () => requestAnimationFrame(syncStack));
@@ -1995,6 +1990,7 @@ export default function WadUp() {
     const marker = new window.google.maps.Marker({
       position: pos, map,
       icon: { url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', scaledSize: new window.google.maps.Size(1,1) },
+      clickable: false,
       zIndex: 5,
     });
 
@@ -2017,16 +2013,13 @@ export default function WadUp() {
       infoWindow.current.open(map, marker);
     };
 
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handlePinInteraction(ev.id);
-    });
+    bindMapPin(el,map,()=>handlePinInteraction(ev.id));
     const syncEventStack = () => {
       const selected = map.__wadupSelectedVenueId === ev.id;
       el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : '';
       contentEl.style.transform = el.matches(':hover') ? 'scale(1.12)' : 'scale(1)';
     };
-    el.addEventListener('pointerenter', syncEventStack);
+    el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncEventStack();});
     el.addEventListener('pointerleave', syncEventStack);
     el.addEventListener('wadup-restack', syncEventStack);
     if (ev.venueId === 'chattanooga-songbirds') {
@@ -2786,7 +2779,8 @@ export default function WadUp() {
       // Clicking the bare map (not a pin — every pin's own click handler
       // calls e.stopPropagation(), so this never fires for those) closes
       // whatever popup is currently open.
-      map.addListener('click', () => {
+      map.addListener('click', event => {
+        if(isPinMapClick(map,event))return;
         map.__wadupCloseEventHover?.();
         clearPinSelection(map);
         infoWindow.current?.close();

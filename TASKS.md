@@ -815,3 +815,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Measured live Gate 11 centers at zoom 10 and 16. Disabled outer wrapper scaling to prevent a further hover displacement and retained both clickable labels at neighborhood zoom.
 
 - [x] At zoom 15 and above, stagger each same-site emoji, ticket badge and name as a single chronological row. Restore overlapping centered artwork below zoom 15. Baseline 8e0a6b2.
+
+- [x] Handle completed single touches on event, venue and nightlife pins directly. Ignore duplicate map/click events and preserve independent performer buttons. Baseline 1c5d552.
