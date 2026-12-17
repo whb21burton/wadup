@@ -809,3 +809,4 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 - [x] Replaced viewport-dependent event offsets with fixed geographic anchors and earliest-first vertical same-venue pins. Show side labels from zoom 15 when space allows. Baseline 5641aa1.
 - [x] Gate 11 chronological order and direct profile dismissal verified at zoom 15. Keep separate room profiles at the exact same map point in one vertical column, with no proximity grouping.
+- [x] Account for sub-metre rounding at the same street address (399 McCallie Avenue) for visual stacking only.

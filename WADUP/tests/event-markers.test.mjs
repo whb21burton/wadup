@@ -33,3 +33,10 @@ test('identical map point with different rooms keeps both profiles in start orde
  assert.deepEqual(eventPlacements([early,room],'today').map(p=>[p.pin.event.venueId,p.dy]),
   [['different venue',-46],['Gate 11',0]]);
 });
+test('shared entrance with sub-metre source rounding stacks only at matching address',()=>{
+ const room=(id,lat,address)=>({...pin(id,id,'19:00'),lat,event:{...pin(id,id,'19:00').event,address}});
+ const first=room('Walker',35.048049,'399 McCallie Avenue');
+ const second=room('Auditorium',35.048045,'399 McCallie Avenue');
+ assert.deepEqual(eventPlacements([first,second],'today').map(p=>p.dy),[-46,0]);
+ assert.deepEqual(eventPlacements([first,room('other',35.048045,'401 McCallie Avenue')],'today').map(p=>p.dy),[0,0]);
+});

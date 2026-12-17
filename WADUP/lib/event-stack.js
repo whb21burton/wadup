@@ -41,10 +41,20 @@ export function eventGroups(pins,day) {
 export function eventPlacements(pins,day) {
  // Different rooms can share one map point. Stack visually without changing
  // venue identity, profile links, or the show's geographic coordinates.
- const columns=new Map();
+ const columns=new Map(),addresses=new Map();
  for(const group of eventGroups(pins,day)){
   const {lat,lng}=group[0].pin;
-  const key=Number.isFinite(lat)&&Number.isFinite(lng)?JSON.stringify([lat,lng]):group;
+  const valid=Number.isFinite(lat)&&Number.isFinite(lng);
+  let key=valid?JSON.stringify([lat,lng]):group;
+  // Ticket feeds can differ by fractions of a metre at a shared entrance.
+  const address=group[0].pin.event.address?.trim().toLowerCase();
+  if(valid&&address){
+   if(!addresses.has(address))addresses.set(address,[]);
+   const anchors=addresses.get(address);
+   const same=anchors.find(a=>Math.hypot(lat-a.lat,(lng-a.lng)*Math.cos(lat*Math.PI/180))*111320<1);
+   if(same&&!columns.has(key))key=same.key;
+   anchors.push({lat,lng,key});
+  }
   if(!columns.has(key))columns.set(key,[]);
   columns.get(key).push(...group);
  }
