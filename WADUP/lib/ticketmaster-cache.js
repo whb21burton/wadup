@@ -8,8 +8,28 @@ export function previewEnabled() {
   const {hostname,search} = window.location;
   return process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
     (hostname === 'localhost' || hostname === 'dev.wadup.app' || hostname.endsWith('.vercel.app')) &&
-    (new URLSearchParams(search).get('tmPreview') === 'signal' ||
-     (hostname === 'dev.wadup.app' && !new URLSearchParams(search).has('tmPreview')));
+    new URLSearchParams(search).get('tmPreview') === 'signal';
+}
+
+export async function readCatalog(from,to,bounds,request=fetch){
+  const [south,north,west,east]=bounds;
+  const seen=new Map();
+  let page=0;
+  do {
+    const params=new URLSearchParams({from,to,page:String(page)});
+    if(north-south<10)params.set('near',[south,north,west,east].join(','));
+    const response=await request('/api/dev-ticket-events?'+params);
+    if(!response.ok)throw Error('Ticket catalog unavailable');
+    const data=await response.json();
+    if(!Array.isArray(data.rows)||data.next!==null&&data.next!==page+1)throw Error('Invalid catalog page');
+    for(const row of data.rows){
+      if(row.tm_id&&row.name?.trim()&&row.lat!=null&&row.lng!=null&&
+         row.lat>=south&&row.lat<=north&&row.lng>=west&&row.lng<=east)
+        seen.set(row.tm_id,{...row,devCatalog:true,url:ticketStatus(row)==='dead'?'':ticketDestination(row.url)||''});
+    }
+    page=data.next;
+  }while(page!==null);
+  return [...seen.values()];
 }
 
 // These cache-shaped records never enter Supabase or a provider API.
@@ -58,7 +78,10 @@ export async function cachedEvents(client,fromDay,toDay,bounds,preview=false) {
       sample.push(...signalFixtures(localIsoDate(date)));
     return sample;
   }
-  if(protectedTicketPreview())return [];
+  if(protectedTicketPreview()){
+    if(typeof window==='undefined'||window.location.hostname!=='dev.wadup.app')return [];
+    return readCatalog(fromDay,toDay,bounds);
+  }
   const seen=new Map();
   const page=400;
   for (let start=0;;start+=page) {

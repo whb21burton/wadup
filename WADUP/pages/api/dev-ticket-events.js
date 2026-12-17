@@ -11,13 +11,20 @@ export default async function handler(req,res){
     !/^https:\/\/[a-z]{20}\.supabase\.co\/?$/.test(source)||!key?.startsWith('sb_publishable_'))return res.status(404).end();
  if(req.method!=='GET')return res.status(405).end();
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date());
- const {from=today,to,q='',page='0'}=req.query;
+ const {from:requested=today,to,q='',page='0',near}=req.query;
+ const from=day(requested)&&requested<today?today:requested;
+ if(day(to)&&to<today)return res.json({total:0,rows:[],next:null});
  if(!day(from)||from<today||(to!==undefined&&(!day(to)||to<from))||
     typeof q!=='string'||!/^[\p{L}\p{N} '&-]{0,60}$/u.test(q)||typeof page!=='string'||!/^\d{1,5}$/.test(page))return res.status(400).end();
  const url=new URL('/rest/v1/tm_events_cache',source);
  const size=200;
  const params=new URLSearchParams({select:columns,date_str:'gte.'+from,order:'date_str.asc,tm_id.asc',limit:String(size),offset:String(Number(page)*size),
   cached_at:'gte.'+new Date(Date.now()-86400000).toISOString()});
+ if(near!==undefined){
+  const box=String(near).split(',').map(Number);
+  if(box.length!==4||!box.every(Number.isFinite))return res.status(400).end();
+  ['lat','lat','lng','lng'].forEach((field,i)=>params.append(field,(i%2?'lte.':'gte.')+box[i]));
+ }
  if(to)params.append('date_str','lte.'+to);
  if(q)params.set('or','('+['name','venue_name','city'].map(k=>k+'.ilike.*'+q+'*').join(',')+')');
  url.search=params;

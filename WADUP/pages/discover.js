@@ -1,5 +1,5 @@
 import {cachedEvents,previewEnabled,regionalBounds,inRadius,sampleDestination,sampleLabel} from '../lib/ticketmaster-cache.js';
-import {affiliateTicketUrl,suppressTicketDuplicates,ticketStatus} from '../lib/ticket-quality.js';
+import {catalogTicketUrl,affiliateTicketUrl,suppressTicketDuplicates,ticketStatus} from '../lib/ticket-quality.js';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -58,7 +58,7 @@ async function fetchTMEvents(lat,lng,start,end) {
       id:row.tm_id,name:row.name,cat:row.cat,city:row.city,state:row.state,
       dateStr:row.date_str,timeStr:row.time_str,img:row.image_url,
       href:row.sampleSlot ? sampleDestination(row.tm_id) :
-        ticketStatus(row)==='dead' ? null : affiliateTicketUrl(row.url,TM_AFFILIATE_ID),
+        ticketStatus(row)==='dead' ? null : row.devCatalog ? catalogTicketUrl(row.url) : affiliateTicketUrl(row.url,TM_AFFILIATE_ID),
       status:sampleLabel(row.sampleSlot)
     }));
   } catch { return []; }
@@ -279,6 +279,7 @@ export default function Discover() {
           <Link href="/" className="venue-back-btn" aria-label="Back to map">←</Link>
           <div>
             <h1>Discover</h1>
+            <Link href="/ticket-events">All Ticketmaster events →</Link>
             {city && <div className="disco-subtitle">📍 {city}</div>}
           </div>
         </div>

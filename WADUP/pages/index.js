@@ -1,3 +1,4 @@
+import { layoutEventStacks } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
@@ -1020,56 +1021,10 @@ export default function WadUp() {
   function layoutMapLabels(map) {
     const registry = map.__wadupLabelOverlays;
     if (!registry) return;
-    // Ticketmaster events frequently share an exact venue coordinate. Spread
-    // their WHOLE pins (name + pointer + emoji) in screen pixels, never just
-    // the label, so each event remains individually visible and clickable.
-    // Their invisible Google marker stays at the true venue for the popup.
     const tmPins = [...pinRegistry.current.values()]
       .filter(e => e.type === 'tm' && e.overlay?.getMap?.() === map && e.el?.isConnected)
-      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    // At regional zoom, keep the true map positions. At neighborhood zoom,
-    // avoid overlapping screen bounds, including different nearby venues.
-    const zoom = map.getZoom() || 0;
-    for (const entry of tmPins) entry.el.style.translate = 'none';
-    if (zoom >= 17) {
-      const day = activeDateRef.current || todayIsoStr();
-      const firstTime = entry => (entry.event.showings || [entry.event])
-        .filter(show => show.dateStr === day && show.timeStr)
-        .map(show => show.timeStr).sort()[0] || '99:99';
-      const offsets = [[0, 0]];
-      for (let ring = 1; ring <= 7; ring++) {
-        const count = Math.max(8, ring * 10);
-        for (let i = 0; i < count; i++) {
-          const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-          offsets.push([Math.round(Math.cos(angle) * ring * 86), Math.round(Math.sin(angle) * ring * 64)]);
-        }
-      }
-      const ordered = tmPins.map(entry => ({entry, time:firstTime(entry)}))
-        .sort((a,b) => b.time.localeCompare(a.time) || String(b.entry.id).localeCompare(String(a.entry.id)));
-      const measurements = ordered.map(({entry}) => ({el:entry.el, rect:entry.el.getBoundingClientRect()}));
-      const placed = [];
-      for (const {el,rect} of measurements) {
-        if (!rect.width || !rect.height) continue;
-        let best = Infinity;
-        let chosen;
-        for (const [dx,dy] of offsets) {
-          const bounds = {left:rect.left+dx-5,right:rect.right+dx+5,top:rect.top+dy-5,bottom:rect.bottom+dy+5};
-          let overlap = 0;
-          for (const previous of placed) {
-            overlap += Math.max(0, Math.min(bounds.right,previous.right)-Math.max(bounds.left,previous.left))
-              * Math.max(0, Math.min(bounds.bottom,previous.bottom)-Math.max(bounds.top,previous.top));
-          }
-          const score = overlap * 10000 + Math.hypot(dx,dy);
-          if (score < best) {
-            best = score;
-            chosen = {dx,dy,...bounds};
-          }
-          if (overlap === 0) break;
-        }
-        placed.push(chosen);
-        el.style.translate = `${chosen.dx}px ${chosen.dy}px`;
-      }
-    }
+      .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    layoutEventStacks(tmPins,map,activeDateRef.current||todayIsoStr(),handlePinInteraction,formatTime);
     // At very close zoom, spread overlapping ranked restaurant emoji+label pairs together.
     const rankedPairs = [...(pinRegistry.current?.values() || [])].filter(e => e.overlay?.__attachedEmojiShell && e.overlay?.getMap?.() === map);
     const closeZoom = (map.getZoom() || 0) >= 19;
@@ -2115,7 +2070,7 @@ export default function WadUp() {
         }, 350);
       };
       el.addEventListener('pointerenter', event => {
-        if (event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
+        if (el.querySelector('.event-stack') || event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
         if (map.__wadupHoveredEvent === ev.id) { cancelClose(); return; }
         map.__wadupCloseEventHover?.();
         const popup = new window.google.maps.InfoWindow({ maxWidth: 240, disableAutoPan: true });
@@ -2162,7 +2117,7 @@ export default function WadUp() {
     let cache = tmCacheRef.current;
     if (!cache || cache.day !== day || cache.preview !== preview || Date.now() - cache.started > 300000) {
       // Keep the established map coverage while restricting reads to the selected day.
-      const rows = cachedEvents(supabase,day,day,[27.7956,42.2956,-94.1596,-76.4596],preview)
+      const rows = cachedEvents(supabase,day,day,[-90,90,-180,180],preview)
         .catch(() => {
           if (tmCacheRef.current?.rows === rows) tmCacheRef.current = null;
           return [];
@@ -2190,7 +2145,7 @@ export default function WadUp() {
         const venue = row.program ? null : matchEventVenue(row);
         const location = venue?.location;
         const show = {
-          id: 'tm_' + row.tm_id, _isTM: true, sampleSlot:row.sampleSlot, name: row.name, cat: 'events',
+          id: 'tm_' + row.tm_id, _isTM: true, devCatalog:row.devCatalog, sampleSlot:row.sampleSlot, name: row.name, cat: 'events',
           venueId: row.locationId || venue?.id, venueType: venue?.type, venueWebsite: venue?.website,
           program: row.program,
           officialUrl: row.official_url, isOfficial: row.is_official, venueName: venue?.name || row.venue_name,
@@ -2202,7 +2157,7 @@ export default function WadUp() {
         };
         const venueKey = show.venueId || [show.address.toLowerCase(), show.city.toLowerCase(),
           show.state.toLowerCase(), Number(show.lat).toFixed(4), Number(show.lng).toFixed(4)].join('|');
-        const groupKey = show.name.trim().toLowerCase().replace(/\s+/g, ' ') + '|' + venueKey;
+        const groupKey = show.name.trim().toLowerCase().replace(/\s+/g, ' ') + '|' + venueKey + '|' + show.venueName;
         if (!grouped.has(groupKey)) grouped.set(groupKey, []);
         const group = grouped.get(groupKey);
         const duplicate = group.findIndex(item => item.id === show.id || (show.dateStr === item.dateStr &&
@@ -2757,8 +2712,8 @@ export default function WadUp() {
       // behind (see the beforeunload handler below) — one-shot, so a later
       // fresh visit doesn't keep snapping back to wherever this was.
       try {
-        if (previewEnabled()) {
-          map.setCenter({lat:signalVenue.location.lat,lng:signalVenue.location.lng});
+        if (previewEnabled() || (window.location.hostname==='dev.wadup.app' && !sessionStorage.getItem('wadup_map_state'))) {
+          map.setCenter(previewEnabled()?{lat:signalVenue.location.lat,lng:signalVenue.location.lng}:{lat:35.048049,lng:-85.305659});
           map.setZoom(17);
           activeCategoryRef.current = 'events';
           setActiveChip('events');
@@ -3661,10 +3616,6 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
-          {mapReady && activeChip==='events' && previewEnabled() &&
-            <a href="/ticket-preview" style={{position:'absolute',top:'22%',left:'50%',transform:'translateX(-50%)',zIndex:14,whiteSpace:'nowrap',borderRadius:20,padding:'9px 14px',background:'#091426',color:'#fff',fontSize:13,fontWeight:600,boxShadow:'0 2px 8px #0003'}}>
-              The Signal · Ticketmaster test shows →
-            </a>}
           {showDiscoveryAttribution && activeChip !== 'wadup' && !isMobileMap && <DiscoveryMapAttribution />}
           {profileDevelopmentEnabled && !isMobileMap && <div className="desktop-food-map" style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}

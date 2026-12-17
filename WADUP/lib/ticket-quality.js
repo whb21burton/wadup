@@ -14,8 +14,8 @@ export function ticketDestination(url) {
     let u=new URL(url);
     if(u.hostname===affiliateHost) {
       if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||
-         u.pathname!=='/c/7691820/264167/4272'||u.searchParams.getAll('u').length!==1||
-         [...u.searchParams.keys()].some(k=>k!=='u'))return null;
+         !['/c/7691820/264167/4272','/c/APP/264167/4272'].includes(u.pathname)||u.searchParams.getAll('u').length!==1||
+         [...u.searchParams.keys()].some(k=>k!=='u'&&k!=='utm_medium'))return null;
       u=new URL(u.searchParams.get('u'));
       if(!usProviders.has(u.hostname))return null;
     }
@@ -31,6 +31,14 @@ export function ticketQuality(url) {
  const destination=ticketDestination(url);
  if(!destination)return 0;
  return rejectedEventIds.has(new URL(destination).pathname.split('/').filter(Boolean).pop())?0:2;
+}
+export function catalogTicketUrl(raw) {
+ const destination=ticketDestination(raw);
+ if(!destination||!ticketQuality(destination))return null;
+ const provider=new URL(destination);
+ if(!usProviders.has(provider.hostname))return destination;
+ if([...provider.searchParams.keys()].some(k=>/^(?:irgwc|irclickid|sharedid|aid|affiliateid)$/i.test(k)))return null;
+ return 'https://ticketmaster.evyy.net/c/7691820/264167/4272?u='+encodeURIComponent(destination);
 }
 export function affiliateTicketUrl(ticketUrl, account) {
  const destination=ticketDestination(ticketUrl);

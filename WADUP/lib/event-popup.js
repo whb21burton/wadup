@@ -1,7 +1,7 @@
 import {sampleDestination, sampleLabel} from './ticketmaster-cache.js';
 import {CATEGORY_LABELS, formatTime} from './data.js';
 import {businessVenueClock} from './business-dashboard.js';
-import {affiliateTicketUrl, officialTicketLink, ticketFallback, ticketStatus} from './ticket-quality.js';
+import {catalogTicketUrl,affiliateTicketUrl, officialTicketLink, ticketFallback, ticketStatus} from './ticket-quality.js';
 
 // Popups are built as raw HTML strings for Google's InfoWindow — escape any
 // text that ultimately comes from an API response or (eventually) user input.
@@ -41,14 +41,14 @@ export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = 
       const labels = {tickets:'Get tickets',selector:'Choose performance',rsvp:'RSVP via organizer',booking:'Choose class',listing:'View official event'};
       fallback.label = labels[p.linkKind] || 'View official event';
     }
-    const ticketLink = show.sampleSlot ? sampleDestination(show.id.replace(/^tm_/, '')) : !p && ticketStatus(show) !== 'dead' ? affiliateTicketUrl(show.url, affiliateAccount) : null;
+    const ticketLink = show.sampleSlot ? sampleDestination(show.id.replace(/^tm_/, '')) : !p && ticketStatus(show) !== 'dead' ? (show.devCatalog ? catalogTicketUrl(show.url) : affiliateTicketUrl(show.url, affiliateAccount)) : null;
     const extra = p ? [p.end && '– ' + formatTime(p.end), p.doors && 'Doors ' + formatTime(p.doors),
       p.free === true && 'Free', p.room].filter(Boolean).join(' · ') : '';
     return `<div style="padding:10px 0;border-top:1px solid #e4e7eb">
       <div class="popup-row"><span class="popup-stat">📅 ${escapeHtml(day)} · ${escapeHtml(show.timeStr ? formatTime(show.timeStr) : 'Time TBD')}</span>
       ${show.price ? `<span class="popup-stat popup-price">${escapeHtml(show.price)}</span>` : ''}</div>
       ${p ? escapeHtml([extra, p.terms].filter(Boolean).join(' · ')) : ''}
-      ${ticketLink ? `<a class="popup-link" href="${escapeHtml(ticketLink)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets for ${escapeHtml(show.timeStr ? formatTime(show.timeStr) : day)} →</a>` : fallback ? `<a class="popup-link" href="${escapeHtml(fallback.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(fallback.label)} →</a>` : `<span style="color:#777">${escapeHtml(sampleLabel(show.sampleSlot) || "Ticket information unavailable.")}</span>`}
+      ${ticketLink ? `<a class="popup-link" href="${escapeHtml(ticketLink)}" target="_blank" rel="noopener noreferrer sponsored">🎟️ Get Tickets for ${escapeHtml(show.timeStr ? formatTime(show.timeStr) : day)} →</a>` : fallback ? `<a class="popup-link" href="${escapeHtml(fallback.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(fallback.label)} →</a>` : `<span style="color:#777">${escapeHtml(sampleLabel(show.sampleSlot) || "Ticket information unavailable.")}</span>`}
     </div>`;
   }).join('');
 
@@ -57,6 +57,6 @@ export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = 
       <div class="popup-name">${icon} ${escapeHtml(ev.name)}</div>
       <div class="popup-type">${ev.program ? escapeHtml([ev.venueName,ev.address,ev.city,ev.state].join(' · ')) : escapeHtml(CATEGORY_LABELS[ev.cat] || ev.cat)+(ev.city ? ' · ' + escapeHtml(ev.city) + ', ' + escapeHtml(ev.state) : '')}</div>
       <div class="tm-showtimes" style="max-height:300px;overflow-y:auto;overscroll-behavior:contain">${showingRows || '<div style="padding:10px 0">No performances scheduled for this day.</div>'}</div>
-      <div class="popup-source">${performances.some(show => show.isOfficial || show.officialUrl) ? 'Official venue schedule' : ev.sampleSlot ? 'Ticketmaster preview · test data' : 'via Ticketmaster'}</div>
+      <div class="popup-source">${performances.some(show => show.isOfficial || show.officialUrl) ? 'Official venue schedule' : ev.sampleSlot ? 'Ticketmaster preview · test data' : ev.devCatalog ? 'Ticketmaster · WADUP may earn a commission' : 'via Ticketmaster'}</div>
     </div>`;
 }
