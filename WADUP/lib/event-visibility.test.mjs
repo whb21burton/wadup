@@ -20,6 +20,10 @@ for(const title of ['Drag the River','Bingo','Drag Me to Hell','Imagine Dragons'
     assert.equal(dragRacing({title}),false);
   });
 }
+test('advertised competition and motorsport descriptions',()=>{
+  assert.equal(visibleEvent({name:'Drag on Dodds!',program:{terms:'Drag competition hosted by a local artist'}}),false);
+  assert.equal(visibleEvent({name:'Speedway',description:'Drag racing competition'}),true);
+});
 test('genre and recurring activity',()=>{
   assert.equal(visibleEvent({genre:'Drag Show'}),false);
   assert.equal(visibleEvent({kind:'drag_bingo'}),false);

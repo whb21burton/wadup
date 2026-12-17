@@ -167,7 +167,13 @@ function eventKind(ev) {
 }
 function specificEventEmoji(ev) {
   if (dragRacing(ev)) return '🏎️';
-  if (ev.program) return getEventIcon(ev.program.kind, '🎫');
+  if (/\b(film series|film screening|movie night|cinema)\b/i.test(ev.name || ev.title) || ev.segment==='Film') return '🎬';
+  if (ev.program && !['other','event','special_event'].includes(ev.program.kind)) {
+    const activity=getEventIcon(ev.program.kind,null);
+    if (activity) return activity;
+  }
+  if (/comedy|comedian|stand.up|improv/i.test([ev.name,ev.genre,ev.subGenre].join(' '))) return '😂';
+  if (ev.segment==='Music') return '🎵';
   const title = String(ev.name || ev.title || '').toLowerCase();
   const all = [title, ev.segment, ev.genre, ev.subGenre, ev.event_type].filter(Boolean).join(' ').toLowerCase();
   // Prefer specific event titles/genres over generic source-provided icons.
@@ -189,7 +195,7 @@ function specificEventEmoji(ev) {
     [/jazz|rock concert|rock music|dj\b|electronic|edm|country music|country concert|hip.hop|rap concert|concert|live.music|live music|music|band|singer/, '🎵'],
     [/festival|fair\b|market|expo/, '🎪'],
   ];
-  return icons.find(([re]) => re.test(all))?.[1] || ({ Sports:'🏆', Music:'🎵', Theater:'🎭', Comedy:'😂', 'Festivals & Markets':'🎪' }[eventKind(ev)] || '🎟️');
+  return icons.find(([re]) => re.test(all))?.[1] || ({ Sports:'🏆', Music:'🎵', Theater:'🎭', Comedy:'😂', 'Festivals & Markets':'🎪' }[eventKind(ev)] || '🎉');
 }
 function matchesEventSubcategories(ev, selected) {
   return !selected?.length || selected.some(s => s.toLowerCase() === eventKind(ev).toLowerCase());
@@ -2047,7 +2053,7 @@ export default function WadUp() {
 
     tmMarkers.current[ev.id] = { marker, overlay, event: ev };
 
-    const entry = { id: ev.id, type: 'tm', event: ev, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
+    const entry = { id: ev.id, type: 'tm', event: ev, icon, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(ev.id, entry);
     if (socialDevelopmentEnabled && friendPresenceByVenue.current.size) {
       const venueId = eventPresenceVenueId(ev,venuesRef.current);

@@ -1,3 +1,27 @@
+import {ticketDestination} from './ticket-quality.js';
+
+export function ticketmasterOnDay(event,day) {
+ return (event.showings||[event]).some(show=>{
+  if(show.dateStr && show.dateStr!==day)return false;
+  const url=ticketDestination(show.url)||ticketDestination(show.officialUrl);
+  return url && /^(www\.)?ticketmaster\.(com|ca)$/.test(new URL(url).hostname);
+ });
+}
+
+function ticketCorner(root,enabled) {
+ let badge=root.querySelector('.wu-ticket-corner');
+ if(!enabled){badge?.remove();return;}
+ if(badge)return;
+ badge=document.createElement('span');
+ badge.className='wu-ticket-corner';
+ badge.setAttribute('role','img');
+ badge.setAttribute('aria-label','Ticketmaster');
+ badge.textContent='🎟️';
+ badge.style.cssText='position:absolute;right:-6px;top:-8px;font-size:16px;line-height:18px;pointer-events:none;';
+ root.style.position='relative';
+ root.append(badge);
+}
+
 // Group at the venue identity, never by distance between different venues.
 export function eventGroups(pins,day) {
  const groups=new Map();
@@ -29,12 +53,13 @@ export function layoutEventStacks(pins,map,day,open,formatTime){
    const root=pin.el;
    root.style.translate='none';
    root.style.display=pin===first?'':'none';
-   root.firstElementChild.style.display=group.length===1&&close?'flex':'none';
-   if(pin!==first||group.length===1&&close)root.querySelector('.event-stack')?.remove();
+   root.firstElementChild.style.display=group.length===1?'flex':'none';
+   if(group.length===1)ticketCorner(root.firstElementChild,ticketmasterOnDay(pin.event,day));
+   if(pin!==first||group.length===1)root.querySelector('.event-stack')?.remove();
   }
-  if(group.length===1&&close)continue;
+  if(group.length===1)continue;
   const el=first.el;
-  const signature=JSON.stringify([day,close,group.map(({pin,times})=>[pin.id,pin.event.name,times])]);
+  const signature=JSON.stringify([day,close,group.map(({pin,times})=>[pin.id,pin.event.name,pin.icon,ticketmasterOnDay(pin.event,day),times])]);
   const prior=el.querySelector('.event-stack');
   if(prior?.dataset.signature===signature)continue;
   prior?.remove();
@@ -59,7 +84,12 @@ export function layoutEventStacks(pins,map,day,open,formatTime){
     map.setCenter({lat:first.lat,lng:first.lng});
     map.setZoom(17);
    });
-   b.textContent='🎟️ '+group.length;
+   b.textContent=[...new Set(group.map(({pin})=>pin.icon))].slice(0,3).join(' ')+' '+group.length;
+   if(group.every(({pin})=>ticketmasterOnDay(pin.event,day))){
+    stack.style.overflow='visible';
+    b.style.borderRadius='inherit';
+    ticketCorner(stack,true);
+   }
    b.style.whiteSpace='nowrap';
    b.style.minHeight='34px';
    stack.append(b);
@@ -77,7 +107,12 @@ export function layoutEventStacks(pins,map,day,open,formatTime){
     row.style.borderTop='1px solid #d7e5ea';
     const title=document.createElement('div');
     title.style.cssText='white-space:nowrap;text-overflow:ellipsis;overflow:hidden;';
-    title.textContent=pin.event.name;
+    title.textContent=pin.icon+' '+pin.event.name;
+    if(ticketmasterOnDay(pin.event,day)){
+     row.style.paddingRight='26px';
+     ticketCorner(row,true);
+     row.querySelector('.wu-ticket-corner').style.cssText+='right:4px;top:3px;';
+    }
     const sub=document.createElement('div');
     sub.style.cssText='font-size:11px;color:#006574;margin-top:1px;';
     sub.textContent=(mixed?pin.event.venueName+' · ':'')+time;

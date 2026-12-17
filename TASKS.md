@@ -801,4 +801,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 ## December 17 — Development baseline and event visibility
 
 - [x] Verified dev and integration/profile-business at d264378. Added baseline checks to development instructions. Local event visibility tests passed 24/24 including examples from the DEV catalog.
-- [ ] Correct dev domain tracking from recovery/original-experience to integration/profile-business. Verify protected DEV build and test map, calendar, catalog and Discover before release. Catalog count reflects unfiltered source pagination.
+- [x] Changed dev.wadup.app Preview tracking to integration/profile-business. Verified the domain setting, protected preview and live commit f673aa4. Confirmed 24 visibility tests on rerun.
+- [ ] Review event markers on a phone after the normal-zoom ticket count fix. Verify protected DEV build and test map, calendar, catalog and Discover before release. Catalog count reflects unfiltered source pagination.
