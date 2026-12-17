@@ -805,3 +805,4 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [ ] Review event markers on a phone after the normal-zoom ticket count fix. Verify protected DEV build and test map, calendar, catalog and Discover before release. Catalog count reflects unfiltered source pagination.
 
 - [x] Removed grouped event counts and cluster zoom. Separate tap targets retain individual profiles and Ticketmaster badges. Same production showtimes remain together. Started from verified dev 7ff3ca2.
+- [x] Verified direct film and venue profile opening at zoom 10 and tap-away dismissal on dev abbc4bd. Stabilized event offsets across profile animations.

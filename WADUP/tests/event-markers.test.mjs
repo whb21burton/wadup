@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {placeEventGlyphs,ticketmasterOnDay} from '../lib/event-stack.js';
+import {stablePlacements,placeEventGlyphs,ticketmasterOnDay} from '../lib/event-stack.js';
 test('ticket badge follows seller and date, including affiliate links',()=>{
  const url='https://www.ticketmaster.com/event/ABC';
  const event={showings:[{dateStr:'a',officialUrl:url},{dateStr:'b',url:'https://www.ticketweb.com/event/ABC'}]};
@@ -25,4 +25,10 @@ test('isolated pin stays anchored and shared venue glyph remains accessible',()=
  assert.equal(first.dy,0);
  const [neighbor]=placeEventGlyphs([point],[first.box]);
  assert.ok(neighbor.dx||neighbor.dy);
+});
+test('profile animation leaves offsets stable until map layout changes',()=>{
+ const map={};
+ const initial=stablePlacements(map,'view',()=>[{dx:46,dy:0}]);
+ assert.equal(stablePlacements(map,'view',()=>[]),initial);
+ assert.deepEqual(stablePlacements(map,'new zoom',()=>[]),[]);
 });

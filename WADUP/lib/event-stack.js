@@ -62,6 +62,17 @@ export function placeEventGlyphs(points,occupied=[],bounds=null) {
  });
 }
 
+// Hover effects and InfoWindow animation change measured DOM rectangles.
+ // Keep offsets independent of those effects until the map or inventory changes.
+const layouts=new WeakMap();
+export function stablePlacements(map,key,compute){
+ const previous=layouts.get(map);
+ if(previous?.key===key)return previous.positions;
+ const positions=compute();
+ layouts.set(map,{key,positions});
+ return positions;
+}
+
 export function layoutEventPins(pins,map,day,venues) {
  if(!pins.length)return;
  const items=pins.map(({el,event})=>{
@@ -83,7 +94,12 @@ export function layoutEventPins(pins,map,day,venues) {
   item.label=item.pill.getBoundingClientRect();
   return {x:(rect.left+rect.right)/2,y:(rect.top+rect.bottom)/2};
  });
- const placements=placeEventGlyphs(points,occupied,map.getDiv().getBoundingClientRect());
+ const bounds=map.getDiv().getBoundingClientRect();
+ const key=JSON.stringify([day,map.getZoom(),map.getCenter()?.toJSON(),bounds.width,bounds.height,
+  pins.map(p=>[p.id,p.lat,p.lng]),venues.map(p=>[p.id,p.lat,p.lng,p.tier]).sort()]);
+ const ready=items.every(item=>item.glyph.offsetWidth && item.el.style.left && item.el.style.top);
+ const compute=()=>placeEventGlyphs(points,occupied,bounds);
+ const placements=ready?stablePlacements(map,key,compute):compute();
  const reserved=occupied.concat(placements.map(p=>p.box));
  items.forEach(({el,pill,tail,label},i)=>{
   const {dx,dy,box}=placements[i];
