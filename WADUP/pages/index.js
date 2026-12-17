@@ -25,7 +25,7 @@ import {
 import { getLiveTrendingVenueIds, getBestRated, getScheduleTrendingVenues } from '../lib/rankings';
 import { supabase } from '../lib/supabase';
 import { experienceOptions, rankExperiences } from '../lib/experience-categories';
-import { COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, MAP_RANK_LIMIT, isMapRanked, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
+import { categorySelection, filterCategorySchedule, COFFEE_SUBCATEGORY, MUSIC_STATUS_LABEL, MAP_RANK_LIMIT, isMapRanked, crowdedVenueLabels, nightlifeMapEmoji, verifiedMusicStatus } from '../lib/map-category-refinement';
 import { getAdminRole } from '../lib/admin';
 import { discoveryReviewPopup, matchesDiscoveryReviewVenue } from '../lib/discovery-review';
 import AuthSidebar from '../components/AuthSidebar';
@@ -343,13 +343,6 @@ export default function WadUp() {
   const venueEventsRef = useRef([]);
   const venueEventsById = useRef(new Map());
   const verifiedMusicByVenue = useRef(new Map());
-  const scheduleFiltersRef = useRef({});
-  const [scheduleFilters,setScheduleFilters] = useState({});
-  function setCategorySchedule(catId, filters) {
-    // The map reads the ref synchronously, before the buttons render again.
-    scheduleFiltersRef.current = {...scheduleFiltersRef.current, [catId]:filters};
-    setScheduleFilters(scheduleFiltersRef.current);
-  }
   const musicForVenue = (venue,date,now=new Date()) => {
     const events=verifiedMusicByVenue.current.get(venue.id);
     return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
@@ -375,15 +368,24 @@ export default function WadUp() {
   const pinRegistry   = useRef(new Map());  // id -> { id, type, marker, overlay, el, lat, lng, openPopup }
 
   const [userPos,        setUserPos]        = useState({lat:35.0456, lng:-85.3096});
-  const [activeChip,     setActiveChip]     = useState('wadup');
+  // Map callbacks read this ref synchronously, including before React renders
+  // the pressed states for a category switch.
+  const [selection, setSelection] = useState(() => categorySelection(null,'wadup'));
+  const selectionRef = useRef(selection);
+  const {category:activeChip, subcategories:activeSubcategory} = selection;
+  const subcategoryByChip = {[activeChip]:activeSubcategory};
+  const scheduleFilters = {[activeChip]:selection.schedule};
+  function applySelection(category, changes) {
+    if (selectionRef.current.category !== category) {
+      setOpenDropdown(open => open === category ? open : null);
+      setMobileDropdown(open => open === category ? open : null);
+    }
+    selectionRef.current = categorySelection(selectionRef.current, category, changes);
+    setSelection(selectionRef.current);
+  }
 
   const [activeDate,     setActiveDate]     = useState(null);
   const [days,setDays] = useState([]);
-  // filterPins reads these refs, not the state above, so it always sees the
-  // current value regardless of when its own closure was created — the
-  // state setters below update the ref SYNCHRONOUSLY, in the same click
-  // handler, rather than waiting a render cycle for a useEffect to catch up.
-  const activeCategoryRef = useRef('wadup');
   const activeDateRef = useRef(null);
   useEffect(() => {
     // Static HTML can be built in a different timezone or on an earlier day.
@@ -395,12 +397,6 @@ export default function WadUp() {
       setActiveDate(calendar[0].iso);
     }
   }, []);
-  // Desktop sidebar's category dropdown — see onCategoryClick/onSubcategoryClick
-  // and renderDesktopCategoryList. Same synchronous-ref pattern as
-  // activeCategoryRef: filterPins always reads the ref, never the state.
-  const [activeSubcategory, setActiveSubcategory] = useState([]);
-  const activeSubcategoryRef = useRef({});
-  const [subcategoryByChip, setSubcategoryByChip] = useState({});
   const activeOffersRef = useRef(new Map());
   function happeningsForVenue(venue, day, now = new Date()) {
     if (venue._discoveryReview) return [];
@@ -414,7 +410,7 @@ export default function WadUp() {
     if (!hotDealsEnabled) return null;
     const events=(venueEventsById.current.get(id)||[]).filter(event=> markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
     const offers = activeOffersRef.current.get(id) || [];
-    const chip = activeCategoryRef.current;
+    const chip = selectionRef.current.category;
     const happyHours = chip === 'wadup' || chip === 'events' ? [] : happyHoursRef.current.get(id) || [];
     if (!events.length && !offers.length && !happyHours.length) return null;
     const day=activeDateRef.current || todayIsoStr();
@@ -457,15 +453,15 @@ export default function WadUp() {
     return ()=>{alive=false;clearInterval(timer);};
   },[]);
   const matchesSelectedVenue = (venue, date) => {
-    const chip = activeCategoryRef.current;
+    const chip = selectionRef.current.category;
     return chip === 'wadup'
       ? happeningsForVenue(venue,date).length > 0
-      : venueMatchesChip(chip, venue, chip === 'events' ? [] : (activeSubcategoryRef.current[chip] || [])) &&
-        (chip !== 'events' || (() => { const event = getVenueEventForDay(venue.id, date); return !!event && matchesEventSubcategories({ ...event, name: event.name || event.title || venue.name }, activeSubcategoryRef.current.events || []); })());
+      : venueMatchesChip(chip, venue, chip === 'events' ? [] : selectionRef.current.subcategories) &&
+        (chip !== 'events' || (() => { const event = getVenueEventForDay(venue.id, date); return !!event && matchesEventSubcategories({ ...event, name: event.name || event.title || venue.name }, selectionRef.current.subcategories); })());
   };
   const matchesSelectedTM = (ev, date) => {
-    const chip = activeCategoryRef.current;
-    return (chip === 'wadup' || (chip === 'events' && matchesEventSubcategories(ev, activeSubcategoryRef.current.events || []))) &&
+    const chip = selectionRef.current.category;
+    return (chip === 'wadup' || (chip === 'events' && matchesEventSubcategories(ev, selectionRef.current.subcategories))) &&
       (ev.showings || [ev]).some(show => isTMEventVisibleForDay(show, date));
   };
   const liveRows=usePerformerLive();
@@ -770,13 +766,13 @@ export default function WadUp() {
   useEffect(() => { loadSidebarLists(activeChip, activeSubcategory.length === 1 ? activeSubcategory[0] : null); }, [activeChip, activeSubcategory, loadSidebarLists]);
 
   // ── Filter map pins — flags drive direct marker/overlay visibility ──
-  // Reads activeCategoryRef/activeDateRef (never the activeChip/activeDate
+  // Reads selectionRef/activeDateRef (never the activeChip/activeDate
   // state directly) so every caller — a click handler, or an async callback
   // running long after the render that created it — always sees the current
   // filter, not whatever was current when this particular closure was made.
   function applyVenueAdornments(marker,venue) {
     const indicator=activityForVenue(venue.id,venue._todayEvent);
-    applyActivityIndicator(marker,indicator,activeCategoryRef.current==='wadup');
+    applyActivityIndicator(marker,indicator,selectionRef.current.category==='wadup');
     if(!performersEnabled)return;
     const day=activeDateRef.current||todayIsoStr();
     const performers=(venueEventsById.current.get(venue.id)||[]).filter(show=>show.member&&show.start_time?.slice(0,10)===day);
@@ -825,8 +821,8 @@ export default function WadUp() {
   // sitting there minutes/hours after the thing they're advertising is over.
   useEffect(() => {
     const id = setInterval(() => {
-      if (activeCategoryRef.current === 'events' || activeCategoryRef.current === 'wadup' ||
-        scheduleFiltersRef.current[activeCategoryRef.current]?.music || activeCategoryRef.current==='bars') {
+      if (selectionRef.current.category === 'events' || selectionRef.current.category === 'wadup' ||
+        selectionRef.current.schedule.music || selectionRef.current.category==='bars') {
         filterPinsRef.current?.(); setFeedNow(Date.now());
       }
     }, 5 * 60 * 1000);
@@ -849,7 +845,7 @@ export default function WadUp() {
     if (!map) return;
     const bounds = map.getBounds();
 
-    const chip = activeCategoryRef.current;
+    const chip = selectionRef.current.category;
     const selected = [chip];
 
     const dayIso = activeDateRef.current || todayIsoStr();
@@ -860,48 +856,43 @@ export default function WadUp() {
     // keeps the plain category match it always had.
     const clockNow = new Date();
     const homeRows = new Map();
-    const {music:musicOnly=false, happyHour:happyHourOnly=false} = scheduleFiltersRef.current[chip] || {};
-    const eligible = venuesRef.current.filter(v => {
+    const {schedule,subcategories} = selectionRef.current;
+    const categoryVenues = venuesRef.current.filter(v => {
       if (!v.live || v.is_hidden || v.is_private || v.regional_excluded) return false;
-      if (chip !== 'wadup') {
-        return matchesSelectedVenue(v,dayIso) && (!happyHourOnly ||
-          matchesHappyHourDate(happyHoursRef.current.get(v.id) || [],dayIso) ||
-          activeOffersOnDay(activeOffersRef.current.get(v.id) || [],dayIso,businessVenueClock(v,clockNow))
-            .some(offer => offer.kind === 'happy_hour'));
-      }
+      if (chip !== 'wadup') return matchesSelectedVenue(v,dayIso);
       const rows = happeningsForVenue(v,dayIso,clockNow);
       if (!rows.length) return false;
       homeRows.set(v.id,rows);
       return true;
     });
-    const visibleVenues = eligible.filter(v =>
+    const eligible = filterCategorySchedule(categoryVenues, schedule,
+      v => musicForVenue(v,dayIso,clockNow),
+      v => matchesHappyHourDate(happyHoursRef.current.get(v.id) || [],dayIso) ||
+        activeOffersOnDay(activeOffersRef.current.get(v.id) || [],dayIso,businessVenueClock(v,clockNow))
+          .some(offer => offer.kind === 'happy_hour'));
+    // Music alone retains the venue's original category rank. A happy-hour
+    // selection ranks the matching set, including either schedule when both are on.
+    const musicOnly = schedule.music && !schedule.happyHour;
+    const rankPool = musicOnly ? categoryVenues : eligible;
+    const visibleVenues = rankPool.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
-    const activityFilters = activeSubcategoryRef.current.activities || [];
-    const coffeeOnly=chip==='restaurant'&&(activeSubcategoryRef.current.restaurant||[]).length===1&&
-      activeSubcategoryRef.current.restaurant[0]===COFFEE_SUBCATEGORY;
+    const activityFilters = chip==='activities' ? subcategories : [];
+    const coffeeOnly=chip==='restaurant'&&subcategories.length===1&&subcategories[0]===COFFEE_SUBCATEGORY;
     const experienceRanked = chip==='activities' || chip==='must-see' || coffeeOnly;
     const experienceScope = coffeeOnly ? COFFEE_SUBCATEGORY : chip==='must-see' ? 'must-see' :
       chip==='activities' && activityFilters.length===1 ? activityFilters[0] : null;
-    const musicNow = musicOnly ? new Date() : null;
-    const musicById=new Map();
-    if(musicOnly)for(const venue of eligible){
-      const music=musicForVenue(venue,dayIso,musicNow);
-      if(music)musicById.set(venue.id,music);
-    }
     const ratingScope = chip==='bars' ? 'bar' : chip==='restaurant' ? 'restaurant' : null;
     const inViewport = profileDevelopmentEnabled && ratingScope ? visibleVenues.map(v=>{
       const count = v[ratingScope+'_rater_count'];
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
-    const viewportIds = new Set(inViewport.filter(venue=>!musicOnly||musicById.has(venue.id)).map(venue => venue.id));
     const reviewVenues = discoveryReviewVenues.current.filter(venue =>
-      bounds && matchesDiscoveryReviewVenue(venue, chip, activeSubcategoryRef.current[chip], musicOnly || happyHourOnly) &&
+      bounds && matchesDiscoveryReviewVenue(venue, chip, subcategories, schedule.music || schedule.happyHour) &&
       bounds.contains(new window.google.maps.LatLng(venue.lat, venue.lng))
     );
-    for (const venue of reviewVenues) viewportIds.add(venue.id);
     const selectedId=map.__wadupSelectedVenueId;
-    const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId&&(!musicOnly||musicById.has(venue.id)));
+    const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId);
 
     // Events chip ranks live-right-now venues first, then the rest by the
     // admin's manual event_rank order (see pages/admin/venues.js's Event
@@ -933,7 +924,12 @@ export default function WadUp() {
         .map((v, i) => ({ ...v, _areaRank: i + 1 }));
     }
 
-    if(musicOnly)ranked=ranked.filter(venue=>musicById.has(venue.id)).map(venue=>({...venue,_music:musicById.get(venue.id)}));
+    if (musicOnly) {
+      const musicById = new Map(eligible.map(v => [v.id,v._music]));
+      ranked = ranked.filter(v => musicById.has(v.id)).map(v => ({...v,_music:musicById.get(v.id)}));
+    }
+    const viewportIds = new Set(ranked.map(venue => venue.id));
+    for (const venue of reviewVenues) viewportIds.add(venue.id);
     // Keep detached markers cached while the padded viewport owns their rows.
     for(const [id,entry] of Object.entries(mapMarkers.current)){
       if(viewportIds.has(id)||(keepSelected&&selectedId===id))continue;
@@ -1268,11 +1264,11 @@ export default function WadUp() {
   function dropPinForVenue(v, areaRank, refreshAdornments=false) {
     const map = mapObj.current;
     const day = activeDateRef.current || todayIsoStr();
-    const event = activeCategoryRef.current === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
+    const event = selectionRef.current.category === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
-    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), activeCategoryRef.current, day, event,
+    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), selectionRef.current.category, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
-      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),activeCategoryRef.current==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
+      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),selectionRef.current.category==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
     const previous = pinRegistry.current.get(v.id);
     if(previous?.renderSignature===signature){
       const detached=previous.overlay.getMap()!==map;
@@ -1283,8 +1279,8 @@ export default function WadUp() {
       if(detached||refreshAdornments)applyVenueAdornments(previous.el,v);
       return;
     }
-    if (activeCategoryRef.current==='bars' ||
-        (!['activities','must-see'].includes(activeCategoryRef.current)&&venueCategories(v).includes('nightlife')&&!venueCategories(v).includes('restaurant'))) {
+    if (selectionRef.current.category==='bars' ||
+        (!['activities','must-see'].includes(selectionRef.current.category)&&venueCategories(v).includes('nightlife')&&!venueCategories(v).includes('restaurant'))) {
       dropBarPinRef.current?.(v, areaRank);
     } else {
       dropVenuePinRef.current?.(v, areaRank);
@@ -1329,9 +1325,9 @@ export default function WadUp() {
     // event-specific treatment (animated live note, or the event-type icon)
     // instead of the generic badge system above — see getEventIcon/
     // isEventLive and the .wu-live-music-note/.wu-event-badge CSS.
-    const eventsChipActive = activeCategoryRef.current === 'events';
+    const eventsChipActive = selectionRef.current.category === 'events';
     const dayIsoForPin = activeDateRef.current || todayIsoStr();
-    const wadupView = activeCategoryRef.current === 'wadup';
+    const wadupView = selectionRef.current.category === 'wadup';
     const todayEvent = wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
     const isLiveEvent = wadupView ? v._isLive : isEventLive(todayEvent);
 
@@ -1349,10 +1345,10 @@ export default function WadUp() {
     // dot that vanishes below zoom 17.
     const cats = venueCategories(v);
     const isParkPin = cats.includes('outdoors') && /park/i.test(v.name || '');
-    const premium = activeCategoryRef.current==='must-see' && cats.includes('must-see');
-    const activityView = activeCategoryRef.current==='activities';
-    const restaurantFilters=activeSubcategoryRef.current.restaurant||[];
-    const foodViewIcon=activeCategoryRef.current==='restaurant'&&restaurantFilters.length===1&&
+    const premium = selectionRef.current.category==='must-see' && cats.includes('must-see');
+    const activityView = selectionRef.current.category==='activities';
+    const restaurantFilters=selectionRef.current.subcategories;
+    const foodViewIcon=selectionRef.current.category==='restaurant'&&restaurantFilters.length===1&&
       venueMatchesChip('restaurant',v,restaurantFilters[0]) ?
         ({[COFFEE_SUBCATEGORY]:'☕',Southern:'🍽️'}[restaurantFilters[0]]) : null;
     const override=ordinaryMapEmoji(v.custom_emoji);
@@ -1665,7 +1661,7 @@ export default function WadUp() {
   // Default bars use beer; restaurant discovery keeps its dot unless an
   // owner explicitly selects an icon. No new visible filters are added.
   const venueMapEmoji = (v, fallback = null) =>
-    (activeCategoryRef.current==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v,businessVenueClock(v)?.date) :
+    (selectionRef.current.category==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v,businessVenueClock(v)?.date) :
       (ordinaryMapEmoji(v.custom_emoji) || fallback);
 
   // Use the same venue-specific emoji in the map popup as on its pin.
@@ -1712,9 +1708,9 @@ export default function WadUp() {
     // Events chip: same event-badge/live-note override as dropVenuePin — a
     // bar with a live-music/trivia/etc. night tonight gets the animated note
     // or event-type icon instead of its usual flame badge.
-    const eventsChipActive = activeCategoryRef.current === 'events';
+    const eventsChipActive = selectionRef.current.category === 'events';
     const dayIsoForPin = activeDateRef.current || todayIsoStr();
-    const wadupView = activeCategoryRef.current === 'wadup';
+    const wadupView = selectionRef.current.category === 'wadup';
     const todayEvent = wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
     const isLiveEvent = wadupView ? v._isLive : isEventLive(todayEvent);
 
@@ -2667,8 +2663,7 @@ export default function WadUp() {
       if (previewEnabled()) {
         map.setCenter({lat:signalVenue.location.lat,lng:signalVenue.location.lng});
         map.setZoom(17);
-        activeCategoryRef.current = 'events';
-        setActiveChip('events');
+        applySelection('events');
         setShowSplash(false);
       }
       try {
@@ -2679,23 +2674,15 @@ export default function WadUp() {
           initialLocation.cancel();
           map.setCenter({ lat: state.lat, lng: state.lng });
           map.setZoom(state.zoom);
-          if (state.chip) {
-            const restored = Array.isArray(state.chip) ? (state.chip[0] || 'wadup') : state.chip;
-            const category = restored === 'hot-deals' ? 'wadup' : restored;
-            activeCategoryRef.current = category;
-            setActiveChip(category);
-          }
+          const restored = Array.isArray(state.chip) ? state.chip[0] : state.chip;
+          const category = !restored || restored === 'hot-deals' ? 'wadup' : restored;
+          const saved = state.subcategories?.[category];
+          applySelection(category,{subcategories:Array.isArray(saved) ? saved : [],schedule:{}});
           if (state.date) {
             activeDateRef.current = state.date;
             setActiveDate(state.date);
           }
-          if (state.subcategories && typeof state.subcategories === 'object') {
-            activeSubcategoryRef.current = Object.fromEntries(Object.entries(state.subcategories)
-              .filter(([,values]) => Array.isArray(values)));
-            setSubcategoryByChip(activeSubcategoryRef.current);
-            setActiveSubcategory(activeSubcategoryRef.current[activeCategoryRef.current] || []);
-          }
-          if (state.dropdown) setOpenDropdown(state.dropdown);
+          if (state.dropdown === category) setOpenDropdown(category);
           setShowSplash(false);
         }
       } catch (e) { /* a corrupt/unreadable saved state just means no restore */ }
@@ -2721,9 +2708,9 @@ export default function WadUp() {
           lat: center.lat(),
           lng: center.lng(),
           zoom: m.getZoom(),
-          chip: activeCategoryRef.current,
+          chip: selectionRef.current.category,
           date: activeDateRef.current,
-          subcategories: activeSubcategoryRef.current,
+          subcategories: {[selectionRef.current.category]:selectionRef.current.subcategories},
           dropdown: openDropdownRef.current,
         };
         try { sessionStorage.setItem('wadup_map_state', JSON.stringify(state)); } catch { /* private browsing */ }
@@ -2903,58 +2890,40 @@ export default function WadUp() {
     };
   }, [nudgeMap]);
 
-  // Both selectors share category and subcategory selection.
-  const selectCategory = (catId, toggleActive = true) => {
+  // A menu arrow only opens the menu. Choosing a label, schedule or
+  // subcategory commits the selection before the map reads it.
+  const selectCategory = (catId, toggleActive = true, changes) => {
     if (profileDevelopmentEnabled && expertRanksRef.current) {
       expertRanksRef.current = null;
       setExpertMapActive(false);
     }
-    if (activeCategoryRef.current !== catId) {
+    const switching = selectionRef.current.category !== catId;
+    if (switching || changes) {
       if (mapObj.current?.__wadupSelectedVenueId) {
         clearPinSelection(mapObj.current);
         infoWindow.current?.close();
       }
-      activeCategoryRef.current = catId;
-      setActiveChip(catId);
-      setActiveSubcategory(activeSubcategoryRef.current[catId] || []);
-      setOpenDropdown(null);
-    } else if (toggleActive) {
+      applySelection(catId,changes);
+    }
+    if (!switching && toggleActive) {
       setOpenDropdown(prev => prev === catId ? null : catId);
     }
     filterPins();
   };
   const toggleCategoryScheduleFilter = (catId, key) => {
-    const filters = scheduleFiltersRef.current[catId] || {};
-    setCategorySchedule(catId, {...filters, [key]:!filters[key]});
-    if(mapObj.current){clearPinSelection(mapObj.current);infoWindow.current?.close();}
-    selectCategory(catId,false);
+    const filters = categorySelection(selectionRef.current,catId).schedule;
+    selectCategory(catId,false,{schedule:{...filters,[key]:!filters[key]}});
     setSheetExpanded(false);
   };
   const selectActivityGroup = (group) => {
     const ids=group.subcategories.map(item=>item.id);
-    const current=activeSubcategoryRef.current.activities || [];
+    const current=categorySelection(selectionRef.current,'activities').subcategories;
     const values=current.length===ids.length&&ids.every(id=>current.includes(id))?[]:ids;
-    activeSubcategoryRef.current={...activeSubcategoryRef.current,activities:values};
-    setSubcategoryByChip(activeSubcategoryRef.current);
-    setActiveSubcategory(values);
-    selectCategory('activities',false);
+    selectCategory('activities',false,{subcategories:values});
   };
   const onCategoryClick = (catId, toggleActive = true) => {
-    // The Restaurants label means all restaurants. Its arrow and schedule
-    // buttons must leave the other selections intact.
-    if (catId === 'restaurant') {
-      if (scheduleFiltersRef.current.restaurant) setCategorySchedule(catId,{});
-      if (activeSubcategoryRef.current.restaurant?.length) {
-        activeSubcategoryRef.current = {...activeSubcategoryRef.current,restaurant:[]};
-        setSubcategoryByChip(activeSubcategoryRef.current);
-        setActiveSubcategory(activeSubcategoryRef.current.restaurant);
-      }
-      if (mapObj.current?.__wadupSelectedVenueId) {
-        clearPinSelection(mapObj.current);
-        infoWindow.current?.close();
-      }
-    }
-    selectCategory(catId,toggleActive);
+    // Reselecting the Restaurants label still restores all restaurants.
+    selectCategory(catId,toggleActive,catId === 'restaurant' ? {schedule:{},subcategories:[]} : undefined);
   };
   const onMobileCategoryClick = catId => {
     setMobileDropdown(null);
@@ -2963,19 +2932,17 @@ export default function WadUp() {
   };
   const onSubcategoryClick = (catId, subcatId, e) => {
     e.stopPropagation();
-    const previous = activeSubcategoryRef.current[catId] || [];
+    const previous = categorySelection(selectionRef.current,catId).subcategories;
     const group=catId==='activities'&&CATEGORY_CHIPS.find(chip=>chip.id===catId)?.groups?.find(entry=>entry.subcategories.some(item=>item.id===subcatId));
     const groupSelected=group&&group.subcategories.every(item=>previous.includes(item.id));
     const next = groupSelected ? [subcatId] :
       previous.includes(subcatId) ? previous.filter(id => id !== subcatId) : [...previous, subcatId];
-    activeSubcategoryRef.current = { ...activeSubcategoryRef.current, [catId]: next };
-    setSubcategoryByChip(activeSubcategoryRef.current);
-    setActiveSubcategory(next);
-    if (activeCategoryRef.current !== catId) {
-      activeCategoryRef.current = catId;
-      setActiveChip(catId);
+    if (selectionRef.current.category !== catId) {
+      selectCategory(catId,false,{subcategories:next});
+    } else {
+      applySelection(catId,{subcategories:next});
+      filterPins();
     }
-    filterPins();
   };
 
   const showExpertRanks = places => {
@@ -2986,13 +2953,7 @@ export default function WadUp() {
       setMobileRatersOpen(false);
       setRightSidebarOpen(false);
     }
-    if (activeCategoryRef.current !== 'restaurant') {
-      activeCategoryRef.current = 'restaurant';
-      setActiveChip('restaurant');
-    }
-    activeSubcategoryRef.current = {...activeSubcategoryRef.current,restaurant:[]};
-    setSubcategoryByChip(activeSubcategoryRef.current);
-    setActiveSubcategory([]);
+    applySelection('restaurant',{subcategories:[]});
     setOpenDropdown(null);
     const first = places.find(place=>place.lat!=null && place.lng!=null);
     if (first) mapObj.current?.panTo({lat:Number(first.lat),lng:Number(first.lng)});
@@ -3007,7 +2968,7 @@ export default function WadUp() {
     setActiveDate(iso);
     // Close the old event popup so it cannot display the previous day's shows.
     const selected = pinRegistry.current.get(map?.__wadupSelectedVenueId);
-    if (selected && (selected.type === 'tm' || activeCategoryRef.current === 'wadup')) {
+    if (selected && (selected.type === 'tm' || selectionRef.current.category === 'wadup')) {
       clearPinSelection(map);
       infoWindow.current?.close();
     }

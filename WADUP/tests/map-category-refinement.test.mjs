@@ -2,7 +2,49 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {venueMatchesChip,CATEGORY_CHIPS} from '../lib/data.js';
 import {experienceOptions,rankExperiences} from '../lib/experience-categories.js';
-import {COFFEE_SUBCATEGORY,MAP_RANK_LIMIT,isMapRanked,nightlifeMapEmoji,verifiedMusicStatus,crowdedVenueLabels} from '../lib/map-category-refinement.js';
+import {categorySelection,filterCategorySchedule,COFFEE_SUBCATEGORY,MAP_RANK_LIMIT,isMapRanked,nightlifeMapEmoji,verifiedMusicStatus,crowdedVenueLabels} from '../lib/map-category-refinement.js';
+import {matchesHappyHourDate} from '../lib/home-happenings.js';
+
+test('schedule choices include either match once, within the selected category, subtype and day',()=>{
+  const day='2026-12-17', local={date:day,time:'15:00'};
+  const show={event_type:'live_music',verified_music:true,start_time:day+'T20:00'};
+  const hour={event_type:'happy_hour',start_time:day+'T17:00'};
+  for (const [category, subtype] of [['restaurant','BBQ'],['bars','Brewery']]) {
+    const venue=(id,events)=>({id,category,subcategory:subtype,events});
+    const rows=[venue('music',[show]),venue('hour',[hour]),venue('both',[hour,show]),venue('neither',[]),
+      venue('tomorrow',[{...hour,start_time:'2026-12-18T17:00'}]),
+      {...venue('wrong type',[show]),subcategory:'Pizza'},
+      {...venue('wrong category',[hour]),category:'activities'}];
+    const scope=rows.filter(row=>venueMatchesChip(category,row,[subtype]));
+    const filter=(schedule,date=day)=>filterCategorySchedule(scope,schedule,
+      v=>verifiedMusicStatus(v.events,date,local),v=>matchesHappyHourDate(v.events,date));
+    const ids=rows=>rows.map(row=>row.id);
+    assert.deepEqual(ids(filter({})),['music','hour','both','neither','tomorrow']);
+    assert.deepEqual(ids(filter({music:true})),['music','both']);
+    assert.deepEqual(ids(filter({happyHour:true})),['hour','both']);
+    const both={music:true,happyHour:true};
+    assert.deepEqual(ids(filter(both)),['music','hour','both']);
+    assert.deepEqual(ids(filter(both).filter(v=>v._music)),['music','both']);
+    assert.deepEqual(ids(filter(both,'2026-12-18')),['tomorrow']);
+  }
+});
+
+test('switching categories forgets old filters and keeps the first direct choice in the new category',()=>{
+  const food=categorySelection(null,'restaurant',{subcategories:['BBQ'],schedule:{happyHour:true}});
+  const both=categorySelection(food,'restaurant',{schedule:{...food.schedule,music:true}});
+  assert.deepEqual(both.subcategories,['BBQ']);
+  const bars=categorySelection(both,'bars');
+  assert.deepEqual(bars,{category:'bars',subcategories:[],schedule:{}});
+  assert.deepEqual(categorySelection(bars,'restaurant'),categorySelection(null,'restaurant'));
+  const music=categorySelection(both,'bars',{schedule:{music:true}});
+  assert.deepEqual(music,{category:'bars',subcategories:[],schedule:{music:true}});
+  assert.deepEqual(categorySelection(music,'bars',{subcategories:['Brewery']}).schedule,{music:true});
+  const activity=categorySelection(both,'activities',{subcategories:['Bowling']});
+  assert.deepEqual(activity,{category:'activities',subcategories:['Bowling'],schedule:{}});
+  for (const category of ['events','must-see','wadup']) {
+    assert.deepEqual(categorySelection(both,category),categorySelection(null,category));
+  }
+});
 
 test('coffee remains a restaurant subtype with its own residency-ranked voting scope',()=>{
   const cafe={id:'1',name:'Cafe',categories:['restaurant','coffee'],subcategory:COFFEE_SUBCATEGORY,

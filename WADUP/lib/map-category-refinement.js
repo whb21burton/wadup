@@ -3,6 +3,29 @@ import {ordinaryMapEmoji} from './event-icons.js';
 export const COFFEE_SUBCATEGORY = 'Coffee & Cafés';
 export const MAP_RANK_LIMIT = 5;
 
+// Only the active category owns filters. A direct tap on another category's
+// schedule or subcategory starts with that choice and discards the old ones.
+export function categorySelection(current, category, changes = {}) {
+  const previous = current?.category === category ? current : null;
+  return {
+    category,
+    subcategories: changes.subcategories ?? previous?.subcategories ?? [],
+    schedule: changes.schedule ?? previous?.schedule ?? {},
+  };
+}
+
+// Category and subcategory eligibility is checked before schedule matching.
+export function filterCategorySchedule(venues, {music, happyHour}, getMusic, hasHappyHour) {
+  if (!music && !happyHour) return venues;
+  const matches = [];
+  for (const venue of venues) {
+    const show = music && getMusic(venue);
+    if (show) matches.push({...venue, _music:show});
+    else if (happyHour && hasHappyHour(venue)) matches.push(venue);
+  }
+  return matches;
+}
+
 export function isMapRanked(rank) {
   return Number.isInteger(rank) && rank >= 1 && rank <= MAP_RANK_LIMIT;
 }

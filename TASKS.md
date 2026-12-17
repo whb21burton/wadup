@@ -791,3 +791,9 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 - [x] The active mobile chip painted both transparent schedule buttons yellow. Selecting Restaurants again also retained cuisine and schedule filters. The label now clears all three, and the arrow opens cuisines independently. Music and happy hour use separate pressed states and must match the same venue on the selected local date. Restored cuisine selections now reach the map as well as the button state.
 - [x] Replayed a read-only Chattanooga DEV sample for December 17 with delayed venue pages and calendar data. All 50 BBQ, seafood or steakhouse matches appeared after loading. The label restored 295 restaurants. Happy hour returned 13, music one and both one, in either order. The original phone tap sequence is unconfirmed. All 34 targeted Node tests passed. The existing desktop sidebar and category fingerprints differed from their lock scripts before and after these edits. Neither locked section nor its reference was changed.
+
+## December 17, 2026 · Category and schedule filters on DEV
+
+- [x] Selecting Music and Happy Hour now shows venues with either schedule once per venue. The selected category, subcategories and local day still apply. Music alone keeps the original category ranks.
+- [x] A category switch clears the old schedule and subtype choices. Direct taps on a different category's schedule or subtype keep the new choice. The Restaurants label still resets its filters. Menu arrows only open or close their menus.
+- [x] All 33 tests in the seven targeted map, viewport, activity, schedule and event suites passed. An offline replay of the mobile and desktop button handlers with fixture venues and a simulated map reproduced both prior failures. Both filter orders returned all three matching venues once, switching to Bars cleared both Restaurant toggles, and a direct cross-category tap retained the new choice. Live phone review is pending.
