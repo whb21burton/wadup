@@ -1,6 +1,7 @@
+import {isMapRanked} from '../lib/map-category-refinement.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eventBubbleScale,layoutEventPins,mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
+import {mapArtworkScale,layoutEventPins,mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
 test('ticket badge follows seller and date, including affiliate links',()=>{
  const url='https://www.ticketmaster.com/event/ABC';
  const event={showings:[{dateStr:'a',officialUrl:url},{dateStr:'b',url:'https://www.ticketweb.com/event/ABC'}]};
@@ -41,7 +42,9 @@ test('shared entrance with sub-metre source rounding stacks only at matching add
  assert.deepEqual(eventPlacements([first,room('other',35.048045,'401 McCallie Avenue')],'today').map(p=>p.labelY),[0,0]);
 });
 test('artwork shrinks with zoom, while only labels have offsets',()=>{
- assert.deepEqual([8,10,12,15,18].map(mapEmojiSize),[7,10,14,20,26]);
+ assert.equal(mapEmojiSize(false),14);
+ assert.equal(mapEmojiSize(true),24);
+ assert.ok(mapEmojiSize(false)*mapArtworkScale(8)<2.5);
  for(const row of eventPlacements([early,late],'today')){
   assert.equal('dy' in row,false);
   assert.equal('dx' in row,false);
@@ -67,7 +70,7 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   const summary=pins[0].el.firstElementChild.querySelector('.wu-tm-attached-emoji').firstElementChild;
   assert.equal(summary?.textContent,zoom<15?'🎉 🎵 2':undefined);
   if(summary){
-   assert.match(summary.style.cssText,/--wu-event-bubble-scale/);
+   assert.match(summary.style.cssText,/--wu-map-scale/);
    assert.match(summary.style.cssText,/margin:0 6px/);
   }
   assert.equal(pins[0].compactEvents?.length,zoom<15?2:undefined);
@@ -95,15 +98,20 @@ test('single event label tracks artwork size without shrinking the hit target',(
   assert.equal(pill.style.marginBottom,'calc(var(--wu-map-emoji, 24px) * .5 - 17px)');
   assert.equal(tail.style.display,'none');
   assert.equal(root.style.translate,'none');
+  assert.equal(root.style.scale,'var(--wu-map-scale,1)');
   assert.equal(el.style.translate,'none');
  }
 });
 
-test('regional bubbles shrink continuously up to the city cap',()=>{
- assert.ok(eventBubbleScale(8)<.18);
- assert.equal(eventBubbleScale(12),1);
+test('unranked artwork and regional bubbles shrink continuously up to the city cap',()=>{
+ assert.ok(mapArtworkScale(8)<.18);
+ assert.equal(mapArtworkScale(12),1);
  for(let z=1;z<=15;z+=.25){
-  assert.ok(eventBubbleScale(z)<=1);
-  assert.ok(eventBubbleScale(z)>=eventBubbleScale(z-.25));
+  assert.ok(mapArtworkScale(z)<=1);
+  assert.ok(mapArtworkScale(z)>=mapArtworkScale(z-.25));
  }
+});
+
+test('only ranks one through five get the larger viewport emoji',()=>{
+ assert.deepEqual([null,0,1,5,6,undefined].map(rank=>mapEmojiSize(isMapRanked(rank))),[14,14,24,24,14,14]);
 });

@@ -827,3 +827,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Reduced only the shared-location count bubble at city zoom. Retained the 40px touch height and neighborhood rows. Baseline af7dfa6.
 
 - [x] Shared event bubbles cap at city zoom 12 and shrink toward regional scale. Badge scales with the bubble. No event ranking changes. Baseline 923ba53.
+
+- [x] Applied the city-size cap and regional shrinkage to unranked map emojis across categories and event artwork. Preserve existing viewport ranks 1–5 at 24px. Baseline 12feb25.

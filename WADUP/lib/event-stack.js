@@ -38,12 +38,12 @@ export function eventGroups(pins,day) {
 
 // Scale artwork only. The center of the hit target stays on the projection.
 // Match the city view at zoom 12, then shrink toward a regional speck.
-export function eventBubbleScale(zoom) {
+export function mapArtworkScale(zoom) {
  return Math.max(.08,Math.min(1,2**((zoom-12)*.65)));
 }
 
-export function mapEmojiSize(zoom) {
- return Math.max(7,Math.min(26,10+(zoom-10)*2));
+export function mapEmojiSize(ranked) {
+ return ranked ? 24 : 14;
 }
 
 // Order the visible rows by showtime around the unchanged venue anchor.
@@ -96,7 +96,7 @@ export function layoutEventPins(pins,map,day,venues) {
    if(!glyph.firstElementChild||glyph.firstElementChild.firstChild?.textContent!==summary){
     const bubble=el.ownerDocument.createElement('span');
     // Keep extra horizontal tap space inside the existing 40px-high glyph.
-    bubble.style.cssText='display:block;box-sizing:border-box;white-space:nowrap;margin:0 6px;padding:0 .42em;border-radius:16px;background:white;color:#101b2a;border:1px solid #4cdee9;font:600 12px/1.65 system-ui;transform:scale(var(--wu-event-bubble-scale,1));transform-origin:center;';
+    bubble.style.cssText='display:block;box-sizing:border-box;white-space:nowrap;margin:0 6px;padding:0 .42em;border-radius:16px;background:white;color:#101b2a;border:1px solid #4cdee9;font:600 12px/1.65 system-ui;transform:scale(var(--wu-map-scale,1));transform-origin:center;';
     bubble.textContent=summary;
     glyph.replaceChildren(bubble);
    }
@@ -107,6 +107,9 @@ export function layoutEventPins(pins,map,day,venues) {
   }
   // Move the whole visible row together, including its badge and click target.
   // Without names, all artwork returns to the projected venue point.
+  // Compact bubbles already scale their inner span. Single events scale as one
+  // unit around the emoji's center so the label and badge stay attached.
+  root.style.scale=stacked?'1':'var(--wu-map-scale,1)';
   root.style.translate=stacked&&neighborhood?'0px '+labelY+'px':'none';
   pill.style.position=stacked?'absolute':'';
   pill.style.left=stacked?'calc(100% + 6px)':'';

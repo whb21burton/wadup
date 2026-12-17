@@ -1,7 +1,7 @@
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { eventChoices, layoutEventPins, mapEmojiSize, eventBubbleScale } from '../lib/event-stack.js';
+import { eventChoices, layoutEventPins, mapEmojiSize, mapArtworkScale } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
@@ -1060,9 +1060,11 @@ export default function WadUp() {
 
   // Overlay position is always the real venue coordinate. Only the name/pill
   // moves when nearby labels would otherwise overlap.
-  function makeOverlay(pos, el, map, anchor = 'bottom') {
+  function makeOverlay(pos, el, map, anchor = 'bottom', areaRank = null) {
     const base = anchor === 'center' ? 'translate(-50%, -50%)' : anchor === 'top' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
     const overlay = new window.google.maps.OverlayView();
+    const topFive=isMapRanked(areaRank);
+    el.style.setProperty('--wu-map-emoji',mapEmojiSize(topFive)+'px');
     window.google.maps.OverlayView.preventMapHitsFrom?.(el);
     el.style.position='absolute';
     el.style.transform=base;
@@ -1078,9 +1080,32 @@ export default function WadUp() {
       el.style.transform=event?'translate(-50%,calc(-100% + 20px))':ranked?'translate(-50%,calc(-100% + 16px))':'translate(-50%,-50%)';
       if(el.firstElementChild)el.firstElementChild.style.transformOrigin='center '+origin;
       const art=ranked?glyph.firstElementChild:glyph;
-      if(art)art.style.setProperty('font-size','var(--wu-map-emoji, 24px)','important');
+      if(art)art.style.setProperty('font-size','var(--wu-map-emoji, 14px)','important');
+      if(!event&&!topFive){
+        // Scale the venue's visible artwork and its activity badge together.
+        glyph.style.display='inline-flex';
+        glyph.style.scale='var(--wu-map-scale,1)';
+        glyph.style.transformOrigin='center';
+        for(const img of glyph.querySelectorAll('img')){
+          img.style.maxWidth='1.25em';
+          img.style.maxHeight='1em';
+        }
+      }
     };
     let lastX,lastY;
+    // A transparent target keeps small icons tappable without enlarging the art.
+    if(!topFive){
+      const target=document.createElement('span');
+      target.setAttribute('aria-hidden','true');
+      const event=el.querySelector('.wu-tm-attached-emoji');
+      target.style.cssText='position:absolute;left:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;';
+      if(event){
+        target.style.cssText+='width:40px;height:40px;bottom:0;scale:clamp(0, (1 - var(--wu-map-scale,1)) * 100, 1);z-index:-1;';
+      }else{
+        target.style.cssText+='width:28px;height:28px;top:calc(50% - 14px);z-index:-1;';
+      }
+      el.appendChild(target);
+    }
     overlay.__labelEl = el.querySelector('.wu-pill') || el.querySelector('.wu-discovery-label');
     overlay.__labelPriority = el.querySelector('.wu-pill') ? Number(el.style.zIndex || 0) : 0;
     overlay.__labelId = el.textContent || '';
@@ -1541,7 +1566,7 @@ export default function WadUp() {
       zIndex: baseZIndex ?? (tier === 'discovery' ? 1 : (topBadge ? 15 : 10)),
     });
     const overlayAnchor = specialIcon ? 'center' : tier === 'discovery' ? 'top' : 'bottom';
-    const overlay = makeOverlay(pos, el, map, overlayAnchor);
+    const overlay = makeOverlay(pos, el, map, overlayAnchor, areaRank);
     if (tier === 'ranked' && (cats.includes('restaurant') || activity || activityView || premium) && !eventsChipActive) {
       overlay.__fixedEmojiLabel = true;
       el.classList.add('wu-ranked-emoji-label');
@@ -1607,7 +1632,7 @@ export default function WadUp() {
     el.appendChild(hoverVisual);
     overlay.centerGlyph();
     const setHoverScale = (hovered) => {
-      hoverVisual.style.transform = hovered ? 'scale(1.12)' : 'scale(1)';
+      hoverVisual.style.transform = hovered && isMapRanked(areaRank) ? 'scale(1.12)' : 'scale(1)';
     };
     el.addEventListener('pointerenter', e => { if(e.pointerType==='mouse')setHoverScale(true); });
     el.addEventListener('pointerleave', () => setHoverScale(false));
@@ -1854,7 +1879,7 @@ export default function WadUp() {
       zIndex: baseZIndex,
       clickable: false, // The invisible anchor must never steal pointer hits from visible pins.
     });
-    const overlay = makeOverlay(pos, el, map, showName ? 'bottom' : 'top');
+    const overlay = makeOverlay(pos, el, map, showName ? 'bottom' : 'top',areaRank);
 
     const openPopup = () => {
       infoWindow.current.setContent(iwHtml);
@@ -1892,7 +1917,7 @@ export default function WadUp() {
       const hovered = el.matches(':hover') || el.matches(':focus-within');
       el.style.zIndex = active ? '2147483000' : hovered ? '2147482000' : restingZ;
       el.classList.toggle('wu-pin-front', active || hovered);
-      hoverVisual.style.transform = hovered ? 'scale(1.12)' : 'scale(1)';
+      hoverVisual.style.transform = hovered && isMapRanked(areaRank) ? 'scale(1.12)' : 'scale(1)';
     };
     el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncStack();});
     el.addEventListener('pointerleave', syncStack);
@@ -2018,7 +2043,7 @@ export default function WadUp() {
     const syncEventStack = () => {
       const selected = map.__wadupSelectedVenueId === ev.id;
       el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : '';
-      contentEl.style.transform = !entry.compactEvents && el.matches(':hover') ? 'scale(1.12)' : 'scale(1)';
+      contentEl.style.transform = 'scale(1)';
     };
     el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncEventStack();});
     el.addEventListener('pointerleave', syncEventStack);
@@ -2709,8 +2734,7 @@ export default function WadUp() {
       });
       map.addListener('click', initialLocation.cancel);
       mapRef.current.addEventListener('pointerdown', initialLocation.cancel, {once:true});
-      map.getDiv().style.setProperty('--wu-event-bubble-scale',eventBubbleScale(map.getZoom()));
-      map.getDiv().style.setProperty('--wu-map-emoji',mapEmojiSize(map.getZoom())+'px');
+      map.getDiv().style.setProperty('--wu-map-scale',mapArtworkScale(map.getZoom()));
       setZoomClass(map.getZoom()<7?'zoom-far':map.getZoom()<11?'zoom-mid':'zoom-near');
 
       // Preserve the viewport only for an intentional venue visit.
@@ -2764,8 +2788,7 @@ export default function WadUp() {
           map.__wadupZoomFrame = null;
           if (mapObj.current !== map || !mapRef.current) return;
           const z = map.getZoom();
-          map.getDiv().style.setProperty('--wu-event-bubble-scale',eventBubbleScale(z));
-          map.getDiv().style.setProperty('--wu-map-emoji',mapEmojiSize(z)+'px');
+          map.getDiv().style.setProperty('--wu-map-scale',mapArtworkScale(z));
           const zc = z < 7 ? 'zoom-far' : z < 11 ? 'zoom-mid' : 'zoom-near';
           setZoomClass(zc);
           mapRef.current.querySelectorAll('.wu-pin').forEach(el => {
