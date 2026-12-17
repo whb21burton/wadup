@@ -140,3 +140,8 @@ The original category data and desktop sidebar source match `f068691`. The inher
 - [ ] **P6.7 Analytics and ranking visibility.** Provide aggregate engagement and legitimate geographic rankings, with anti-abuse controls and no private customer data.
 - [ ] **P6.8 Membership and test billing.** Add configurable Free and Pro limits, pricing, founding access and downgrade behavior. Leave all real billing disabled and preserve organic rankings.
 - [ ] **P6.9 Final verification.** Exercise authorization, eligibility, data preservation, desktop/mobile usability, map and event regressions, performance, API limits and fixture cleanup before owner review.
+
+## December 17 event labels and visibility
+
+- Development commit a27b2f5 uses event emojis across the map, search and lists. Ticketmaster badges follow selected-day ticket destinations. The page filters flagged drag listings from venue, official and cached event inputs while retaining motorsports. No source rows changed.
+- 20 focused Node checks passed for event wording, category icons and seller links across dates. Still verify the protected preview on mobile and desktop, including pin taps and grouped showtimes. No production release.
