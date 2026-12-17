@@ -1,54 +1,16 @@
+import {cachedEvents,previewEnabled,regionalBounds,inRadius,sampleDestination,sampleLabel} from '../lib/ticketmaster-cache.js';
+import {affiliateTicketUrl,suppressTicketDuplicates,ticketDestination,ticketStatus} from '../lib/ticket-quality.js';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
-import { CATEGORY_LABELS, tmSegmentToCat, tmSportEmoji, formatTime, venueRatingLabel, venueSubcategories } from '../lib/data';
+import { CATEGORY_LABELS, formatTime, venueRatingLabel, venueSubcategories } from '../lib/data';
 import { getTrendingVenues, getBestRated, getLocalFavorites } from '../lib/rankings';
 
 const DEFAULT_CITY   = 'Chattanooga';
 const DEFAULT_COORDS = { lat: 35.0456, lng: -85.3096 };
-// Falls back to the real Impact affiliate ID (not a placeholder) so this
-// works today even before NEXT_PUBLIC_TM_AFFILIATE_ID is set on Vercel.
-const TM_AFFILIATE_ID = process.env.NEXT_PUBLIC_TM_AFFILIATE_ID || '7691820';
-const TM_CAMPAIGN_ID = '264167';
-const TM_ADVERTISER_ID = '4272';
+const TM_AFFILIATE_ID = process.env.NEXT_PUBLIC_TM_AFFILIATE_ID;
 
-// ── Wrap an outbound Ticketmaster URL in Impact's affiliate tracking link
-// (replaces the old ?camefrom= param, which didn't actually attribute
-// clicks/commissions through Impact) — kept identical to pages/index.js's
-// copy of this function so both places attribute the same way.
-function withTMAffiliateTracking(ticketUrl) {
-  if (!ticketUrl) return null;
-  try {
-    let url = new URL(ticketUrl);
-
-    // Ticketmaster's Discovery API — for an API key tied to an approved
-    // affiliate account, which ours is — already returns event.url values
-    // PRE-WRAPPED in Impact's evyy.net redirect format (generic "APP"
-    // affiliate id, but the same real campaign/advertiser ids as below).
-    // Wrapping that again nests one Impact redirect inside another, which
-    // produces a "malformed link" error on Impact's side: unwrap to the
-    // real ticketmaster.com destination first when that's what we're given.
-    if (url.hostname === 'ticketmaster.evyy.net') {
-      const inner = url.searchParams.get('u');
-      if (!inner) return null;
-      url = new URL(inner);
-    }
-
-    if (!url.hostname.includes('ticketmaster') && !url.hostname.includes('livenation')) {
-      return url.toString();
-    }
-
-    return `https://ticketmaster.evyy.net/c/${TM_AFFILIATE_ID}/${TM_CAMPAIGN_ID}/${TM_ADVERTISER_ID}?u=${encodeURIComponent(url.toString())}`;
-  } catch (e) {
-    return null;
-  }
-}
-
-// venue_events.start_time/end_time are `timestamp without time zone` columns
-// that actually hold UTC wall-clock values with no 'Z' suffix — see the
-// identical note in pages/venue/[id].js. Re-append 'Z' before parsing so JS
-// doesn't silently reinterpret them in the viewer's local timezone.
 function parseUtcTimestamp(ts) {
   if (!ts) return null;
   const hasTz = /[Z]$|[+-]\d{2}:?\d{2}$/.test(ts);
@@ -63,8 +25,7 @@ function utcDayBounds(date) {
 
 // Fri 00:00 UTC through Sun 23:59:59 UTC of the current (or, Mon–Thu, the
 // upcoming) weekend — mirrors the day-math used for the map's day strip.
-function weekendUtcBounds() {
-  const now = new Date();
+function weekendUtcBounds(now) {
   const day = now.getUTCDay();
   const fridayOffset = day === 5 ? 0 : day === 6 ? -1 : day === 0 ? -2 : 5 - day;
   const fri = new Date(now);
@@ -89,41 +50,18 @@ function formatTmDate(dateStr, timeStr) {
   return timeStr ? `${label} · ${formatTime(timeStr)}` : label;
 }
 
-// One Ticketmaster fetch (server-side proxy) for a single date window, scoped
-// to the user's own city — unlike the map's fetchTM, which staggers fetches
-// across a dozen major-metro regions for a nationwide pin layer.
-async function fetchTMEvents(lat, lng, start, end) {
-  const qs = new URLSearchParams({
-    size: 100, sort: 'date,asc', radius: 75, unit: 'miles',
-    latlong: `${lat},${lng}`,
-    startDateTime: start.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    endDateTime: end.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-  });
+async function fetchTMEvents(lat,lng,start,end) {
   try {
-    const res  = await fetch(`/api/tm?${qs}`);
-    const data = await res.json();
-    const events = data._embedded?.events || [];
-    return events.map(ev => {
-      const ven = ev._embedded?.venues?.[0] || {};
-      const loc = ven.location || {};
-      const lat2 = parseFloat(loc.latitude), lng2 = parseFloat(loc.longitude);
-      const classification = ev.classifications?.[0] || {};
-      const cat = tmSegmentToCat(ev.classifications, ev.name);
-      const img = (ev.images?.find(i => i.ratio === '16_9' && i.width > 500) || ev.images?.[0])?.url || '';
-      const norm = {
-        id: ev.id, name: ev.name, cat,
-        segment: classification.segment?.name, genre: classification.genre?.name, subGenre: classification.subGenre?.name,
-        city: ven.city?.name || '', state: ven.state?.stateCode || '',
-        lat: lat2, lng: lng2,
-        dateStr: ev.dates?.start?.localDate || '', timeStr: ev.dates?.start?.localTime || '',
-        img, url: ev.url || '',
-      };
-      if (cat === 'sports') norm.sportEmoji = tmSportEmoji(norm);
-      return norm;
-    }).filter(e => !isNaN(e.lat) && !isNaN(e.lng));
-  } catch (e) {
-    return [];
-  }
+    const rows = await cachedEvents(supabase,start.toISOString().slice(0,10),end.toISOString().slice(0,10),
+      regionalBounds(lat,lng),previewEnabled());
+    return suppressTicketDuplicates(rows.filter(row=>inRadius(row,lat,lng))).map(row=>({
+      id:row.tm_id,name:row.name,cat:row.cat,city:row.city,state:row.state,
+      dateStr:row.date_str,timeStr:row.time_str,img:row.image_url,
+      href:row.sampleSlot ? sampleDestination(row.tm_id) :
+        ticketStatus(row)==='dead' ? null : TM_AFFILIATE_ID ? affiliateTicketUrl(row.url,TM_AFFILIATE_ID) : ticketDestination(row.url),
+      status:sampleLabel(row.sampleSlot)
+    }));
+  } catch { return []; }
 }
 
 function normalizeVenueCard(v, rank) {
@@ -164,7 +102,7 @@ function normalizeVenueEventCard(ve) {
 function normalizeTMCard(ev) {
   return {
     key: 'tm_' + ev.id,
-    href: ev.url && ev.url.startsWith('http') ? withTMAffiliateTracking(ev.url) : null,
+    href: ev.href,
     external: true,
     image: ev.img || null,
     name: ev.name,
@@ -172,7 +110,7 @@ function normalizeTMCard(ev) {
     rating: null,
     rank: null,
     city: ev.city, state: ev.state,
-    dateLabel: formatTmDate(ev.dateStr, ev.timeStr),
+    dateLabel: [formatTmDate(ev.dateStr,ev.timeStr),!ev.timeStr && 'Time TBD',ev.status].filter(Boolean).join(' · '),
   };
 }
 
@@ -198,6 +136,7 @@ function DiscoverCard({ item }) {
       </div>
     </>
   );
+  if (!item.href) return <div className="disco-card">{body}</div>;
   return item.external ? (
     <a className="disco-card" href={item.href} target="_blank" rel="noreferrer">{body}</a>
   ) : (
@@ -252,6 +191,7 @@ export default function Discover() {
   // Resolve "user's city": their profile's home city, else their current
   // location reverse-geocoded, else a sane default so the page never dead-ends.
   useEffect(() => {
+    if (previewEnabled()) { setCity(DEFAULT_CITY); return; }
     if (profile?.city) { setCity(profile.city); return; }
     if (typeof window === 'undefined' || !navigator.geolocation) { setCity(DEFAULT_CITY); return; }
     let cancelled = false;
@@ -280,8 +220,10 @@ export default function Discover() {
     if (!city) return;
     setLoading(true);
 
-    const [todayStart, todayEnd] = utcDayBounds(new Date());
-    const [weekendStart, weekendEnd] = weekendUtcBounds();
+    const here = new Date();
+    const day = new Date(Date.UTC(here.getFullYear(),here.getMonth(),here.getDate()));
+    const [todayStart, todayEnd] = utcDayBounds(day);
+    const [weekendStart, weekendEnd] = weekendUtcBounds(day);
 
     const [
       trendingData, bestRatedData, localFavData,

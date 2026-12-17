@@ -1,3 +1,4 @@
+import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
 import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
@@ -1247,36 +1248,11 @@ export default function WadUp() {
     return new Date(ev.end_time) < new Date();
   }
 
-  // Ticketmaster events have no venue_events row to check — dateStr/timeStr
-  // (normalized from tm_events_cache's date_str/time_str in fetchTM below) is
-  // all there is, so "still showable" assumes a ~3hr show once it starts.
-  const TM_ASSUMED_SHOW_LENGTH_MS = 3 * 60 * 60 * 1000;
-  // ev.timeStr comes straight from tm_events_cache.time_str, which holds
-  // Ticketmaster's localTime — "HH:MM:SS", not "HH:MM". Interpolating it raw
-  // produced `2026-10-08T19:30:00:00` (two seconds fields), an invalid date
-  // string, so this returned Invalid Date for every real TM row and both
-  // isTMEventLiveNow and isTMEventVisibleForDay then compared against NaN,
-  // which is always false. normalizeTimeStr trims it to "HH:MM" first.
-  function tmEventStart(ev) {
-    return new Date(`${ev.dateStr}T${normalizeTimeStr(ev.timeStr) || '20:00'}:00`);
-  }
   function isTMEventLiveNow(ev) {
-    if (ev.program) return programStatus(ev,ev.dateStr).live;
-    if (!ev.dateStr || ev.dateStr !== todayIsoStr()) return false;
-    const start = tmEventStart(ev);
-    const end = new Date(start.getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
-    const now = new Date();
-    return now >= start && now <= end;
+    return ev.program ? programStatus(ev,ev.dateStr).live : false;
   }
-  // Visible on the selected day: matches that day, and — only when that day
-  // is today — hasn't been over (start + ~3hrs) for more than the grace
-  // window built into TM_ASSUMED_SHOW_LENGTH_MS.
   function isTMEventVisibleForDay(ev, dayIso) {
-    if (ev.program) return programStatus(ev,dayIso).visible;
-    if (ev.dateStr !== dayIso) return false;
-    if (dayIso !== todayIsoStr()) return true;
-    const end = new Date(tmEventStart(ev).getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
-    return new Date() <= end;
+    return ev.program ? programStatus(ev,dayIso).visible : ev.dateStr === dayIso;
   }
 
   // Shared entry point for click on any pin — always opens that pin's own
@@ -2160,23 +2136,16 @@ export default function WadUp() {
     const today = localIsoDate();
     const day = activeDateRef.current || today;
     const request = ++tmRequestRef.current;
+    const preview = previewEnabled();
     let cache = tmCacheRef.current;
-    if (!cache || cache.day !== today || Date.now() - cache.started > 300000) {
-      const rows = (async () => {
-        const events = [];
-        // Keep the existing regional search coverage and paginate in a stable order.
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await supabase.from('tm_events_cache').select('*')
-            .gte('date_str', today)
-            .gte('lat', 35.0456 - 7.25).lte('lat', 35.0456 + 7.25)
-            .gte('lng', -85.3096 - 8.85).lte('lng', -85.3096 + 8.85)
-            .order('date_str').order('tm_id').range(from, from + 999);
-          if (error) throw error;
-          events.push(...(data || []));
-          if (!data || data.length < 1000) return events;
-        }
-      })();
-      cache = { day: today, started: Date.now(), rows, officialByDate: new Map() };
+    if (!cache || cache.day !== day || cache.preview !== preview || Date.now() - cache.started > 300000) {
+      // Keep the established map coverage while restricting reads to the selected day.
+      const rows = cachedEvents(supabase,day,day,[27.7956,42.2956,-94.1596,-76.4596],preview)
+        .catch(() => {
+          if (tmCacheRef.current?.rows === rows) tmCacheRef.current = null;
+          return [];
+        });
+      cache = { day, preview, started: Date.now(), rows, officialByDate: new Map() };
       tmCacheRef.current = cache;
     }
     let official = cache.officialByDate.get(day);
@@ -2199,7 +2168,7 @@ export default function WadUp() {
         const venue = row.program ? null : matchEventVenue(row);
         const location = venue?.location;
         const show = {
-          id: 'tm_' + row.tm_id, _isTM: true, name: row.name, cat: 'events',
+          id: 'tm_' + row.tm_id, _isTM: true, sampleSlot:row.sampleSlot, name: row.name, cat: 'events',
           venueId: row.locationId || venue?.id, venueType: venue?.type, venueWebsite: venue?.website,
           program: row.program,
           officialUrl: row.official_url, isOfficial: row.is_official, venueName: venue?.name || row.venue_name,
@@ -2766,7 +2735,14 @@ export default function WadUp() {
       // behind (see the beforeunload handler below) — one-shot, so a later
       // fresh visit doesn't keep snapping back to wherever this was.
       try {
-        const savedState = sessionStorage.getItem('wadup_map_state');
+        if (previewEnabled()) {
+          map.setCenter({lat:signalVenue.location.lat,lng:signalVenue.location.lng});
+          map.setZoom(17);
+          activeCategoryRef.current = 'events';
+          setActiveChip('events');
+          setShowSplash(false);
+        }
+        const savedState = !previewEnabled() && sessionStorage.getItem('wadup_map_state');
         if (savedState) {
           const state = JSON.parse(savedState);
           map.setCenter({ lat: state.lat, lng: state.lng });
@@ -2795,6 +2771,7 @@ export default function WadUp() {
       // every unload (tab close, refresh, any navigation away), which is
       // harmless when there's nothing to restore into next time.
       const saveMapState = () => {
+        if (previewEnabled()) return;
         const m = mapObj.current;
         if (!m) return;
         const center = m.getCenter();
@@ -2927,7 +2904,7 @@ export default function WadUp() {
 
     // Geolocation can resolve after the map has initialized. Update the
     // existing marker directly; React state alone does not move a Google marker.
-    if (navigator.geolocation) {
+    if (!previewEnabled() && navigator.geolocation) {
       const onPosition = pos => {
         const location = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
         userLocationRef.current = location;
@@ -3299,12 +3276,13 @@ export default function WadUp() {
         }
         continue;
       }
-      const normalized = normalizeTimeStr(ev.timeStr);
-      const start = normalized ? new Date(activeDate + 'T' + normalized + ':00').getTime() : null;
-      const end = start == null ? null : start + 3 * 60 * 60 * 1000;
-      if (activeDate === today && end != null && end < now) continue;
-      items.push({ id: ev.id, name: ev.name, venue: ev.city || ev.address || 'Ticketmaster', lat: ev.lat, lng: ev.lng,
-        start, end, icon: ev.cat === 'sports' && ev.sportEmoji ? ev.sportEmoji : specificEventEmoji(ev), url: ev.url, live: start != null && end != null && start <= now && now <= end && activeDate === today });
+      for (const show of eventPerformancesOnDay(ev, activeDate, new Date(now))) {
+        const normalized = normalizeTimeStr(show.timeStr);
+        const start = normalized ? new Date(activeDate + 'T' + normalized + ':00').getTime() : null;
+        items.push({ id: show.id, name: show.name, venue: show.venueName || show.city || show.address,
+          lat: show.lat, lng: show.lng, start, end:null, icon:specificEventEmoji(show),
+          url:show.url || show.officialUrl, live:false });
+      }
     }
     const instant=new Date(now);
     for (const venue of venuesRef.current) {
