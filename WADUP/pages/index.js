@@ -1,3 +1,4 @@
+import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
 import { layoutEventStacks } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
@@ -503,7 +504,7 @@ export default function WadUp() {
   }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [wadupFeedExpanded, setWadupFeedExpanded] = useState(true);
-  const [zoomClass,      setZoomClass]      = useState('zoom-near');
+  const [zoomClass,      setZoomClass]      = useState('zoom-mid');
   const [showAddBanner,  setShowAddBanner]  = useState(false);
   const [sheetExpanded,  setSheetExpanded]  = useState(false);
   const [mobileDropdown,setMobileDropdown]=useState(null);
@@ -2630,13 +2631,15 @@ export default function WadUp() {
     if (mapInitStarted.current) return;
     mapInitStarted.current = true;
 
+    const initialLocation = openingLocation();
+    if (previewEnabled() || new URLSearchParams(window.location.search).has('placePin')) initialLocation.cancel();
     const initMap = () => {
       if (!mapRef.current || !window.google?.maps) return;
       setMapLoadError('');
 
       const map = new window.google.maps.Map(mapRef.current, {
         center: { lat: userPos.lat, lng: userPos.lng },
-        zoom: 13,
+        zoom: openingZoom,
         disableDefaultUI: true,
         gestureHandling: 'greedy',
         clickableIcons: false,
@@ -2659,24 +2662,25 @@ export default function WadUp() {
       infoWindow.current = new window.google.maps.InfoWindow({ maxWidth: 240 });
       infoWindow.current.addListener('closeclick', () => clearPinSelection(map));
 
-      // Restore the map position/chip/date a visit to a venue page left
-      // behind (see the beforeunload handler below) — one-shot, so a later
-      // fresh visit doesn't keep snapping back to wherever this was.
+      // The explicit sample URL alone opens The Signal in Events.
+      if (window.location.hostname === 'dev.wadup.app') setShowSplash(false);
+      if (previewEnabled()) {
+        map.setCenter({lat:signalVenue.location.lat,lng:signalVenue.location.lng});
+        map.setZoom(17);
+        activeCategoryRef.current = 'events';
+        setActiveChip('events');
+        setShowSplash(false);
+      }
       try {
-        if (previewEnabled() || (window.location.hostname==='dev.wadup.app' && !sessionStorage.getItem('wadup_map_state'))) {
-          map.setCenter(previewEnabled()?{lat:signalVenue.location.lat,lng:signalVenue.location.lng}:{lat:35.048049,lng:-85.305659});
-          map.setZoom(17);
-          activeCategoryRef.current = 'events';
-          setActiveChip('events');
-          setShowSplash(false);
-        }
-        const savedState = !previewEnabled() && sessionStorage.getItem('wadup_map_state');
-        if (savedState) {
-          const state = JSON.parse(savedState);
+        const raw = sessionStorage.getItem('wadup_map_state');
+        sessionStorage.removeItem('wadup_map_state');
+        const state = !previewEnabled() && venueReturn(raw,window.performance?.getEntriesByType?.('navigation')?.[0]?.type);
+        if (state) {
+          initialLocation.cancel();
           map.setCenter({ lat: state.lat, lng: state.lng });
           map.setZoom(state.zoom);
           if (state.chip) {
-            const restored = Array.isArray(state.chip) ? (state.chip[0] || 'events') : state.chip;
+            const restored = Array.isArray(state.chip) ? (state.chip[0] || 'wadup') : state.chip;
             const category = restored === 'hot-deals' ? 'wadup' : restored;
             activeCategoryRef.current = category;
             setActiveChip(category);
@@ -2688,16 +2692,19 @@ export default function WadUp() {
           if (state.subcategories && typeof state.subcategories === 'object') setSubcategoryByChip(state.subcategories);
           if (state.dropdown) setOpenDropdown(state.dropdown);
           setShowSplash(false);
-          sessionStorage.removeItem('wadup_map_state');
         }
       } catch (e) { /* a corrupt/unreadable saved state just means no restore */ }
 
-      // "View Reviews" links inside a popup's raw iwHtml are plain <a> tags
-      // (Google's InfoWindow content isn't part of the React tree), so
-      // clicking one is a hard browser navigation, not a Next.js client
-      // transition — beforeunload is what actually fires for that. Saves on
-      // every unload (tab close, refresh, any navigation away), which is
-      // harmless when there's nothing to restore into next time.
+      initialLocation.apply(map,userLocationRef.current);
+      map.addListener('dragstart', initialLocation.cancel);
+      map.addListener('zoom_changed', () => {
+        if (map.getZoom() !== openingZoom) initialLocation.cancel();
+      });
+      map.addListener('click', initialLocation.cancel);
+      mapRef.current.addEventListener('pointerdown', initialLocation.cancel, {once:true});
+      setZoomClass(map.getZoom()<7?'zoom-far':map.getZoom()<11?'zoom-mid':'zoom-near');
+
+      // Preserve the viewport only for an intentional venue visit.
       const saveMapState = () => {
         if (previewEnabled()) return;
         const m = mapObj.current;
@@ -2705,6 +2712,7 @@ export default function WadUp() {
         const center = m.getCenter();
         if (!center) return;
         const state = {
+          fromVenue: true,
           lat: center.lat(),
           lng: center.lng(),
           zoom: m.getZoom(),
@@ -2713,14 +2721,12 @@ export default function WadUp() {
           subcategories: subcategoryByChipRef.current,
           dropdown: openDropdownRef.current,
         };
-        sessionStorage.setItem('wadup_map_state', JSON.stringify(state));
+        try { sessionStorage.setItem('wadup_map_state', JSON.stringify(state)); } catch { /* private browsing */ }
       };
-      window.addEventListener('beforeunload', saveMapState);
-      // Save BEFORE navigating to a profile. Mobile browsers and Next.js
-      // client-side navigation do not consistently dispatch beforeunload.
       const saveBeforeVenueNavigation = (event) => {
         const link = event.target?.closest?.('a[href*="/venue/"]');
-        if (link) saveMapState();
+        if (!mapRef.current || !link || link.target==='_blank' || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (link.origin===window.location.origin && link.pathname.startsWith('/venue/')) saveMapState();
       };
       document.addEventListener('click', saveBeforeVenueNavigation, true);
 
@@ -2836,6 +2842,7 @@ export default function WadUp() {
       const onPosition = pos => {
         const location = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
         userLocationRef.current = location;
+        initialLocation.apply(mapObj.current,location);
         setUserPos({ lat: location.lat, lng: location.lng });
         updateUserLocationMarker(location);
       };
