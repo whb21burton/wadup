@@ -90,7 +90,8 @@ export function layoutEventPins(pins,map,day,venues) {
    const summary=icons.join(' ')+' '+group.length;
    if(!glyph.firstElementChild||glyph.textContent!==summary){
     const bubble=el.ownerDocument.createElement('span');
-    bubble.style.cssText='display:block;box-sizing:border-box;white-space:nowrap;padding:0 10px;border-radius:16px;background:white;color:#101b2a;border:1.5px solid #4cdee9;font:600 clamp(12px,var(--wu-map-emoji,16px),16px)/30px system-ui;';
+    // Keep extra horizontal tap space inside the existing 40px-high glyph.
+    bubble.style.cssText='display:block;box-sizing:border-box;white-space:nowrap;margin:0 6px;padding:0 .42em;border-radius:16px;background:white;color:#101b2a;border:1px solid #4cdee9;font:600 clamp(10px,calc(6px + var(--wu-map-emoji,16px) * .4),13px)/1.65 system-ui;';
     bubble.textContent=summary;
     glyph.replaceChildren(bubble);
    }
@@ -114,8 +115,8 @@ export function layoutEventPins(pins,map,day,venues) {
   ticketCorner(root,pin.compactEvents?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
   const badge=root.querySelector('.wu-ticket-corner');
   if(badge){
-   badge.style.top=pin.compactEvents?'-3px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
-   badge.style.right=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
+   badge.style.top=pin.compactEvents?'calc(14px - var(--wu-map-emoji,16px) * .65)':stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
+   badge.style.right=pin.compactEvents?'2px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
   }
   return {pill,tail,glyph,stacked};
  });

@@ -66,6 +66,10 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   assert.equal(pins[1].el.style.display,zoom<15?'none':'');
   const summary=pins[0].el.firstElementChild.querySelector('.wu-tm-attached-emoji').firstElementChild;
   assert.equal(summary?.textContent,zoom<15?'🎉 🎵 2':undefined);
+  if(summary){
+   assert.match(summary.style.cssText,/clamp\(10px,.*13px\)\/1\.65/);
+   assert.match(summary.style.cssText,/margin:0 6px/);
+  }
   assert.equal(pins[0].compactEvents?.length,zoom<15?2:undefined);
   for(const {el} of pins){
    const pill=el.firstElementChild.querySelector('.wu-pill');
