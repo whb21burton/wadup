@@ -41,7 +41,7 @@ export function mapEmojiSize(zoom) {
  return Math.max(7,Math.min(26,10+(zoom-10)*2));
 }
 
-// Showtimes order the side labels only. Never shift geographic anchors.
+// Order the visible rows by showtime around the unchanged venue anchor.
 export function eventPlacements(pins,day) {
  // Different rooms can share one map point. Stack visually without changing
  // venue identity, profile links, or the show's geographic coordinates.
@@ -81,10 +81,13 @@ export function layoutEventPins(pins,map,day,venues) {
   const pill=root.querySelector('.wu-pill'),tail=root.querySelector('.wu-tail');
   const glyph=root.querySelector('.wu-tm-attached-emoji');
   el.style.translate='none';
-  // In a column, labels sit beside the emoji, out of the next event's hit area.
+  // Move the whole visible row together, including its badge and click target.
+  // Without names, all artwork returns to the projected venue point.
+  root.style.translate=stacked&&neighborhood?'0px '+labelY+'px':'none';
   pill.style.position=stacked?'absolute':'';
   pill.style.left=stacked?'calc(100% + 6px)':'';
-  pill.style.top=stacked?(5+labelY)+'px':'';
+  pill.style.top=stacked?'50%':'';
+  pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
   pill.style.display=stacked&&!neighborhood?'none':'';
   tail.style.display=stacked?'none':'';

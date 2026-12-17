@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
+import {layoutEventPins,mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
 test('ticket badge follows seller and date, including affiliate links',()=>{
  const url='https://www.ticketmaster.com/event/ABC';
  const event={showings:[{dateStr:'a',officialUrl:url},{dateStr:'b',url:'https://www.ticketweb.com/event/ABC'}]};
@@ -47,5 +47,28 @@ test('artwork shrinks with zoom, while only labels have offsets',()=>{
   assert.equal('dx' in row,false);
   assert.equal(row.pin.lat,35);
   assert.equal(row.pin.lng,-85);
+ }
+});
+
+test('same-site emoji, badge and name move as one row only at neighborhood zoom',()=>{
+ const makePin=pin=>{
+  const pill={style:{},getBoundingClientRect:()=>({width:100,right:180})};
+  const glyph={getBoundingClientRect:()=>({left:40})};
+  const root={style:{},querySelector:key=>({
+   '.wu-pill':pill,'.wu-tail':{style:{}},'.wu-tm-attached-emoji':glyph
+  })[key]};
+  return {...pin,el:{style:{},firstElementChild:root}};
+ };
+ const pins=[early,late].map(makePin);
+ for(const zoom of [12,15,19,14]){
+  layoutEventPins(pins,{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({right:400})})},'today',[]);
+  assert.deepEqual(pins.map(p=>p.el.firstElementChild.style.translate),zoom>=15?['0px -18px','0px 18px']:['none','none']);
+  for(const {el} of pins){
+   const pill=el.firstElementChild.querySelector('.wu-pill');
+   assert.equal(el.style.translate,'none');
+   assert.equal(pill.style.top,'50%');
+   assert.equal(pill.style.translate,'0 -50%');
+   assert.equal(pill.style.display,zoom>=15?'':'none');
+  }
  }
 });

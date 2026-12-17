@@ -813,3 +813,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 - [x] Supersedes prior emoji spacing. Center event artwork at saved coordinates at every zoom, allow overlaps, scale artwork with zoom, and offset only chronological labels. Removed ranked pin displacement at close zoom. Started from verified 4347fe0.
 - [x] Measured live Gate 11 centers at zoom 10 and 16. Disabled outer wrapper scaling to prevent a further hover displacement and retained both clickable labels at neighborhood zoom.
+
+- [x] At zoom 15 and above, stagger each same-site emoji, ticket badge and name as a single chronological row. Restore overlapping centered artwork below zoom 15. Baseline 8e0a6b2.
