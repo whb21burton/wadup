@@ -1248,11 +1248,33 @@ export default function WadUp() {
     return new Date(ev.end_time) < new Date();
   }
 
-  function isTMEventLiveNow(ev) {
-    return ev.program ? programStatus(ev,ev.dateStr).live : false;
+  const TM_ASSUMED_SHOW_LENGTH_MS = 3 * 60 * 60 * 1000;
+  // ev.timeStr comes straight from tm_events_cache.time_str, which holds
+  // Ticketmaster's localTime — "HH:MM:SS", not "HH:MM". Interpolating it raw
+  // produced `2026-10-08T19:30:00:00` (two seconds fields), an invalid date
+  // string, so this returned Invalid Date for every real TM row and both
+  // isTMEventLiveNow and isTMEventVisibleForDay then compared against NaN,
+  // which is always false. normalizeTimeStr trims it to "HH:MM" first.
+  function tmEventStart(ev) {
+    return new Date(`${ev.dateStr}T${normalizeTimeStr(ev.timeStr) || '20:00'}:00`);
   }
+  function isTMEventLiveNow(ev) {
+    if (ev.program) return programStatus(ev,ev.dateStr).live;
+    if (ev.sampleSlot || !normalizeTimeStr(ev.timeStr) || !ev.dateStr || ev.dateStr !== todayIsoStr()) return false;
+    const start = tmEventStart(ev);
+    const end = new Date(start.getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
+    const now = new Date();
+    return now >= start && now <= end;
+  }
+  // Visible on the selected day: matches that day, and — only when that day
+  // is today — hasn't been over (start + ~3hrs) for more than the grace
+  // window built into TM_ASSUMED_SHOW_LENGTH_MS.
   function isTMEventVisibleForDay(ev, dayIso) {
-    return ev.program ? programStatus(ev,dayIso).visible : ev.dateStr === dayIso;
+    if (ev.program) return programStatus(ev,dayIso).visible;
+    if (ev.dateStr !== dayIso) return false;
+    if (ev.sampleSlot || !normalizeTimeStr(ev.timeStr) || dayIso !== todayIsoStr()) return true;
+    const end = new Date(tmEventStart(ev).getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
+    return new Date() <= end;
   }
 
   // Shared entry point for click on any pin — always opens that pin's own
@@ -2150,7 +2172,7 @@ export default function WadUp() {
     }
     let official = cache.officialByDate.get(day);
     if (!official) {
-      official = fetch('/api/venue-performances?date=' + encodeURIComponent(day))
+      official = preview ? Promise.resolve([]) : fetch('/api/venue-performances?date=' + encodeURIComponent(day))
         .then(async response => {
           if (!response.ok) throw Error('Official venue schedule unavailable');
           const body = await response.json();
@@ -3281,7 +3303,7 @@ export default function WadUp() {
         const start = normalized ? new Date(activeDate + 'T' + normalized + ':00').getTime() : null;
         items.push({ id: show.id, name: show.name, venue: show.venueName || show.city || show.address,
           lat: show.lat, lng: show.lng, start, end:null, icon:specificEventEmoji(show),
-          url:show.url || show.officialUrl, live:false });
+          url:show.url || show.officialUrl, live:isTMEventLiveNow(show) });
       }
     }
     const instant=new Date(now);
