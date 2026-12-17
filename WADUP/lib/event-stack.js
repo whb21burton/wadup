@@ -107,7 +107,6 @@ export function layoutEventPins(pins,map,day,venues) {
    if(node.getClientRects().length)occupied.push(node.getBoundingClientRect());
   }
  }
- const bounds=map.getDiv().getBoundingClientRect();
  for(const item of items){
   item.box=item.glyph.getBoundingClientRect();
   occupied.push(item.box);
@@ -117,9 +116,7 @@ export function layoutEventPins(pins,map,day,venues) {
   if(!label.width)continue;
   const area={left:label.left-5,right:label.right+8,top:label.top-8,bottom:label.bottom+3};
   if(stacked){
-   // Keep each show's label independently tappable even when the glyphs coincide.
-   if(area.right>bounds.right && box.left-label.width-6>=bounds.left)
-    pill.style.left=(-label.width-6)+'px';
+   // Keep stacked names on the right even when clipped by the viewport.
    occupied.push(area);
    continue;
   }

@@ -52,20 +52,21 @@ test('artwork shrinks with zoom, while only labels have offsets',()=>{
 
 test('same-site emoji, badge and name move as one row only at neighborhood zoom',()=>{
  const makePin=pin=>{
-  const pill={style:{},getBoundingClientRect:()=>({width:100,right:180})};
-  const glyph={getBoundingClientRect:()=>({left:40})};
+  const pill={style:{},getBoundingClientRect:()=>({width:100,right:402})};
+  const glyph={getBoundingClientRect:()=>({left:256})};
   const root={style:{},querySelector:key=>({
    '.wu-pill':pill,'.wu-tail':{style:{}},'.wu-tm-attached-emoji':glyph
   })[key]};
   return {...pin,el:{style:{},firstElementChild:root}};
  };
  const pins=[early,late].map(makePin);
- for(const zoom of [12,15,19,14]){
-  layoutEventPins(pins,{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({right:400})})},'today',[]);
+ for(const [zoom,right] of [[12,500],[15,500],[15,320],[15,500],[19,320],[14,320]]){
+  layoutEventPins(pins,{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({left:0,right})})},'today',[]);
   assert.deepEqual(pins.map(p=>p.el.firstElementChild.style.translate),zoom>=15?['0px -18px','0px 18px']:['none','none']);
   for(const {el} of pins){
    const pill=el.firstElementChild.querySelector('.wu-pill');
    assert.equal(el.style.translate,'none');
+   assert.equal(pill.style.left,'calc(100% + 6px)','Stacked names stay right even when clipped');
    assert.equal(pill.style.marginBottom,'');
    assert.equal(pill.style.top,'50%');
    assert.equal(pill.style.translate,'0 -50%');

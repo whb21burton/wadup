@@ -819,3 +819,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Handle completed single touches on event, venue and nightlife pins directly. Ignore duplicate map/click events and preserve independent performer buttons. Baseline 1c5d552.
 
 - [x] Tightened standalone event label spacing to 3px above the emoji font box. Preserved marker coordinates, tap area, and shared-location rows. Baseline 0e89ea0.
+
+- [x] Stacked event names stay to the right as the map pans across the screen edge. Baseline 515d87f.
