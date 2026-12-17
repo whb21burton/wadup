@@ -17,7 +17,7 @@ function ticketCorner(root,enabled) {
  badge.setAttribute('role','img');
  badge.setAttribute('aria-label','Ticketmaster');
  badge.textContent='🎟️';
- badge.style.cssText='position:absolute;right:-6px;top:-8px;font-size:16px;line-height:18px;pointer-events:none;';
+ badge.style.cssText='position:absolute;right:-6px;top:-8px;font-size:calc(var(--wu-map-emoji,25px) * .64);line-height:1;pointer-events:none;';
  root.style.position='relative';
  root.append(badge);
 }
@@ -36,8 +36,12 @@ export function eventGroups(pins,day) {
   (a.times[0]||'99').localeCompare(b.times[0]||'99')||String(a.pin.id).localeCompare(String(b.pin.id))));
 }
 
-// Only a shared venue can change the vertical offset. Map movement, zoom,
- // neighboring pins and label measurements never move a glyph.
+// Scale artwork only. The center of the hit target stays on the projection.
+export function mapEmojiSize(zoom) {
+ return Math.max(7,Math.min(26,10+(zoom-10)*2));
+}
+
+// Showtimes order the side labels only. Never shift geographic anchors.
 export function eventPlacements(pins,day) {
  // Different rooms can share one map point. Stack visually without changing
  // venue identity, profile links, or the show's geographic coordinates.
@@ -61,7 +65,7 @@ export function eventPlacements(pins,day) {
  return [...columns.values()].flatMap(group=>group.sort((a,b)=>
   (a.times[0]||'99').localeCompare(b.times[0]||'99')||String(a.pin.id).localeCompare(String(b.pin.id))
  ).map(({pin},index)=>({
-  pin, stacked:group.length>1, dy:(index+1-group.length)*46
+  pin, stacked:group.length>1, labelY:(index-(group.length-1)/2)*36
  })));
 }
 
@@ -72,19 +76,24 @@ function overlaps(a,b) {
 export function layoutEventPins(pins,map,day,venues) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
- const items=eventPlacements(pins,day).map(({pin:{el,event},dy,stacked})=>{
+ const items=eventPlacements(pins,day).map(({pin:{el,event},labelY,stacked})=>{
   const root=el.firstElementChild;
   const pill=root.querySelector('.wu-pill'),tail=root.querySelector('.wu-tail');
   const glyph=root.querySelector('.wu-tm-attached-emoji');
-  el.style.translate=dy?'0px '+dy+'px':'none';
+  el.style.translate='none';
   // In a column, labels sit beside the emoji, out of the next event's hit area.
   pill.style.position=stacked?'absolute':'';
   pill.style.left=stacked?'calc(100% + 6px)':'';
-  pill.style.top=stacked?'5px':'';
+  pill.style.top=stacked?(5+labelY)+'px':'';
   pill.style.width=stacked?'max-content':'';
   pill.style.display=stacked&&!neighborhood?'none':'';
   tail.style.display=stacked?'none':'';
   ticketCorner(root,ticketmasterOnDay(event,day));
+  const badge=root.querySelector('.wu-ticket-corner');
+  if(badge){
+   badge.style.top=stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
+   badge.style.right=stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
+  }
   return {pill,tail,glyph,stacked};
  });
  const occupied=[];
