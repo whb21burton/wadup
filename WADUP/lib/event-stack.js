@@ -90,7 +90,9 @@ export function layoutEventPins(pins,map,day,venues) {
   pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
   pill.style.display=stacked&&!neighborhood?'none':'';
-  tail.style.display=stacked?'none':'';
+  // Leave 3px above the visible emoji, independent of its 40px hit area.
+  pill.style.marginBottom=stacked?'':'calc(var(--wu-map-emoji, 24px) * .5 - 17px)';
+  tail.style.display='none';
   ticketCorner(root,ticketmasterOnDay(event,day));
   const badge=root.querySelector('.wu-ticket-corner');
   if(badge){

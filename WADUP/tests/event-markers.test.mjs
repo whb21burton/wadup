@@ -66,9 +66,26 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   for(const {el} of pins){
    const pill=el.firstElementChild.querySelector('.wu-pill');
    assert.equal(el.style.translate,'none');
+   assert.equal(pill.style.marginBottom,'');
    assert.equal(pill.style.top,'50%');
    assert.equal(pill.style.translate,'0 -50%');
    assert.equal(pill.style.display,zoom>=15?'':'none');
   }
+ }
+});
+
+test('single event label tracks artwork size without shrinking the hit target',()=>{
+ const pill={style:{},getBoundingClientRect:()=>({width:102,right:150})};
+ const tail={style:{}},glyph={getBoundingClientRect:()=>({left:44,height:40})};
+ const root={style:{},querySelector:key=>({
+  '.wu-pill':pill,'.wu-tail':tail,'.wu-tm-attached-emoji':glyph
+ })[key]};
+ const el={style:{},firstElementChild:root};
+ for(const zoom of [10,14,18]){
+  layoutEventPins([{...early,el}],{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({right:400})})},'today',[]);
+  assert.equal(pill.style.marginBottom,'calc(var(--wu-map-emoji, 24px) * .5 - 17px)');
+  assert.equal(tail.style.display,'none');
+  assert.equal(root.style.translate,'none');
+  assert.equal(el.style.translate,'none');
  }
 });

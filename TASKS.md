@@ -817,3 +817,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] At zoom 15 and above, stagger each same-site emoji, ticket badge and name as a single chronological row. Restore overlapping centered artwork below zoom 15. Baseline 8e0a6b2.
 
 - [x] Handle completed single touches on event, venue and nightlife pins directly. Ignore duplicate map/click events and preserve independent performer buttons. Baseline 1c5d552.
+
+- [x] Tightened standalone event label spacing to 3px above the emoji font box. Preserved marker coordinates, tap area, and shared-location rows. Baseline 0e89ea0.
