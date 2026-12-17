@@ -130,9 +130,10 @@ function eventListingFlag(row) {
 
 function hasTicketmasterShow(event, day) {
   return eventPerformancesOnDay(event, day).some(show => {
-    const url = ticketDestination(show.url);
+    const direct = ticketStatus(show) !== 'dead' && ticketQuality(show.url) ? ticketDestination(show.url) : null;
+    const url = direct || ticketDestination(show.officialUrl);
     return url && /^(www\.)?ticketmaster\.(com|ca)$/.test(new URL(url).hostname)
-      && ticketQuality(url) > 0 && ticketStatus(show) !== 'dead';
+      && ticketQuality(url) > 0;
   });
 }
 
@@ -160,6 +161,7 @@ function eventKind(ev) {
 function specificEventEmoji(ev) {
   const title = String(ev.name || ev.title || '').toLowerCase();
   const all = [title, ev.segment, ev.genre, ev.subGenre, ev.event_type].filter(Boolean).join(' ').toLowerCase();
+  if (/\b(?:film series|movie screening|film screening)\b/.test(title)) return '🎬';
   if (/\bdrag[- ]+(?:racing|races?|racers?|strip|cars?|bikes?|trucks?|boats?|nationals|radial)\b|\b(?:nhra|ihra)\b/.test(all)) return '🏎️';
   if (/^music$/i.test(ev.segment || '') && (!ev.isOfficial || !/comedy|comedian|stand.up|improv|theat|broadway|musical/i.test(title))) return '🎵';
   // Prefer specific event titles/genres over generic source-provided icons.
@@ -1956,7 +1958,11 @@ export default function WadUp() {
       cache.officialByDate.set(day, official);
     }
     try {
-      const [ticketRows, officialRows] = await Promise.all([cache.rows, official]);
+      const [ticketRows, officialRows] = await Promise.all([cache.rows.catch(error => {
+        if (tmCacheRef.current === cache) tmCacheRef.current = null;
+        console.warn('Ticket cache unavailable, using venue schedules', error.message);
+        return [];
+      }), official]);
       if (request !== tmRequestRef.current) return;
       const events = mergeOfficialEventRows(officialRows.filter(row => !eventListingFlag(row)), ticketRows.filter(row => !eventListingFlag(row)));
       const grouped = new Map();
@@ -2656,6 +2662,8 @@ export default function WadUp() {
   // First click selects a main category; subsequent clicks on that
   // category expand/collapse its subcategories. Only one menu stays open.
   const selectCategory = (catId) => {
+    // Retry a failed initial load when opening Events. Reuse successful day requests.
+    if (catId === 'events' && mapObj.current) void fetchTM();
     if (socialDevelopmentEnabled && expertRanksRef.current) {
       expertRanksRef.current = null;
       setExpertMapActive(false);
