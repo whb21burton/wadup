@@ -821,3 +821,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Tightened standalone event label spacing to 3px above the emoji font box. Preserved marker coordinates, tap area, and shared-location rows. Baseline 0e89ea0.
 
 - [x] Stacked event names stay to the right as the map pans across the screen edge. Baseline 515d87f.
+
+- [x] Below zoom 15, show one emoji-and-count bubble per shared event location. Tap for chronological profile choices without zooming. Preserve staggered right-side rows at 15+. Baseline 2e10efc.

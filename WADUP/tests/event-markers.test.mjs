@@ -53,16 +53,20 @@ test('artwork shrinks with zoom, while only labels have offsets',()=>{
 test('same-site emoji, badge and name move as one row only at neighborhood zoom',()=>{
  const makePin=pin=>{
   const pill={style:{},getBoundingClientRect:()=>({width:100,right:402})};
-  const glyph={getBoundingClientRect:()=>({left:256})};
+  const glyph={getBoundingClientRect:()=>({left:256}),replaceChildren(child){this.firstElementChild=child;},set textContent(value){this.firstElementChild=null;}};
   const root={style:{},querySelector:key=>({
    '.wu-pill':pill,'.wu-tail':{style:{}},'.wu-tm-attached-emoji':glyph
   })[key]};
-  return {...pin,el:{style:{},firstElementChild:root}};
+  return {...pin,icon:pin.id==='class'?'🎉':'🎵',el:{style:{},firstElementChild:root,setAttribute(){},ownerDocument:{createElement:()=>({style:{}})}}};
  };
  const pins=[early,late].map(makePin);
  for(const [zoom,right] of [[12,500],[15,500],[15,320],[15,500],[19,320],[14,320]]){
   layoutEventPins(pins,{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({left:0,right})})},'today',[]);
   assert.deepEqual(pins.map(p=>p.el.firstElementChild.style.translate),zoom>=15?['0px -18px','0px 18px']:['none','none']);
+  assert.equal(pins[1].el.style.display,zoom<15?'none':'');
+  const summary=pins[0].el.firstElementChild.querySelector('.wu-tm-attached-emoji').firstElementChild;
+  assert.equal(summary?.textContent,zoom<15?'🎉 🎵 2':undefined);
+  assert.equal(pins[0].compactEvents?.length,zoom<15?2:undefined);
   for(const {el} of pins){
    const pill=el.firstElementChild.querySelector('.wu-pill');
    assert.equal(el.style.translate,'none');

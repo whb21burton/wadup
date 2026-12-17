@@ -65,7 +65,7 @@ export function eventPlacements(pins,day) {
  return [...columns.values()].flatMap(group=>group.sort((a,b)=>
   (a.times[0]||'99').localeCompare(b.times[0]||'99')||String(a.pin.id).localeCompare(String(b.pin.id))
  ).map(({pin},index)=>({
-  pin, stacked:group.length>1, labelY:(index-(group.length-1)/2)*36
+  pin, group, index, stacked:group.length>1, labelY:(index-(group.length-1)/2)*36
  })));
 }
 
@@ -76,11 +76,29 @@ function overlaps(a,b) {
 export function layoutEventPins(pins,map,day,venues) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
- const items=eventPlacements(pins,day).map(({pin:{el,event},labelY,stacked})=>{
+ const items=eventPlacements(pins,day).map(({pin,group,index,labelY,stacked})=>{
+  const {el,event}=pin;
+  const compact=stacked&&!neighborhood;
+  el.style.display=compact&&index!==0?'none':'';
+  pin.compactEvents=compact&&index===0?group:null;
   const root=el.firstElementChild;
   const pill=root.querySelector('.wu-pill'),tail=root.querySelector('.wu-tail');
   const glyph=root.querySelector('.wu-tm-attached-emoji');
   el.style.translate='none';
+  if(pin.compactEvents){
+   const icons=[...new Set(group.map(row=>row.pin.icon))].slice(0,3);
+   const summary=icons.join(' ')+' '+group.length;
+   if(!glyph.firstElementChild||glyph.textContent!==summary){
+    const bubble=el.ownerDocument.createElement('span');
+    bubble.style.cssText='display:block;box-sizing:border-box;white-space:nowrap;padding:0 10px;border-radius:16px;background:white;color:#101b2a;border:1.5px solid #4cdee9;font:600 clamp(12px,var(--wu-map-emoji,16px),16px)/30px system-ui;';
+    bubble.textContent=summary;
+    glyph.replaceChildren(bubble);
+   }
+   el.setAttribute('aria-label',group.length+' events: '+group.map(row=>row.pin.event.name).join(', '));
+  }else if(glyph.firstElementChild){
+   glyph.textContent=pin.icon;
+   el.setAttribute('aria-label',event.name);
+  }
   // Move the whole visible row together, including its badge and click target.
   // Without names, all artwork returns to the projected venue point.
   root.style.translate=stacked&&neighborhood?'0px '+labelY+'px':'none';
@@ -93,11 +111,11 @@ export function layoutEventPins(pins,map,day,venues) {
   // Leave 3px above the visible emoji, independent of its 40px hit area.
   pill.style.marginBottom=stacked?'':'calc(var(--wu-map-emoji, 24px) * .5 - 17px)';
   tail.style.display='none';
-  ticketCorner(root,ticketmasterOnDay(event,day));
+  ticketCorner(root,pin.compactEvents?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
   const badge=root.querySelector('.wu-ticket-corner');
   if(badge){
-   badge.style.top=stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
-   badge.style.right=stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
+   badge.style.top=pin.compactEvents?'-3px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
+   badge.style.right=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
   }
   return {pill,tail,glyph,stacked};
  });
@@ -124,4 +142,26 @@ export function layoutEventPins(pins,map,day,venues) {
    pill.style.display=tail.style.display='none';
   }else occupied.push(area);
  }
+}
+
+export function eventChoices(rows,day,formatTime,open){
+ const list=document.createElement('div');
+ list.style.cssText='max-height:40vh;overflow:auto;width:205px;color:#101b2a;font:600 14px system-ui;';
+ const heading=document.createElement('div');
+ heading.textContent=rows.length+' events here';
+ heading.style.padding='4px 6px 10px';
+ list.appendChild(heading);
+ for(const {pin,times} of rows){
+  const button=document.createElement('button');
+  button.type='button';
+  button.style.cssText='display:block;width:100%;background:white;border:0;border-top:1px solid #d7e5ea;padding:10px 6px;min-height:44px;text-align:left;cursor:pointer;color:inherit;font:inherit;white-space:normal;';
+  button.textContent=pin.icon+' '+pin.event.name+(ticketmasterOnDay(pin.event,day)?' 🎟️':'');
+  const detail=document.createElement('div');
+  detail.style.cssText='font-size:12px;color:#006574;margin-top:4px';
+  detail.textContent=[pin.event.venueName,times.map(time=>formatTime(time)).join(' · ')].filter(Boolean).join(' · ');
+  button.appendChild(detail);
+  button.onclick=e=>{e.stopPropagation();open(pin.id);};
+  list.appendChild(button);
+ }
+ return list;
 }

@@ -1,7 +1,7 @@
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { layoutEventPins, mapEmojiSize } from '../lib/event-stack.js';
+import { eventChoices, layoutEventPins, mapEmojiSize } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
@@ -1240,7 +1240,7 @@ export default function WadUp() {
 
   // Shared entry point for click on any pin — always opens that pin's own
   // popup directly, regardless of whatever else is nearby on screen.
-  function handlePinInteraction(id) {
+  function handlePinInteraction(id, individual=false) {
     const entry = pinRegistry.current.get(id);
     if (!entry) return;
     if (profileDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
@@ -1256,7 +1256,7 @@ export default function WadUp() {
       entry.el?.classList.add('wu-pin-selected', 'wu-pin-front');
       if (entry.el) entry.el.style.zIndex = '2147483000';
     }
-    entry.openPopup();
+    entry.openPopup(individual?null:entry.compactEvents);
   }
 
   function clearPinSelection(map) {
@@ -2008,8 +2008,9 @@ export default function WadUp() {
     });
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
-    const openPopup = () => {
-      infoWindow.current.setContent(buildTMPopup());
+    const openPopup = (rows) => {
+      const content=rows?.length ? eventChoices(rows,activeDateRef.current||todayIsoStr(),formatTime,id=>handlePinInteraction(id,true)) : buildTMPopup();
+      infoWindow.current.setContent(content);
       infoWindow.current.open(map, marker);
     };
 
@@ -2032,7 +2033,7 @@ export default function WadUp() {
         }, 350);
       };
       el.addEventListener('pointerenter', event => {
-        if (event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
+        if (entry.compactEvents || event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
         if (map.__wadupHoveredEvent === ev.id) { cancelClose(); return; }
         map.__wadupCloseEventHover?.();
         const popup = new window.google.maps.InfoWindow({ maxWidth: 240, disableAutoPan: true });
