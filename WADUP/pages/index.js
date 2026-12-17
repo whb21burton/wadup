@@ -1065,6 +1065,8 @@ export default function WadUp() {
     window.google.maps.OverlayView.preventMapHitsFrom?.(el);
     el.style.position='absolute';
     el.style.transform=base;
+    // Scale only the inner artwork. Scaling the translated wrapper moves the anchor.
+    el.style.setProperty('scale','1','important');
     // Center the glyph itself instead of the bottom of its name + icon box.
     overlay.centerGlyph = () => {
       const glyph=el.querySelector('.wu-tm-attached-emoji,.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon');

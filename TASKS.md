@@ -812,3 +812,4 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Account for sub-metre rounding at the same street address (399 McCallie Avenue) for visual stacking only.
 
 - [x] Supersedes prior emoji spacing. Center event artwork at saved coordinates at every zoom, allow overlaps, scale artwork with zoom, and offset only chronological labels. Removed ranked pin displacement at close zoom. Started from verified 4347fe0.
+- [x] Measured live Gate 11 centers at zoom 10 and 16. Disabled outer wrapper scaling to prevent a further hover displacement and retained both clickable labels at neighborhood zoom.

@@ -111,7 +111,14 @@ export function layoutEventPins(pins,map,day,venues) {
  for(const {pill,tail,box,label,stacked} of items){
   if(!label.width)continue;
   const area={left:label.left-5,right:label.right+8,top:label.top-8,bottom:label.bottom+3};
-  if((stacked&&area.right>bounds.right)||occupied.some(b=>b!==box&&overlaps(area,b))){
+  if(stacked){
+   // Keep each show's label independently tappable even when the glyphs coincide.
+   if(area.right>bounds.right && box.left-label.width-6>=bounds.left)
+    pill.style.left=(-label.width-6)+'px';
+   occupied.push(area);
+   continue;
+  }
+  if(occupied.some(b=>b!==box&&overlaps(area,b))){
    pill.style.display=tail.style.display='none';
   }else occupied.push(area);
  }
