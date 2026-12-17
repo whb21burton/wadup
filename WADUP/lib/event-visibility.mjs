@@ -5,7 +5,7 @@ function fields(row) {
     .map(value=>value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());
 }
 
-const performance = /\b(?:drag (?:queens?|kings?|shows?|brunch(?:es)?|bingo|cabaret|revue|performances?|artists?|ball|night|pageant|story ?time|trivia|karaoke|dinner|burlesque|extravaganza)|in drag|ru ?paul(?: s)? drag race|drag race (?:live|watch party|viewing party|all stars|werq the world))\b/;
+const performance = /\b(?:drag (?:experience|match|progeny|and clowns|queens?|kings?|shows?|brunch(?:es)?|bingo|cabaret|revue|performances?|artists?|ball|night|pageant|story ?time|trivia|karaoke|dinner|burlesque|extravaganza)|in drag|is a drag|ru ?paul(?: s)? drag race|drag race (?:live|watch party|viewing party|all stars|werq the world))\b/;
 const racing = /\b(?:nhra|ihra|drag ?(?:races?|racing|racers?|strip|cars?|bikes?|trucks?|boats?|nationals|radial)|dragsters?)\b/;
 
 export function visibleEvent(row) {

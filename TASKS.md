@@ -800,5 +800,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 
 ## December 17 — Development baseline and event visibility
 
-- [x] Verified dev and integration/profile-business at d264378. Added baseline checks to development instructions. Local event visibility tests passed 18/18.
+- [x] Verified dev and integration/profile-business at d264378. Added baseline checks to development instructions. Local event visibility tests passed 24/24 including examples from the DEV catalog.
 - [ ] Correct dev domain tracking from recovery/original-experience to integration/profile-business. Verify protected DEV build and test map, calendar, catalog and Discover before release. Catalog count reflects unfiltered source pagination.
