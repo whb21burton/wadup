@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutEventPins,mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
+import {eventBubbleScale,layoutEventPins,mapEmojiSize,eventPlacements,ticketmasterOnDay} from '../lib/event-stack.js';
 test('ticket badge follows seller and date, including affiliate links',()=>{
  const url='https://www.ticketmaster.com/event/ABC';
  const event={showings:[{dateStr:'a',officialUrl:url},{dateStr:'b',url:'https://www.ticketweb.com/event/ABC'}]};
@@ -57,7 +57,7 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   const root={style:{},querySelector:key=>({
    '.wu-pill':pill,'.wu-tail':{style:{}},'.wu-tm-attached-emoji':glyph
   })[key]};
-  return {...pin,icon:pin.id==='class'?'🎉':'🎵',el:{style:{},firstElementChild:root,setAttribute(){},ownerDocument:{createElement:()=>({style:{}})}}};
+  return {...pin,icon:pin.id==='class'?'🎉':'🎵',el:{style:{},firstElementChild:root,setAttribute(){},ownerDocument:{createElement:()=>({style:{},querySelector:()=>null})}}};
  };
  const pins=[early,late].map(makePin);
  for(const [zoom,right] of [[12,500],[15,500],[15,320],[15,500],[19,320],[14,320]]){
@@ -67,7 +67,7 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   const summary=pins[0].el.firstElementChild.querySelector('.wu-tm-attached-emoji').firstElementChild;
   assert.equal(summary?.textContent,zoom<15?'🎉 🎵 2':undefined);
   if(summary){
-   assert.match(summary.style.cssText,/clamp\(10px,.*13px\)\/1\.65/);
+   assert.match(summary.style.cssText,/--wu-event-bubble-scale/);
    assert.match(summary.style.cssText,/margin:0 6px/);
   }
   assert.equal(pins[0].compactEvents?.length,zoom<15?2:undefined);
@@ -96,5 +96,14 @@ test('single event label tracks artwork size without shrinking the hit target',(
   assert.equal(tail.style.display,'none');
   assert.equal(root.style.translate,'none');
   assert.equal(el.style.translate,'none');
+ }
+});
+
+test('regional bubbles shrink continuously up to the city cap',()=>{
+ assert.ok(eventBubbleScale(8)<.18);
+ assert.equal(eventBubbleScale(12),1);
+ for(let z=1;z<=15;z+=.25){
+  assert.ok(eventBubbleScale(z)<=1);
+  assert.ok(eventBubbleScale(z)>=eventBubbleScale(z-.25));
  }
 });

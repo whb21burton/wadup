@@ -1,7 +1,7 @@
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { eventChoices, layoutEventPins, mapEmojiSize } from '../lib/event-stack.js';
+import { eventChoices, layoutEventPins, mapEmojiSize, eventBubbleScale } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
@@ -2018,7 +2018,7 @@ export default function WadUp() {
     const syncEventStack = () => {
       const selected = map.__wadupSelectedVenueId === ev.id;
       el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : '';
-      contentEl.style.transform = el.matches(':hover') ? 'scale(1.12)' : 'scale(1)';
+      contentEl.style.transform = !entry.compactEvents && el.matches(':hover') ? 'scale(1.12)' : 'scale(1)';
     };
     el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncEventStack();});
     el.addEventListener('pointerleave', syncEventStack);
@@ -2709,6 +2709,7 @@ export default function WadUp() {
       });
       map.addListener('click', initialLocation.cancel);
       mapRef.current.addEventListener('pointerdown', initialLocation.cancel, {once:true});
+      map.getDiv().style.setProperty('--wu-event-bubble-scale',eventBubbleScale(map.getZoom()));
       map.getDiv().style.setProperty('--wu-map-emoji',mapEmojiSize(map.getZoom())+'px');
       setZoomClass(map.getZoom()<7?'zoom-far':map.getZoom()<11?'zoom-mid':'zoom-near');
 
@@ -2763,6 +2764,7 @@ export default function WadUp() {
           map.__wadupZoomFrame = null;
           if (mapObj.current !== map || !mapRef.current) return;
           const z = map.getZoom();
+          map.getDiv().style.setProperty('--wu-event-bubble-scale',eventBubbleScale(z));
           map.getDiv().style.setProperty('--wu-map-emoji',mapEmojiSize(z)+'px');
           const zc = z < 7 ? 'zoom-far' : z < 11 ? 'zoom-mid' : 'zoom-near';
           setZoomClass(zc);

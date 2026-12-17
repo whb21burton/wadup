@@ -825,3 +825,5 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Below zoom 15, show one emoji-and-count bubble per shared event location. Tap for chronological profile choices without zooming. Preserve staggered right-side rows at 15+. Baseline 2e10efc.
 
 - [x] Reduced only the shared-location count bubble at city zoom. Retained the 40px touch height and neighborhood rows. Baseline af7dfa6.
+
+- [x] Shared event bubbles cap at city zoom 12 and shrink toward regional scale. Badge scales with the bubble. No event ranking changes. Baseline 923ba53.
