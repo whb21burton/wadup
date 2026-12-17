@@ -343,10 +343,13 @@ export default function WadUp() {
   const venueEventsRef = useRef([]);
   const venueEventsById = useRef(new Map());
   const verifiedMusicByVenue = useRef(new Map());
-  const musicFilterRef = useRef({});
-  const [musicFilters,setMusicFilters] = useState({});
-  const happyHourFilterRef = useRef({});
-  const [happyHourFilters,setHappyHourFilters] = useState({});
+  const scheduleFiltersRef = useRef({});
+  const [scheduleFilters,setScheduleFilters] = useState({});
+  function setCategorySchedule(catId, filters) {
+    // The map reads the ref synchronously, before the buttons render again.
+    scheduleFiltersRef.current = {...scheduleFiltersRef.current, [catId]:filters};
+    setScheduleFilters(scheduleFiltersRef.current);
+  }
   const musicForVenue = (venue,date,now=new Date()) => {
     const events=verifiedMusicByVenue.current.get(venue.id);
     return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
@@ -488,9 +491,7 @@ export default function WadUp() {
     : {state:null,city:null},[foodLeaderboardOpen,mobileRatersOpen,feedRevision]);
   const [feedNow, setFeedNow] = useState(() => Date.now());
   const [openDropdown, setOpenDropdown] = useState(null);
-  const subcategoryByChipRef = useRef({});
   const openDropdownRef = useRef(null);
-  useEffect(() => { subcategoryByChipRef.current = subcategoryByChip; }, [subcategoryByChip]);
   useEffect(() => { openDropdownRef.current = openDropdown; }, [openDropdown]); // which category's subcategory list is expanded
   const [trendingNow,    setTrendingNow]    = useState([]);
   const [topRanked,      setTopRanked]      = useState([]);
@@ -524,7 +525,7 @@ export default function WadUp() {
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
   },[mobileDropdown,sheetExpanded,isMobileMap]);
   useEffect(()=>{
-    if (isMobileMap) mobileTop.current?.querySelector('.chips [aria-pressed="true"]')
+    if (isMobileMap) mobileTop.current?.querySelector('.mobile-category-label[aria-pressed="true"]')
       ?.closest('.mobile-category-chip')?.scrollIntoView({block:'nearest',inline:'nearest'});
   },[activeChip,isMobileMap]);
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
@@ -825,7 +826,7 @@ export default function WadUp() {
   useEffect(() => {
     const id = setInterval(() => {
       if (activeCategoryRef.current === 'events' || activeCategoryRef.current === 'wadup' ||
-        musicFilterRef.current[activeCategoryRef.current] || activeCategoryRef.current==='bars') {
+        scheduleFiltersRef.current[activeCategoryRef.current]?.music || activeCategoryRef.current==='bars') {
         filterPinsRef.current?.(); setFeedNow(Date.now());
       }
     }, 5 * 60 * 1000);
@@ -859,7 +860,7 @@ export default function WadUp() {
     // keeps the plain category match it always had.
     const clockNow = new Date();
     const homeRows = new Map();
-    const happyHourOnly=Boolean(happyHourFilterRef.current[chip]);
+    const {music:musicOnly=false, happyHour:happyHourOnly=false} = scheduleFiltersRef.current[chip] || {};
     const eligible = venuesRef.current.filter(v => {
       if (!v.live || v.is_hidden || v.is_private || v.regional_excluded) return false;
       if (chip !== 'wadup') {
@@ -882,7 +883,6 @@ export default function WadUp() {
     const experienceRanked = chip==='activities' || chip==='must-see' || coffeeOnly;
     const experienceScope = coffeeOnly ? COFFEE_SUBCATEGORY : chip==='must-see' ? 'must-see' :
       chip==='activities' && activityFilters.length===1 ? activityFilters[0] : null;
-    const musicOnly=Boolean(musicFilterRef.current[chip]);
     const musicNow = musicOnly ? new Date() : null;
     const musicById=new Map();
     if(musicOnly)for(const venue of eligible){
@@ -2689,7 +2689,12 @@ export default function WadUp() {
             activeDateRef.current = state.date;
             setActiveDate(state.date);
           }
-          if (state.subcategories && typeof state.subcategories === 'object') setSubcategoryByChip(state.subcategories);
+          if (state.subcategories && typeof state.subcategories === 'object') {
+            activeSubcategoryRef.current = Object.fromEntries(Object.entries(state.subcategories)
+              .filter(([,values]) => Array.isArray(values)));
+            setSubcategoryByChip(activeSubcategoryRef.current);
+            setActiveSubcategory(activeSubcategoryRef.current[activeCategoryRef.current] || []);
+          }
           if (state.dropdown) setOpenDropdown(state.dropdown);
           setShowSplash(false);
         }
@@ -2718,7 +2723,7 @@ export default function WadUp() {
           zoom: m.getZoom(),
           chip: activeCategoryRef.current,
           date: activeDateRef.current,
-          subcategories: subcategoryByChipRef.current,
+          subcategories: activeSubcategoryRef.current,
           dropdown: openDropdownRef.current,
         };
         try { sessionStorage.setItem('wadup_map_state', JSON.stringify(state)); } catch { /* private browsing */ }
@@ -2898,52 +2903,63 @@ export default function WadUp() {
     };
   }, [nudgeMap]);
 
-  // Both selectors share category and subcategory selection. Desktop retains its existing click-to-expand interaction.
+  // Both selectors share category and subcategory selection.
   const selectCategory = (catId, toggleActive = true) => {
     if (profileDevelopmentEnabled && expertRanksRef.current) {
       expertRanksRef.current = null;
       setExpertMapActive(false);
-      filterPins();
     }
-    if (activeCategoryRef.current === catId) {
-      if (toggleActive) setOpenDropdown(prev => prev === catId ? null : catId);
-      return;
+    if (activeCategoryRef.current !== catId) {
+      if (mapObj.current?.__wadupSelectedVenueId) {
+        clearPinSelection(mapObj.current);
+        infoWindow.current?.close();
+      }
+      activeCategoryRef.current = catId;
+      setActiveChip(catId);
+      setActiveSubcategory(activeSubcategoryRef.current[catId] || []);
+      setOpenDropdown(null);
+    } else if (toggleActive) {
+      setOpenDropdown(prev => prev === catId ? null : catId);
     }
-    if (mapObj.current?.__wadupSelectedVenueId) {
-      clearPinSelection(mapObj.current);
-      infoWindow.current?.close();
-    }
-    activeCategoryRef.current = catId;
-    setActiveChip(catId);
-    setActiveSubcategory(activeSubcategoryRef.current[catId] || []);
-    setOpenDropdown(null);
     filterPins();
   };
-  const toggleCategoryScheduleFilter = (catId, filterRef, setFilters) => {
-    const next={...filterRef.current,[catId]:!filterRef.current[catId]};
-    filterRef.current=next;
-    setFilters(next);
+  const toggleCategoryScheduleFilter = (catId, key) => {
+    const filters = scheduleFiltersRef.current[catId] || {};
+    setCategorySchedule(catId, {...filters, [key]:!filters[key]});
     if(mapObj.current){clearPinSelection(mapObj.current);infoWindow.current?.close();}
     selectCategory(catId,false);
     setSheetExpanded(false);
-    filterPins();
   };
   const selectActivityGroup = (group) => {
     const ids=group.subcategories.map(item=>item.id);
     const current=activeSubcategoryRef.current.activities || [];
     const values=current.length===ids.length&&ids.every(id=>current.includes(id))?[]:ids;
-    selectCategory('activities',false);
     activeSubcategoryRef.current={...activeSubcategoryRef.current,activities:values};
     setSubcategoryByChip(activeSubcategoryRef.current);
     setActiveSubcategory(values);
-    filterPins();
+    selectCategory('activities',false);
   };
-  const onChipClick = selectCategory;
-  const onCategoryClick = selectCategory;
+  const onCategoryClick = (catId, toggleActive = true) => {
+    // The Restaurants label means all restaurants. Its arrow and schedule
+    // buttons must leave the other selections intact.
+    if (catId === 'restaurant') {
+      if (scheduleFiltersRef.current.restaurant) setCategorySchedule(catId,{});
+      if (activeSubcategoryRef.current.restaurant?.length) {
+        activeSubcategoryRef.current = {...activeSubcategoryRef.current,restaurant:[]};
+        setSubcategoryByChip(activeSubcategoryRef.current);
+        setActiveSubcategory(activeSubcategoryRef.current.restaurant);
+      }
+      if (mapObj.current?.__wadupSelectedVenueId) {
+        clearPinSelection(mapObj.current);
+        infoWindow.current?.close();
+      }
+    }
+    selectCategory(catId,toggleActive);
+  };
   const onMobileCategoryClick = catId => {
     setMobileDropdown(null);
     setSheetExpanded(false);
-    selectCategory(catId,false);
+    onCategoryClick(catId,false);
   };
   const onSubcategoryClick = (catId, subcatId, e) => {
     e.stopPropagation();
@@ -3069,7 +3085,7 @@ export default function WadUp() {
     } else if (result.type === 'event') {
       flyTo(result.item.lng, result.item.lat);
     } else if (result.type === 'category') {
-      onChipClick(result.item.id);
+      onCategoryClick(result.item.id);
     }
     closeSearch();
   };
@@ -3097,10 +3113,10 @@ export default function WadUp() {
   );
 
   const renderScheduleToggles = category => ['restaurant','bars'].includes(category.id)&& <>
-    <button type="button" className="music-category-toggle" aria-pressed={Boolean(musicFilters[category.id])}
-      aria-label={category.label+' live music'} onClick={()=>toggleCategoryScheduleFilter(category.id,musicFilterRef,setMusicFilters)}><span aria-hidden="true">🎵</span></button>
-    {hotDealsEnabled && <button type="button" className="music-category-toggle" aria-pressed={Boolean(happyHourFilters[category.id])}
-      aria-label={category.label+' happy hours'} onClick={()=>toggleCategoryScheduleFilter(category.id,happyHourFilterRef,setHappyHourFilters)}><span aria-hidden="true">🕒</span></button>}
+    <button type="button" className="music-category-toggle" aria-pressed={Boolean(scheduleFilters[category.id]?.music)}
+      aria-label={category.label+' live music'} onClick={()=>toggleCategoryScheduleFilter(category.id,'music')}><span aria-hidden="true">🎵</span></button>
+    {hotDealsEnabled && <button type="button" className="music-category-toggle" aria-pressed={Boolean(scheduleFilters[category.id]?.happyHour)}
+      aria-label={category.label+' happy hours'} onClick={()=>toggleCategoryScheduleFilter(category.id,'happyHour')}><span aria-hidden="true">🕒</span></button>}
   </>;
   const renderActivityGroup = group => group.label&&
     <button type="button" className="activity-subcategory-heading" aria-pressed={group.subcategories.every(item=>(subcategoryByChip.activities||[]).includes(item.id))}
@@ -3134,7 +3150,15 @@ export default function WadUp() {
           return (
             <div key={c.id}>
               <div className="desktop-category-heading">
-              <button
+              {c.id==='restaurant' ? (
+                <div className={`cat-item restaurant-selector${isActive ? ' active' : ''}`}>
+                  <button type="button" aria-pressed={isActive} onClick={()=>onCategoryClick(c.id)}>{c.label}</button>
+                  <button type="button" aria-label={c.label+' subcategories'} aria-expanded={isOpen}
+                    onClick={()=>setOpenDropdown(isOpen ? null : c.id)}>
+                    <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>
+                  </button>
+                </div>
+              ) : <button
                 type="button"
                 className={`cat-item${isActive ? ' active' : ''}`}
                 aria-pressed={isActive}
@@ -3145,7 +3169,7 @@ export default function WadUp() {
               >
                 <span>{c.label}</span>
                 {hasSubcats && <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>}
-              </button>
+              </button>}
               {renderScheduleToggles(c)}
               </div>
               {hasSubcats && (
