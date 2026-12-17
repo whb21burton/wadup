@@ -1,6 +1,6 @@
 import { EVENT_VENUES } from './event-venues.js';
 import { localIsoDate } from './data.js';
-import { ticketStatus, ticketDestination } from './ticket-quality.js';
+import { protectedTicketPreview, ticketStatus, ticketDestination } from './ticket-quality.js';
 
 export const signalVenue = EVENT_VENUES.find(v => v.id === 'chattanooga-the-signal');
 export function previewEnabled() {
@@ -57,6 +57,7 @@ export async function cachedEvents(client,fromDay,toDay,bounds,preview=false) {
       sample.push(...signalFixtures(localIsoDate(date)));
     return sample;
   }
+  if(protectedTicketPreview())return [];
   const seen=new Map();
   const page=400;
   for (let start=0;;start+=page) {

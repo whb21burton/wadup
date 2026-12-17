@@ -46,3 +46,9 @@ test('cache paging, URL rejection and failure reporting',async()=>{
   db.range=()=>({error:true});
   await assert.rejects(cachedEvents(db,day,day,[]),/unavailable/);
 });
+test('preview without sample selection never queries live cache',async()=>{
+ const previous=globalThis.window;
+ globalThis.window={location:{hostname:'dev.wadup.app',search:''}};
+ try {assert.deepEqual(await cachedEvents(null,day,day,[]),[]);}
+ finally {if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+});

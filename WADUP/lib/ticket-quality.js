@@ -1,10 +1,24 @@
 // Structural validation only; never request ticket pages during map rendering.
 const rejectedEventIds = new Set(['Z7r9jZ1A7Pv4y','Z7r9jZ1A70gug']);
 const ticketHosts = new Set(['www.ticketmaster.com','ticketmaster.com','www.ticketmaster.ca','ticketmaster.ca','www.livenation.com','livenation.com','www.ticketweb.com','ticketweb.com','www.ticketweb.ca','ticketweb.ca','www.universe.com','universe.com','www.etix.com','www.axs.com','seatgeek.com','www.gofevo.com']);
+const affiliateHost='ticketmaster.evyy.net';
+const usProviders=new Set(['www.ticketmaster.com','ticketmaster.com','www.livenation.com','livenation.com']);
+export function protectedTicketPreview() {
+  if(process.env.NEXT_PUBLIC_SUPABASE_URL==='https://abershsbvasnmexgaeje.supabase.co')return true;
+  if(typeof window==='undefined')return false;
+  const host=window.location.hostname;
+  return host==='dev.wadup.app'||host.endsWith('.vercel.app');
+}
 export function ticketDestination(url) {
   try {
     let u=new URL(url);
-    if(u.hostname==='ticketmaster.evyy.net')u=new URL(u.searchParams.get('u'));
+    if(u.hostname===affiliateHost) {
+      if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||
+         u.pathname!=='/c/7691820/264167/4272'||u.searchParams.getAll('u').length!==1||
+         [...u.searchParams.keys()].some(k=>k!=='u'))return null;
+      u=new URL(u.searchParams.get('u'));
+      if(!usProviders.has(u.hostname))return null;
+    }
     if(u.protocol!=='https:'||u.username||u.password||u.port||!ticketHosts.has(u.hostname)||u.pathname.length<=1)return null;
     if(/^(www\.)?(ticketmaster|livenation)\./.test(u.hostname)&&!/\/event\/[a-z0-9_-]+(?:\/|$)/i.test(u.pathname))return null;
     // Preserve provider-specific query parameters; some identify the performance.
@@ -22,9 +36,10 @@ export function affiliateTicketUrl(ticketUrl, account) {
  const destination=ticketDestination(ticketUrl);
  if(!destination||!ticketQuality(destination))return null;
  const provider=new URL(destination);
- if(!['www.ticketmaster.com','ticketmaster.com','www.livenation.com','livenation.com'].includes(provider.hostname)) {
-  return new URL(ticketUrl).hostname==='ticketmaster.evyy.net' ? ticketUrl : destination;
- }
+ if(!usProviders.has(provider.hostname))return destination;
+ // Hold unknown tracking formats until Ticketmaster confirms attribution rules.
+ if(protectedTicketPreview()||String(account)!=='7691820')return null;
+ if([...provider.searchParams.keys()].some(k=>/^(?:irgwc|irclickid|sharedid|aid|affiliateid)$/i.test(k)))return null;
  return `https://ticketmaster.evyy.net/c/${encodeURIComponent(account)}/264167/4272?u=${encodeURIComponent(destination)}`;
 }
 export function officialTicketLink(officialUrl, venueWebsite, affiliateAccount) {
@@ -38,7 +53,11 @@ export function officialTicketLink(officialUrl, venueWebsite, affiliateAccount) 
   else if(ticketDestination(url.href)||['eventim.us','www.eventim.us'].includes(url.hostname)||
     (url.hostname==='my.alliancetheatre.org'&&/^\/\d+\/\d+\/?$/.test(url.pathname))||
     (url.hostname==='foxtheatre.evenue.net'&&/^\/events\/[^/]+\/?$/.test(url.pathname)))label='Get Tickets';
-  return {url:affiliateTicketUrl(url.href,affiliateAccount)||url.href,label};
+  if(url.hostname===affiliateHost||usProviders.has(url.hostname)) {
+   const tracked=affiliateTicketUrl(url.href,affiliateAccount);
+   return tracked ? {url:tracked,label} : null;
+  }
+  return {url:url.href,label};
  }catch{return null;}
 }
 export function preferredTicketRecord(a,b) {

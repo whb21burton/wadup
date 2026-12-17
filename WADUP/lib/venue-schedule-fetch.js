@@ -1,3 +1,4 @@
+import { signalListing } from './signal-listing.js';
 import { EVENT_VENUES } from './event-venues.js';
 import { allianceProduction, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
 import { fetchSongbirdsEvents, usesSongbirdsFeed } from './songbirdsEvents.mjs';
@@ -94,7 +95,11 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date());
   let performances;
   let partial=false;
-  if(venue.id==='chattanooga-the-signal') performances=parseSignalSchedule(html,venue);
+  if(venue.id==='chattanooga-the-signal') {
+   const structured=signalListing(html,venue);
+   performances=structured.length?structured:parseSignalSchedule(html,venue);
+   partial=true; // No proof of full coverage across the venue's Load More pages.
+  }
   else if(venue.id==='atlanta-fox') ({rows:performances,partial}=await fetchFoxShowings(html,venue,fetcher));
   else if(venue.id==='atlanta-alliance-theatre') ({rows:performances,partial}=await fetchAllianceShowings(html,venue,fetcher,today));
   else if(venue.sharedSchedule) performances=parseTivoliSchedule(html,venue);
