@@ -1,6 +1,6 @@
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { layoutEventStacks } from '../lib/event-stack.js';
+import { layoutEventPins } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
 import {usePerformerLive} from '../components/performer-live';
@@ -1030,7 +1030,6 @@ export default function WadUp() {
     const tmPins = [...pinRegistry.current.values()]
       .filter(e => e.type === 'tm' && e.overlay?.getMap?.() === map && e.el?.isConnected)
       .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    layoutEventStacks(tmPins,map,activeDateRef.current||todayIsoStr(),handlePinInteraction,formatTime);
     // At very close zoom, spread overlapping ranked restaurant emoji+label pairs together.
     const rankedPairs = [...(pinRegistry.current?.values() || [])].filter(e => e.overlay?.__attachedEmojiShell && e.overlay?.getMap?.() === map);
     const closeZoom = (map.getZoom() || 0) >= 19;
@@ -1054,6 +1053,7 @@ export default function WadUp() {
     const venuePins=[...pinRegistry.current.values()].filter(entry=>
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
+    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins);
     const labels=[],glyphs=[];
     for(const entry of [...venuePins,...tmPins]){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
@@ -1079,6 +1079,7 @@ export default function WadUp() {
   function makeOverlay(pos, el, map, anchor = 'bottom') {
     const base = anchor === 'center' ? 'translate(-50%, -50%)' : anchor === 'top' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
     const overlay = new window.google.maps.OverlayView();
+    window.google.maps.OverlayView.preventMapHitsFrom?.(el);
     el.style.position='absolute';
     el.style.transform=base;
     let lastX,lastY;
@@ -1264,6 +1265,7 @@ export default function WadUp() {
     map.__wadupSelectedPin = null;
     map.__wadupSelectedVenueId = null;
     selected?.classList.remove('wu-pin-selected', 'wu-pin-front');
+    if(selected?.querySelector('.wu-tm-attached-emoji')) selected.style.zIndex='';
     selected?.dispatchEvent(new Event('wadup-restack'));
   }
 
@@ -1974,7 +1976,7 @@ export default function WadUp() {
     contentEl.appendChild(tail);
     const emojiShell = document.createElement('div');
     emojiShell.className = 'wu-tm-attached-emoji';
-    emojiShell.style.cssText = 'font-size:25px;line-height:30px;height:30px;min-width:30px;display:flex;align-items:center;justify-content:center;pointer-events:auto;filter:drop-shadow(0 1px 3px #0006);';
+    emojiShell.style.cssText = 'font-size:25px;line-height:30px;height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;pointer-events:auto;filter:drop-shadow(0 1px 3px #0006);';
     emojiShell.textContent = icon;
     contentEl.appendChild(emojiShell);
 
@@ -1998,6 +2000,16 @@ export default function WadUp() {
 
     const overlay = makeOverlay(pos, el, map);
     overlay.__tmEventPin = true;
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label',ev.name);
+    el.tabIndex=0;
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault();
+        e.stopPropagation();
+        handlePinInteraction(ev.id);
+      }
+    });
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
     const openPopup = () => {
@@ -2027,7 +2039,7 @@ export default function WadUp() {
         }, 350);
       };
       el.addEventListener('pointerenter', event => {
-        if (el.querySelector('.event-stack') || event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
+        if (event.pointerType !== 'mouse' || map.__wadupSelectedPin || map.__wadupMoving) return;
         if (map.__wadupHoveredEvent === ev.id) { cancelClose(); return; }
         map.__wadupCloseEventHover?.();
         const popup = new window.google.maps.InfoWindow({ maxWidth: 240, disableAutoPan: true });
