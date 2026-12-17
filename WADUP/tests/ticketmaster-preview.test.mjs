@@ -52,3 +52,22 @@ test('preview without sample selection never queries live cache',async()=>{
  try {assert.deepEqual(await cachedEvents(null,day,day,[]),[]);}
  finally {if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
 });
+test('DEV shows samples by default while production cannot opt in',()=>{
+ const old=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ const previous=globalThis.window;
+ try {
+  process.env.NEXT_PUBLIC_SUPABASE_URL='https://abershsbvasnmexgaeje.supabase.co';
+  globalThis.window={location:{hostname:'dev.wadup.app',search:''}};
+  assert.equal(previewEnabled(),true);
+  window.location.search='?tmPreview=off';
+  assert.equal(previewEnabled(),false);
+  window.location={hostname:'wadup.app',search:'?tmPreview=signal'};
+  assert.equal(previewEnabled(),false);
+  window.location.hostname='dev.wadup.app';
+  process.env.NEXT_PUBLIC_SUPABASE_URL='https://other.example';
+  assert.equal(previewEnabled(),false);
+ } finally {
+  if(old===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=old;
+  if(previous===undefined)delete globalThis.window;else globalThis.window=previous;
+ }
+});

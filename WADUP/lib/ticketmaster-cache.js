@@ -8,7 +8,8 @@ export function previewEnabled() {
   const {hostname,search} = window.location;
   return process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
     (hostname === 'localhost' || hostname === 'dev.wadup.app' || hostname.endsWith('.vercel.app')) &&
-    new URLSearchParams(search).get('tmPreview') === 'signal';
+    (new URLSearchParams(search).get('tmPreview') === 'signal' ||
+     (hostname === 'dev.wadup.app' && !new URLSearchParams(search).has('tmPreview')));
 }
 
 // These cache-shaped records never enter Supabase or a provider API.

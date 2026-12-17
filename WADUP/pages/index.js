@@ -2172,7 +2172,7 @@ export default function WadUp() {
     }
     let official = cache.officialByDate.get(day);
     if (!official) {
-      official = preview ? Promise.resolve([]) : fetch('/api/venue-performances?date=' + encodeURIComponent(day))
+      official = fetch('/api/venue-performances?date=' + encodeURIComponent(day))
         .then(async response => {
           if (!response.ok) throw Error('Official venue schedule unavailable');
           const body = await response.json();
@@ -3661,6 +3661,10 @@ export default function WadUp() {
         {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
+          {mapReady && activeChip==='events' && previewEnabled() &&
+            <a href="/ticket-preview" style={{position:'absolute',top:'22%',left:'50%',transform:'translateX(-50%)',zIndex:14,whiteSpace:'nowrap',borderRadius:20,padding:'9px 14px',background:'#091426',color:'#fff',fontSize:13,fontWeight:600,boxShadow:'0 2px 8px #0003'}}>
+              The Signal · Ticketmaster test shows →
+            </a>}
           {showDiscoveryAttribution && activeChip !== 'wadup' && !isMobileMap && <DiscoveryMapAttribution />}
           {profileDevelopmentEnabled && !isMobileMap && <div className="desktop-food-map" style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
             <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
