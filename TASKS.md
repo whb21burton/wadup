@@ -145,3 +145,8 @@ The original category data and desktop sidebar source match `f068691`. The inher
 
 - Development commit a27b2f5 uses event emojis across the map, search and lists. Ticketmaster badges follow selected-day ticket destinations. The page filters flagged drag listings from venue, official and cached event inputs while retaining motorsports. No source rows changed.
 - 20 focused Node checks passed for event wording, category icons and seller links across dates. Still verify the protected preview on mobile and desktop, including pin taps and grouped showtimes. No production release.
+
+### December 17 preview follow-up
+
+- The development Ticketmaster cache was empty. The official feed returned six performances including two Walker Theatre screenings. d99f399 recognizes direct Ticketmaster URLs from official schedules, retries on Events selection and lets official shows load through a cache error.
+- Replayed all six rows through the page loader with both empty and rejected cache responses. Verified five grouped events, the Walker film icon and ticket badge and two distinct decoded ticket links. Check actual mobile rendering and resolve the separate missing preview cache inventory. No writes to provider data or production.
