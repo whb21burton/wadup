@@ -797,3 +797,8 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Selecting Music and Happy Hour now shows venues with either schedule once per venue. The selected category, subcategories and local day still apply. Music alone keeps the original category ranks.
 - [x] A category switch clears the old schedule and subtype choices. Direct taps on a different category's schedule or subtype keep the new choice. The Restaurants label still resets its filters. Menu arrows only open or close their menus.
 - [x] All 33 tests in the seven targeted map, viewport, activity, schedule and event suites passed. An offline replay of the mobile and desktop button handlers with fixture venues and a simulated map reproduced both prior failures. Both filter orders returned all three matching venues once, switching to Bars cleared both Restaurant toggles, and a direct cross-category tap retained the new choice. Live phone review is pending.
+
+## December 17 — Development baseline and event visibility
+
+- [x] Verified dev and integration/profile-business at d264378. Added baseline checks to development instructions. Local event visibility tests passed 18/18.
+- [ ] Correct dev domain tracking from recovery/original-experience to integration/profile-business. Verify protected DEV build and test map, calendar, catalog and Discover before release. Catalog count reflects unfiltered source pagination.

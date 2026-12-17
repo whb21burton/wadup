@@ -1,3 +1,4 @@
+import {visibleEvent} from '../lib/event-visibility.mjs';
 import {cachedEvents,previewEnabled,regionalBounds,inRadius,sampleDestination,sampleLabel} from '../lib/ticketmaster-cache.js';
 import {catalogTicketUrl,affiliateTicketUrl,suppressTicketDuplicates,ticketStatus} from '../lib/ticket-quality.js';
 import { useEffect, useState, useCallback, useMemo } from 'react';
@@ -246,8 +247,8 @@ export default function Discover() {
     setTrendingVenues(trendingData);
     setBestRatedVenues(bestRatedData);
     setLocalFavorites(localFavData);
-    setTonightVenueEvents(tonightVE.data || []);
-    setWeekendVenueEvents(weekendVE.data || []);
+    setTonightVenueEvents((tonightVE.data || []).filter(visibleEvent));
+    setWeekendVenueEvents((weekendVE.data || []).filter(visibleEvent));
     setTonightTM(tonightTMData);
     setWeekendTM(weekendTMData);
     setLoading(false);

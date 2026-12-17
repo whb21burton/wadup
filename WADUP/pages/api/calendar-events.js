@@ -1,3 +1,4 @@
+import {visibleEvent} from '../../lib/event-visibility.mjs';
 
 import {isIsolatedSocialDatabase} from '../../lib/social-development';
 import {performersEnabled} from '../../lib/performers';
@@ -46,9 +47,9 @@ export default async function handler(req,res) {
     }
     const events=calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock);
     return res.json({
-      events:mergeCalendarPerformers(events,series,date,to),
+      events:mergeCalendarPerformers(events,series,date,to).filter(visibleEvent),
       happyHours:hotDealsEnabled
-        ? calendarMapHappyHours(items,publicVenues,date,now,policy,businessVenueClock)
+        ? calendarMapHappyHours(items,publicVenues,date,now,policy,businessVenueClock).filter(visibleEvent)
         : [],
     });
   } catch (error) {

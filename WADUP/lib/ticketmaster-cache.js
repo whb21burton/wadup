@@ -1,3 +1,4 @@
+import {visibleEvent} from './event-visibility.mjs';
 import { EVENT_VENUES } from './event-venues.js';
 import { localIsoDate } from './data.js';
 import { protectedTicketPreview, ticketStatus, ticketDestination } from './ticket-quality.js';
@@ -29,7 +30,7 @@ export async function readCatalog(from,to,bounds,request=fetch){
     }
     page=data.next;
   }while(page!==null);
-  return [...seen.values()];
+  return [...seen.values()].filter(visibleEvent);
 }
 
 // These cache-shaped records never enter Supabase or a provider API.
@@ -76,7 +77,7 @@ export async function cachedEvents(client,fromDay,toDay,bounds,preview=false) {
     const date=new Date(fromDay+'T12:00:00');
     for (let i=0;i<3 && localIsoDate(date)<=toDay;i++,date.setDate(date.getDate()+1))
       sample.push(...signalFixtures(localIsoDate(date)));
-    return sample;
+    return sample.filter(visibleEvent);
   }
   if(protectedTicketPreview()){
     if(typeof window==='undefined'||window.location.hostname!=='dev.wadup.app')return [];
@@ -100,5 +101,5 @@ export async function cachedEvents(client,fromDay,toDay,bounds,preview=false) {
     if(data.length<page) break;
     if(seen.size===before) throw new Error('Ticket cache pagination stalled');
   }
-  return [...seen.values()];
+  return [...seen.values()].filter(visibleEvent);
 }

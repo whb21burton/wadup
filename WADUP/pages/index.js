@@ -1,3 +1,4 @@
+import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
 import { layoutEventStacks } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
@@ -148,6 +149,7 @@ function outdoorIcon(v) {
 // the venue's category. Ticketmaster's segment/genre are more reliable than
 // title guesses, with title-based specificity for the actual emoji.
 function eventKind(ev) {
+  if (dragRacing(ev)) return 'Sports';
   if (ev.program) return ev.program.segment;
   const title = String(ev.name || ev.title || '').toLowerCase();
   const segment = String(ev.segment || '').toLowerCase();
@@ -164,6 +166,7 @@ function eventKind(ev) {
   return 'Festivals & Markets';
 }
 function specificEventEmoji(ev) {
+  if (dragRacing(ev)) return '🏎️';
   if (ev.program) return getEventIcon(ev.program.kind, '🎫');
   const title = String(ev.name || ev.title || '').toLowerCase();
   const all = [title, ev.segment, ev.genre, ev.subGenre, ev.event_type].filter(Boolean).join(' ').toLowerCase();
@@ -1410,7 +1413,7 @@ export default function WadUp() {
           badgeEl.textContent = '🎵';
         } else {
           badgeEl.className = 'wu-badge wu-event-badge';
-          badgeEl.textContent = getEventIcon(todayEvent.event_type);
+          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
         }
         pill.appendChild(badgeEl);
       } else if (!(eventsChipActive && todayEvent) && topBadge && !cats.includes('restaurant') &&
@@ -1493,7 +1496,7 @@ export default function WadUp() {
     // the selected day (see getVenueEventForDay above) — venue_events has no
     // NOT NULL on performer (most scraped rows never get one), hence the guard.
     const eventPopupHtml = ((eventsChipActive || wadupView) && todayEvent) ? `
-        ${todayEvent.performer ? `<div class="popup-performer">${getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
+        ${todayEvent.performer ? `<div class="popup-performer">${(dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type))} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
@@ -1735,7 +1738,7 @@ export default function WadUp() {
           badgeEl.textContent = '🎵';
         } else {
           badgeEl.className = 'wu-badge wu-event-badge';
-          badgeEl.textContent = getEventIcon(todayEvent.event_type);
+          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
         }
         pill.appendChild(badgeEl);
       } else if (!(eventsChipActive && todayEvent) && flameEmoji) {
@@ -1819,7 +1822,7 @@ export default function WadUp() {
 
     // Same performer/event-time block as dropVenuePin — see its comment.
     const eventPopupHtml = ((eventsChipActive || wadupView) && todayEvent) ? `
-        ${todayEvent.performer ? `<div class="popup-performer">${getEventIcon(todayEvent.event_type)} ${escapeHtml(todayEvent.performer)}</div>` : ''}
+        ${todayEvent.performer ? `<div class="popup-performer">${(dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type))} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
         <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
@@ -2374,7 +2377,7 @@ export default function WadUp() {
       verifiedMusic.get(event.venue_id).push(event);
     }
     verifiedMusicByVenue.current=verifiedMusic;
-    const originalRows = eventRows || [];
+    const originalRows = (eventRows || []).filter(visibleEvent);
     const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.replace(' ','T').slice(0,16),event.member||null,
       event.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()]);
     const times = new Set(originalRows.map(venueKey));
@@ -3214,7 +3217,7 @@ export default function WadUp() {
         const performerLive=liveOccurrenceState(liveRows,ev.series_id,ev.originalDate);
         items.push({ id: 'venue_' + venue.id + '_' + ev.start_time + '_' + ev.title,
           name:ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event',venue:venue.name,
-          lat:venue.lat,lng:venue.lng,start,end,icon:getEventIcon(ev.event_type,'🎉'),url:ev.ticket_url,
+          lat:venue.lat,lng:venue.lng,start,end,icon:dragRacing(ev)?'🏎️':getEventIcon(ev.event_type,'🎉'),url:ev.ticket_url,
           performerLive,live:Boolean(performerLive) || !ev.member && happeningIsLive(ev,local) });
       }
     }

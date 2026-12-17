@@ -1,3 +1,4 @@
+import {visibleEvent} from '../../lib/event-visibility.mjs';
 // The public catalog's anonymous role is read-only here. Never forward cookies,
 // arbitrary filters, authorization headers or upstream error bodies.
 const columns='tm_id,name,segment,genre,sub_genre,cat,sport_emoji,date_str,time_str,lat,lng,venue_name,city,state,address,price,url,image_url,cached_at';
@@ -34,6 +35,6 @@ export default async function handler(req,res){
   const rows=await r.json();
   const total=Number(r.headers.get('content-range')?.split('/')[1]);
   if(!Array.isArray(rows)||!Number.isFinite(total))throw Error();
-  return res.json({total,rows,next:(Number(page)*size+rows.length<total)?Number(page)+1:null});
+  return res.json({total,rows:rows.filter(visibleEvent),next:(Number(page)*size+rows.length<total)?Number(page)+1:null});
  }catch{return res.status(503).json({error:'Catalog unavailable'});}
 }

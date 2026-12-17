@@ -36,6 +36,8 @@ The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. P
 
 ## WADUP deployment and owner review
 
+- Start every correction from the latest verified dev.wadup.app commit. Compare the live deployment SHA to the current integration/profile-business head and check for newer owner work before editing and again before publishing. Resolve differences and retest on top of newer work. Never substitute recovery/original-experience or select a build by timestamp alone. Verify Vercel's dev domain branch assignment separately from its current alias.
+
 - wadup.app is production. Changes to production require separate owner authorization.
 - dev.wadup.app is the only development website for personal testing and owner review. Use protected Vercel previews internally for automated checks.
 - Once development work is verified and ready for review, point dev.wadup.app to that exact DEV deployment before asking the owner to review it. Collect visual approval on dev.wadup.app. Do not send a separate Vercel preview URL for personal review.

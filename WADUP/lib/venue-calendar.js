@@ -1,3 +1,4 @@
+import {visibleEvent,dragRacing} from './event-visibility.mjs';
 import {scheduleOccurrencesOn} from './schedule-occurrences.js';
 import {formatSchedulePrice} from './schedule-prices.js';
 import {shiftScheduleDate} from './schedule-publication.js';
@@ -31,10 +32,11 @@ export function buildVenueCalendar(date, schedule, events, offers, liveRows={}) 
       start:offer.start_time.slice(0,5),end:offer.end_time.slice(0,5),restrictions:offer.terms,
       regularCents:offer.regular_cents,offerCents:offer.offer_cents});
   }
-  return entries.sort((a,b)=>(a.start || '99:99').localeCompare(b.start || '99:99') || (a.title||'').localeCompare(b.title||''));
+  return entries.filter(visibleEvent).sort((a,b)=>(a.start || '99:99').localeCompare(b.start || '99:99') || (a.title||'').localeCompare(b.title||''));
 }
 
 export function calendarActivityIcon(entry) {
+  if (dragRacing(entry)) return '🏎️';
   return getEventIcon(entry.kind,'🎫');
 }
 
