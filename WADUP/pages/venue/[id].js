@@ -5,9 +5,8 @@ import {formatSchedulePrice} from '../../lib/schedule-prices';
 import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
-import {businessVenueClock} from '../../lib/business-dashboard';
 import {shiftScheduleDate} from '../../lib/schedule-publication';
-import {buildVenueCalendar,buildUpcomingVenueAgenda,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
+import {buildVenueCalendar,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
 import {usePerformerLive} from '../../components/performer-live';
 import {performerLiveLabel} from '../../lib/performer-live';
@@ -19,7 +18,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { publicWeekdayHours, researchedVenueHours } from '../../lib/public-venue-hours';
+import { selectedVenueHours } from '../../lib/public-venue-hours';
 import { CATEGORY_LABELS, CATEGORY_CHIPS, venueCategories, formatTime, getEventIcon } from '../../lib/data';
 import { getBestRated } from '../../lib/rankings';
 import { experienceOptions } from '../../lib/experience-categories';
@@ -43,28 +42,28 @@ function CalendarGlyph({entry}) {
 
 const calendarMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const calendarMonthKey = date => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
-const agendaDateLabel=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
-const AGENDA_PAGE_DAYS=7;
 
-function VenueAgendaEntry({entry}) {
-  const label=entry.exceptional?'Exceptional happy hour':EVENT_TYPE_LABELS[entry.kind] || entry.kind?.replaceAll('_',' ');
-  const time=entry.start ? [formatTime(entry.start),formatTime(entry.end)].filter(Boolean).join(' – ') : 'Time not listed';
-  return <article className="venue-event-row wu-agenda-entry">
-    <span className="venue-event-icon"><CalendarGlyph entry={entry}/></span>
-    <div className="venue-event-info">
-      <div className="venue-event-title">{entry.title || label || 'Event'}
-        {(entry.live||entry.performerLive)&&<span className="live-now-badge">● {entry.performerLive?performerLiveLabel(entry.performerLive):'LIVE NOW'}</span>}
-      </div>
-      <div className="venue-event-meta">{[label,time,entry.isFree?'Free':null].filter(Boolean).join(' · ')}</div>
-      {entry.performer&&<p className="venue-event-desc">Performer: {entry.performerUsername
-        ? <Link href={'/profile/'+encodeURIComponent(entry.performerUsername)}>{entry.performer}</Link> : entry.performer}</p>}
-      {entry.description&&<p className="venue-event-desc">{entry.description}</p>}
-      {entry.price&&<p className="venue-event-desc">{entry.price}</p>}
-      {entry.exceptional&&<p className="venue-event-desc">{calendarMoney.format(entry.offerCents/100)} · Regularly {calendarMoney.format(entry.regularCents/100)}</p>}
-      {entry.restrictions&&<p className="venue-event-desc">{entry.restrictions}</p>}
-      {/^(https?):\/\//i.test(entry.ticketUrl||'')&&<a className="venue-event-tickets" href={entry.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
-    </div>
-  </article>;
+function ScheduleEntry({entry:e, children}) {
+  const time = e.start ? [formatTime(e.start),formatTime(e.end)].filter(Boolean).join(' – ') : 'Time not listed';
+  const heading = <>
+    <span className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title || EVENT_TYPE_LABELS[e.kind] || 'Event'}</strong></span>
+    <small>{time}</small>
+  </>;
+  const tickets = /^https?:\/\//i.test(e.ticketUrl || '');
+  const hasDetails = e.performerUsername || e.description || e.restrictions || e.price || e.exceptional || e.performer || e.presenceRequired || tickets || children;
+  return <div className="wu-calendar-entry">
+    {hasDetails ? <details>
+      <summary>{heading}</summary>
+      {e.presenceRequired&&<small>{performerLiveLabel(e.performerLive)}</small>}
+      {e.exceptional&&<p>{calendarMoney.format(e.offerCents/100)} · Regularly {calendarMoney.format(e.regularCents/100)}</p>}
+      {e.price&&<p>{e.price}</p>}
+      {e.performerUsername ? <Link href={'/profile/'+encodeURIComponent(e.performerUsername)}>{e.performer}</Link> : e.performer&&<p>{e.performer}</p>}
+      {e.description&&<p>{e.description}</p>}
+      {e.restrictions&&<p>{e.restrictions}</p>}
+      {tickets&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
+      {children}
+    </details> : heading}
+  </div>;
 }
 
 const MAP_EMOJI_OPTIONS = {
@@ -106,7 +105,6 @@ const profileCategoryEmoji = (venue, category) => {
   return venue.custom_emoji || defaults[category] || '📍';
 };
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const EVENT_TYPE_LABELS = {
   live_music: 'Live Music',
@@ -313,29 +311,6 @@ export default function VenuePage() {
   const officialVenue=venue?.id===id && (EVENT_VENUES.find(row=>row.legacyVenueId===id) ||
     matchEventVenue({venue_name:venue.name,city:venue.city,state:venue.state}));
   const liveRows=usePerformerLive(profileTab==='schedule');
-  const [agendaDays,setAgendaDays]=useState(AGENDA_PAGE_DAYS);
-  const [calendarNow,setCalendarNow]=useState(()=>Date.now());
-  useEffect(()=>{setAgendaDays(AGENDA_PAGE_DAYS);},[id]);
-  useEffect(()=>{
-    if(profileTab!=='schedule')return;
-    const update=()=>setCalendarNow(Date.now());
-    update();
-    const timer=setInterval(update,15000);
-    document.addEventListener('visibilitychange',update);
-    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);};
-  },[profileTab]);
-  const agendaClock=useMemo(()=>{
-    const now=new Date(calendarNow);
-    return (venue&&businessVenueClock(venue,now)) || {
-      date:calendarMonthKey(now)+'-'+String(now.getDate()).padStart(2,'0'),
-      time:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),
-    };
-  },[calendarNow,venue]);
-  const agendaFrom=shiftScheduleDate(agendaClock.date,-1);
-  const agendaLast=shiftScheduleDate(agendaClock.date,agendaDays-1);
-  const agendaMonths=[];
-  for(let month=agendaFrom.slice(0,7);month<=agendaLast.slice(0,7);month=shiftScheduleDate(month+'-01',32).slice(0,7))agendaMonths.push(month);
-  const monthsKey=[...new Set([monthKey,...agendaMonths])].sort().join(',');
   const cache=useRef(null);
   const [calendarData,setCalendarData]=useState(null);
   const [calendarRevision,refreshCalendar]=useState(0);
@@ -372,29 +347,23 @@ export default function VenuePage() {
       }
       return {events,offers:offers.value||[],error};
     }
-    for(const month of monthsKey.split(',')){
-      if(!requests.has(month))requests.set(month,loadMonth(month).then(data=>{
-        if(data.error)requests.delete(month);
-        return data;
-      }));
-    }
-    Promise.all(monthsKey.split(',').map(async month=>[month,await requests.get(month)]))
-      .then(months=>{if(active)setCalendarData({signature,months:new Map(months)});});
+    if(!requests.has(monthKey))requests.set(monthKey,loadMonth(monthKey).then(data=>{
+      if(data.error)requests.delete(monthKey);
+      return data;
+    }));
+    requests.get(monthKey).then(data=>{
+      if(active)setCalendarData({signature,monthKey,data});
+    });
     return ()=>{active=false;};
-  },[id,monthsKey,profileTab,calendarRevision,officialVenue]);
-  const publication=calendarData?.signature===[id,calendarRevision,Boolean(officialVenue)].join(':')?calendarData.months:null;
-  const selectedMonth=publication?.get(monthKey);
+  },[id,monthKey,profileTab,calendarRevision,officialVenue]);
+  const selectedMonth=calendarData?.signature===[id,calendarRevision,Boolean(officialVenue)].join(':')
+    && calendarData.monthKey===monthKey ? calendarData.data : null;
   const calendarEntries=useMemo(()=>new Map(calendarCells.filter(Boolean).map(day=>{
     const date=monthKey+'-'+String(day).padStart(2,'0');
-    return [day,buildVenueCalendar(date,activitySchedule,selectedMonth?.events??events,selectedMonth?.offers??[],liveRows)];
+    return [day,buildVenueCalendar(date,activitySchedule,selectedMonth?.events??events,selectedMonth?.offers??[],liveRows)
+      .filter(entry=>!['food_special','specials','promotion'].includes(entry.kind))];
   })),[calendarCells,monthKey,activitySchedule,events,selectedMonth,liveRows]);
   const selectedEntries=calendarEntries.get(calendarDay)||[];
-  const agendaSources=agendaMonths.map(month=>publication?.get(month));
-  const agendaReady=!scheduleLoading && agendaSources.every(Boolean);
-  const agenda=profileTab==='schedule' ? buildUpcomingVenueAgenda(agendaClock,agendaDays,activitySchedule,
-    agendaSources.every(Boolean)?agendaSources.flatMap(source=>source.events):events,
-    agendaSources.flatMap(source=>source?.offers??[]),liveRows) : [];
-
   const [sortMode,  setSortMode]  = useState('recent');
   const [rankings,  setRankings]  = useState({ trending: null, bestRated: null, localFavorite: false });
 
@@ -783,10 +752,8 @@ export default function VenuePage() {
   const website=businessDetails?.website ?? venue.website;
   const phone=businessDetails?.phone ?? venue.phone;
   const description=businessDetails?.description ?? venue.description;
-  const researchedHours=businessDetails ? null : researchedVenueHours(venue.hours,agendaClock.date);
-  const weeklyHours=businessDetails?.hours ?? researchedHours?.weekly;
-  const holidayHours=businessDetails?.holidays ?? researchedHours?.holidays;
-  const selectedHoliday=calendarDay && holidayHours?.find(holiday=>holiday.date===monthKey+'-'+String(calendarDay).padStart(2,'0'));
+  const selectedDate=monthKey+'-'+String(calendarDay).padStart(2,'0');
+  const dayHours=profileTab==='schedule' ? selectedVenueHours(selectedDate,businessDetails,venue.hours,schedule) : null;
 
   return (
     <>
@@ -835,20 +802,17 @@ export default function VenuePage() {
       .wu-calendar-hot-clock>span:last-child{z-index:1}
       @media(prefers-reduced-motion:reduce){.wu-calendar-hot-clock>span:first-child{animation:none}}
       @media(max-width:420px){.wu-calendar-grid{gap:3px}.wu-calendar-day{padding:5px 2px}.wu-calendar-icons{font-size:11px;column-gap:1px}}
-      .wu-calendar-entry-title{display:flex;align-items:baseline;gap:8px}
+      .wu-calendar-entry-title{display:inline-flex;align-items:baseline;gap:8px}
       .wu-calendar-entry{padding:12px;border-bottom:1px solid #e5e5e5}
       .wu-calendar-entry strong{display:block}.wu-calendar-entry small{color:#64727d}
       .wu-venue-check-in{min-height:44px;padding:0 10px;border:1px solid #a6c9d0;border-radius:8px;text-decoration:none}
       .wu-venue-check-in-friends{font-size:.8rem;color:#526673}
       .wu-venue-check-in-panel{flex-basis:100%;min-width:0;border:1px solid #c1dbe0;border-radius:10px;padding:12px 14px;background:#f6fbfc}
       .wu-venue-check-in-panel h3{margin:0 0 8px}
-      .wu-agenda-day{margin:20px 0 0}
-      .wu-agenda-date{padding:9px 12px;margin:0 0 12px;background:#e0faff;color:#073242;border-radius:8px;font-size:1rem;font-weight:800}
-      .wu-agenda-entry{padding:3px 0 12px}
-      .wu-agenda-entry+.wu-agenda-entry{padding-top:12px;border-top:1px solid #e2e6e9}
-      .wu-agenda-entry .venue-event-info{min-width:0;overflow-wrap:anywhere}
-      .wu-agenda-entry .live-now-badge{display:inline-block;margin-left:8px}
-      .wu-agenda-more{margin-top:12px}
+      .wu-calendar-entry summary{cursor:pointer}
+      .wu-calendar-entry small{display:block;margin-top:3px}
+      .wu-calendar-entry-title{max-width:100%;overflow-wrap:anywhere}
+      .wu-calendar-hours{margin:4px 0 8px;font-size:.95rem}
       .wu-agenda-management{margin:16px 0}
       .wu-agenda-management summary{cursor:pointer;font-weight:700}
       .venue-activity-schedule{margin:16px 0}.venue-activity-schedule h3{font-size:19px;margin:0 0 12px}
@@ -1053,28 +1017,6 @@ export default function VenuePage() {
               Temporary closure from {businessDetails.closure.start} through {businessDetails.closure.end}.
               {businessDetails.closure.note && ` ${businessDetails.closure.note}`}
             </p>}
-            {holidayHours?.length>0 && <ul aria-label="Holiday hours">
-              {holidayHours.map(holiday=><li key={holiday.date}>{holiday.date} · {holiday.hours}</li>)}
-            </ul>}
-
-            {weeklyHours?.some(Boolean) ? (
-              <div className="venue-hours">{DAY_NAMES.map((name,index)=><div className="venue-hours-row" key={name}>
-                <span>{name}</span><span>{weeklyHours[index] || 'Hours unavailable'}</span>
-              </div>)}</div>
-            ) : schedule.length > 0 && (
-              <div className="venue-hours">
-                {DAY_NAMES.map((name, i) => {
-                  const hours = publicWeekdayHours(schedule, i);
-                  return (
-                    <div key={i} className="venue-hours-row">
-                      <span>{name}</span>
-                      <span>{hours}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
             <div className="venue-contact-row">
               {phone && <a href={`tel:${phone}`}>📞 {phone}</a>}
               {website ? (
@@ -1143,27 +1085,18 @@ export default function VenuePage() {
               })}
             </div>
             <h3>{new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),calendarDay).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h3>
-            {selectedHoliday&&<p>Holiday hours · {selectedHoliday.hours}</p>}
+            <p className="wu-calendar-hours"><strong>Hours</strong> · {dayHours}</p>
             {selectedMonth?.error&&<p role="status">Some calendar entries could not be loaded.</p>}
-            {selectedEntries.length===0?<p className="venue-empty-note">Nothing scheduled for this day.</p>:selectedEntries.map(e=><div className="wu-calendar-entry" key={e.id}>
-              <div className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title}</strong></div>
-              <small>{e.exceptional?'Exceptional happy hour':e.kind?.replaceAll('_',' ')}{e.start?' · '+formatTime(e.start):''}{e.end?' – '+formatTime(e.end):''}</small>
-              {e.presenceRequired&&<small>{performerLiveLabel(e.performerLive)}</small> }
-              {e.exceptional&&<p>{calendarMoney.format(e.offerCents/100)} · Regularly {calendarMoney.format(e.regularCents/100)}</p>}
-              {e.price&&<p>{e.price}</p>}
-              {e.performerUsername&&<Link href={'/profile/'+encodeURIComponent(e.performerUsername)}>{e.performer}</Link>}
-              {e.description&&<p>{e.description}</p>}{e.restrictions&&<p>{e.restrictions}</p>}{/^https?:\/\//i.test(e.ticketUrl||'')&&<a href={e.ticketUrl} target="_blank" rel="noreferrer">Tickets →</a>}
-              {e.source && <small>{e.source==='owner_correction'?'Owner corrected':e.source==='owner_created'?'Owner created':'Venue schedule'}</small>}
+            {selectedEntries.length===0 && selectedMonth && !scheduleLoading && !selectedMonth.error &&
+              <p className="venue-empty-note">Nothing scheduled for this day.</p>}
+            {selectedEntries.map(e=><ScheduleEntry key={selectedDate+e.id} entry={e}>
               {canManageSchedule&&e.itemId&&<div className="inline-edit-actions">
                 <button type="button" onClick={()=>{setEditError('');setEditingActivity({id:e.itemId,date:e.originalDate,new_date:e.date,title:e.title,start_time:e.start||'',end_time:e.end||'',description:e.description||''});}}>Edit this occurrence</button>
                 <button type="button" disabled={editBusy} onClick={()=>{if(window.confirm('Cancel only this occurrence?'))saveActivity('cancel_occurrence',{id:e.itemId,date:e.originalDate});}}>Cancel this occurrence</button>
               </div>}
-            </div>)}
+            </ScheduleEntry>)}
           </section>}
-          {profileTab==='schedule'&&<>
-          <section className="venue-section">
-            <h2>What&apos;s Happening</h2>
-            {canManageSchedule&&<button className="inline-edit-trigger" onClick={()=>{setEditingActivity(blankActivity());setEditError('');}}>+ Add activity or special</button>}
+          {profileTab==='schedule'&&canManageSchedule&&<section className="venue-section">
             {editingActivity&&canManageSchedule&&<div className="inline-edit-form" ref={scheduleEditorRef}>
               <h3>{editingActivity.imported?'Correct imported event':editingActivity.date?'Edit this occurrence':editingActivity.id?'Edit schedule':'Add schedule item'}</h3>
               <label>Activity name<input value={editingActivity.title} onChange={e=>{const title=e.target.value;setEditingActivity(d=>({...d,title,patch:d.imported?{...d.patch,title}:d.patch}));}}/></label>
@@ -1187,19 +1120,9 @@ export default function VenuePage() {
               {editError&&<p role="alert">{editError}</p>}
               <div className="inline-edit-actions"><button disabled={editBusy||!editingActivity.title.trim()||(editingActivity.imported&&!Object.keys(editingActivity.patch).length)} onClick={()=>saveActivity(editingActivity.imported?'correct_import':editingActivity.date?'edit_occurrence':'save',editingActivity)}>{editingActivity.imported?'Save correction':editingActivity.date?'Save this occurrence':'Save schedule'}</button><button onClick={()=>setEditingActivity(null)}>Cancel</button></div>
             </div>}
-            <div className="wu-venue-agenda" aria-label="Upcoming agenda" aria-busy={!agendaReady}>
-              {agendaSources.some(source=>source?.error)&&<p role="status">Some agenda entries could not be loaded.</p>}
-              {agenda.map(day=><section className="wu-agenda-day" key={day.date}>
-                <h3 className="wu-agenda-date"><time dateTime={day.date}>{agendaDateLabel.format(new Date(day.date+'T12:00:00Z'))}</time></h3>
-                {day.items.map(entry=><VenueAgendaEntry key={entry.id} entry={entry}/>)}
-              </section>)}
-              {agenda.length===0&&<p className="venue-empty-note">{!agendaReady?'Loading agenda…':
-                agendaSources.some(source=>source?.error)?'The agenda is unavailable right now.':'Nothing scheduled for the dates shown.'}</p>}
-              <button className="inline-edit-trigger wu-agenda-more" type="button" disabled={!agendaReady}
-                onClick={()=>setAgendaDays(days=>days+AGENDA_PAGE_DAYS)}>Load More</button>
-            </div>
             {performersEnabled&&canManageSchedule&&session&&<VenuePerformerModeration key={id} venue={id} session={session} liveRows={liveRows} onRemove={()=>refreshCalendar(n=>n+1)}/>}
             {canManageSchedule&&<details className="wu-agenda-management"><summary>Manage schedules</summary>
+            {canManageSchedule&&<button className="inline-edit-trigger" onClick={()=>{setEditingActivity(blankActivity());setEditError('');}}>+ Add activity or special</button>}
             {scheduleForEditing.length>0&&<div className="venue-activity-schedule">
               <h3>Weekly schedule & specials</h3>
               {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
@@ -1219,9 +1142,7 @@ export default function VenuePage() {
               <button type="button" onClick={()=>{setEditError('');setEditingActivity({imported:true,id:ev.id,title:ev.title,description:ev.description,patch:{},expected:ev.owner_corrected_at ?? null,eventType:ev.event_type,importStart:ev.start_time?.slice(0,16)||'',importEnd:ev.end_time?.slice(0,16)||'',importTicket:ev.ticket_url||'',importCanceled:!!ev.canceled});}}>Correct imported event</button>
             </div>)}
             </details>}
-          </section>
-
-          </>}
+          </section>}
           {profileTab==='reviews'&&<>
           <section className="venue-section" id="venue-reviews">
             <div className="reviews-header">

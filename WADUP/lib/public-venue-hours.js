@@ -18,3 +18,19 @@ export function researchedVenueHours(raw, today) {
       .map(([date, hours]) => ({date, hours})),
   };
 }
+
+export function selectedVenueHours(date, business, raw, schedule = []) {
+  const closure = business?.closure;
+  if (closure && closure.start <= date && date <= closure.end) return 'Temporarily closed';
+
+  const researched = business ? null : researchedVenueHours(raw, date);
+  const holidays = business?.holidays ?? researched?.holidays;
+  const exception = holidays?.find(row => row.date === date);
+  if (exception) return exception.hours || 'Holiday hours unconfirmed';
+
+  // The calendar date is local to the venue. Avoid shifting it to another weekday.
+  const weekday = new Date(date + 'T12:00:00Z').getUTCDay();
+  const weekly = business?.hours ?? researched?.weekly;
+  if (weekly?.some(Boolean)) return weekly[weekday] || 'Hours unavailable';
+  return publicWeekdayHours(schedule, weekday);
+}

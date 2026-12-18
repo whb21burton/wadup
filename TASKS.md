@@ -860,3 +860,5 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - [x] December 18, 2026 — Keep ranked names attached to their map icons across categories. Use Restaurant rank priority for overlapping venue and event pins. Preserved same-location show selection. All 64 targeted tests passed, including zoom and rank changes.
 
 - [x] December 18, 2026 — Use 🏟️ for Sports Bar and 🍻 for Social Bar year-round on the map and in venue popups. Preserved custom emoji overrides. All 64 targeted tests passed.
+
+- [x] December 18, 2026 — Venue profiles show the selected date’s hours below the date and one list of happy hours and events with times. Removed weekly and holiday lists from About and the multi-day agenda. Retained ticket links, terms and manager actions. All 68 targeted tests passed.
