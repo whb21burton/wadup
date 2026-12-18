@@ -55,13 +55,16 @@ test('coffee remains a restaurant subtype with its own residency-ranked voting s
   assert.equal(rankExperiences([cafe],'must-see')[0]._areaRank,null);
   assert.equal(CATEGORY_CHIPS.find(chip=>chip.id==='bars').subcategories.length,8);
 });
-test('seasonal sports emoji changes at local month boundaries and honors overrides',()=>{
+test('sports and social bars have distinct year-round icons and honor overrides',()=>{
   const venue={subcategory:'Sports Bar'};
-  for(const [date,emoji] of [['2026-01-31','🏈'],['2026-02-01','🏀'],['2026-04-01','⚾'],['2026-09-01','🏈']]){
-    assert.equal(nightlifeMapEmoji(venue,date),emoji);
+  for(const date of ['2026-01-31','2026-02-01','2026-04-01','2026-09-01']){
+    assert.equal(nightlifeMapEmoji(venue,date),'🏟️');
+    assert.equal(nightlifeMapEmoji({subcategory:'Social Bar'},date),'🍻');
   }
-  assert.equal(nightlifeMapEmoji({...venue,custom_emoji:'🍺'},'2026-09-01'),'🍺');
-  assert.equal(nightlifeMapEmoji({subcategory:'Social Bar'},'2026-09-01'),'🎮');
+  assert.equal(nightlifeMapEmoji({subcategories:[' sports bar ']}),'🏟️');
+  assert.equal(nightlifeMapEmoji({subcategories:['social bar']}),'🍻');
+  assert.equal(nightlifeMapEmoji({...venue,custom_emoji:'🍺'}),'🍺');
+  assert.equal(nightlifeMapEmoji({subcategory:'Social Bar',custom_emoji:'🔥'}),'🍻');
   assert.equal(nightlifeMapEmoji({subcategory:'Dive Bar'},'2026-09-01'),'🍸');
 });
 test('music requires verification, preserves overnight showtimes and avoids guessed end times',()=>{

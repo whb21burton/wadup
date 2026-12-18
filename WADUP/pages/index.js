@@ -238,7 +238,7 @@ function buildDays() {
 // fallback this reads from.
 function venueEmoji(v) {
   const primary = venueCategories(v)[0];
-  if(primary==='nightlife')return nightlifeMapEmoji(v,businessVenueClock(v)?.date);
+  if(primary==='nightlife')return nightlifeMapEmoji(v);
   return venueCategories(v).includes('restaurant') ? restaurantFoodIcon(v) : ordinaryMapEmoji(v.custom_emoji) || (primary === 'activities' ? activityIcon(v) : primary === 'outdoors' ? outdoorIcon(v) : CATEGORY_ICONS[primary]) || '📍';
 }
 
@@ -1364,7 +1364,7 @@ export default function WadUp() {
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
     const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), selectionRef.current.category, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
-      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),selectionRef.current.category==='bars'?nightlifeMapEmoji(v,businessVenueClock(v)?.date):null]);
+      bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),selectionRef.current.category==='bars'?nightlifeMapEmoji(v):null]);
     const previous = pinRegistry.current.get(v.id);
     if(previous?.renderSignature===signature){
       const detached=previous.overlay.getMap()!==map;
@@ -1608,7 +1608,7 @@ export default function WadUp() {
         <div class="popup-category-rows">${cats.map(cat => {
           const subs = (Array.isArray(v.subcategories) && v.subcategories.length ? v.subcategories : [v.subcategory].filter(Boolean))
             .filter(sub => CATEGORY_CHIPS.some(ch => ch.id === (cat === 'nightlife' ? 'bars' : cat) && ch.subcategories.some(x => x.id === sub)));
-          const emoji = cat === 'nightlife' ? nightlifeMapEmoji(v,businessVenueClock(v)?.date,v.category==='nightlife') :
+          const emoji = cat === 'nightlife' ? nightlifeMapEmoji(v,undefined,v.category==='nightlife') :
             cat === 'restaurant' ? restaurantFoodIcon(v) : cat === 'activities' ? (ordinaryMapEmoji(v.custom_emoji)||activityIcon(v)) :
             ({outdoors:'🌳',coffee:'☕',shopping:'🛍️',sports:'🏟️',events:'🎟️'}[cat] || popupVenueEmoji(v));
           const emojiMarkup = emoji === 'winged-burger' ? '<img src="/icons/winged-burger.svg" alt="Burger" width="25" height="23"/>' : escapeHtml(emoji);
@@ -1757,12 +1757,12 @@ export default function WadUp() {
   // Default bars use beer; restaurant discovery keeps its dot unless an
   // owner explicitly selects an icon. No new visible filters are added.
   const venueMapEmoji = (v, fallback = null) =>
-    (selectionRef.current.category==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v,businessVenueClock(v)?.date) :
+    (selectionRef.current.category==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v) :
       (ordinaryMapEmoji(v.custom_emoji) || fallback);
 
   // Use the same venue-specific emoji in the map popup as on its pin.
   // Category labels are text only here: their generic emoji must never
-  // override a venue's own icon (e.g. Social Bar 🎯, not nightlife 🍸).
+  // override a venue's own icon (e.g. Social Bar 🍻, not nightlife 🍸).
   const popupCategoryText = (category) => String(CATEGORY_LABELS[category] || category).replace(/^[^\p{L}\p{N}]+/u, '').trim();
   const popupVenueEmoji = (v) => {
     const cat = String(v.category || '').toLowerCase();
@@ -3404,7 +3404,7 @@ export default function WadUp() {
       return (
         <div key={item.id} className={rowClass} onClick={() => flyTo(item.lng, item.lat)}>
           {rank!=null&&<div className="t-rank">{medal} #{rank}</div>}
-          <div className="t-icon">{activeChip==='bars'?nightlifeMapEmoji(item,businessVenueClock(item)?.date):venueEmoji(item)}</div>
+          <div className="t-icon">{activeChip==='bars'?nightlifeMapEmoji(item):venueEmoji(item)}</div>
           <div className="t-info">
             <div className="t-name">{item.name}</div>
             {item._music&&<div className="t-sub">🎵 {MUSIC_STATUS_LABEL[item._music.status]} · {formatTime(item._music.start)}</div>}

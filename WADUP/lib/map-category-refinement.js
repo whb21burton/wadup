@@ -32,23 +32,16 @@ export function isMapRanked(rank) {
 
 const barIcons = {
   'speakeasy':'🥃','dance club':'🪩','nightclub':'🪩','night club':'🪩','brewery':'🍺',
-  'dive bar':'🍸','karaoke bar':'🎤','karaoke':'🎤','rooftop bar':'🌃','social bar':'🎮',
+  'dive bar':'🍸','karaoke bar':'🎤','karaoke':'🎤','rooftop bar':'🌃','social bar':'🍻','sports bar':'🏟️',
   'pool hall':'🎱','billiard hall':'🎱','billiards':'🎱',
 };
 
-export function seasonalSportsEmoji(localDate) {
-  const month=Number(localDate?.slice(5,7));
-  if(month>=9||month===1)return '🏈';
-  if(month>=2&&month<=3)return '🏀';
-  return month>=4&&month<=8?'⚾':'🏈';
-}
-
-export function nightlifeMapEmoji(venue, localDate, honorOverride=true) {
+export function nightlifeMapEmoji(venue, _localDate, honorOverride=true) {
   const override=honorOverride&&ordinaryMapEmoji(venue.custom_emoji);
   if(override)return override;
   const tags=[venue.subcategory,...venue.subcategories||[]].map(value=>String(value||'').trim().toLowerCase());
-  const first=tags.find(tag=>tag==='sports bar'||barIcons[tag]);
-  return first==='sports bar'?seasonalSportsEmoji(localDate):barIcons[first]||'🍺';
+  const first=tags.find(tag=>barIcons[tag]);
+  return barIcons[first]||'🍺';
 }
 
 const wallTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
