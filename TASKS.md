@@ -866,3 +866,5 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - [x] December 18, 2026 — Upcoming venue activity badges appear muted at the right edge. Timed badges track venue-local progress across the name, then fall away at the scheduled end. Preserve unknown end times, motion preferences, approved offer restrictions and overnight intervals. 72 targeted tests passed, plus mobile and desktop filter simulations.
 
 - [x] December 18, 2026 — Map venue popups replace category labels with compact activity times. Venue emojis and ranked names share badge position, timing and exit motion. Preserved ticketed show times. 74 targeted tests passed plus mobile and desktop filter simulations.
+
+- [x] December 18, 2026 — Display verified brunch on restaurant and bar maps and profile calendars, including end-only schedules. Keep brunch drinks distinct. Recognize meal-hour headings as private review candidates. DEV schema rehearsal 146180. 77 tests passed. Existing pilot checkout and permissions unchanged.

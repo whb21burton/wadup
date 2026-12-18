@@ -360,6 +360,7 @@ export default function WadUp() {
     const events=verifiedMusicByVenue.current.get(venue.id);
     return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
   };
+  const brunchesRef = useRef(new Map());
   const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
   const filterPinsRef = useRef(null);
@@ -451,7 +452,9 @@ export default function WadUp() {
     const offers = activeOffersRef.current.get(id) || [];
     const chip = selectionRef.current.category;
     const happyHours = chip === 'wadup' || chip === 'events' ? [] : happyHoursRef.current.get(id) || [];
-    if (!events.length && !offers.length && !happyHours.length) return null;
+    const brunches = ['restaurant','bars'].includes(chip) && !selectionRef.current.schedule?.happyHour
+      ? brunchesRef.current.get(id) || [] : [];
+    if (!events.length && !offers.length && !happyHours.length && !brunches.length) return null;
     const day=activeDateRef.current || todayIsoStr();
     const venue=venuesRef.current.find(row=>row.id===id);
     const local=venue ? businessVenueClock(venue) : null;
@@ -460,7 +463,7 @@ export default function WadUp() {
     const tiedToShow=chip==='wadup'||(chip==='events'&&homeEvent);
     return selectBadge({
       events:tiedToShow ? (homeEvent ? [homeEvent] : []) : events,
-      local,selectedDate:day,happyHours,offers:activeOffers,
+      local,selectedDate:day,happyHours,brunches,offers:activeOffers,
       hasDeal:activeOffers.some(offer => offer.kind !== 'happy_hour'),
       hasExceptionalHappyHour:activeOffers.some(offer => offer.kind === 'happy_hour'),
     });
@@ -2526,6 +2529,12 @@ export default function WadUp() {
       happyHours.get(occurrence.venue_id).push(occurrence);
     }
     happyHoursRef.current = happyHours;
+    const brunches = new Map();
+    for(const row of published?.brunches || []){
+      if(!brunches.has(row.venue_id))brunches.set(row.venue_id,[]);
+      brunches.get(row.venue_id).push(row);
+    }
+    brunchesRef.current=brunches;
     setFeedRevision(v => v + 1);
 
     const todayIso = localIsoDate(now);

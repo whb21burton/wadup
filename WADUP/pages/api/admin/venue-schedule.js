@@ -9,7 +9,7 @@ import { supabaseAdmin } from '../supabase-admin';
 import { canEditVenueFromProfile, requireAdmin } from './_authAdmin';
 import { canAccessCity } from '../../../lib/admin';
 
-const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','food_special','promotion','comedy','watch_party','themed_party','other']);
+const KINDS = new Set(['trivia','game_night','karaoke','live_music','special_event','happy_hour','brunch','food_special','promotion','comedy','watch_party','themed_party','other']);
 const MONTH_ORDINALS = new Set([-1,1,2,3,4]);
 const DAYS = new Set([0,1,2,3,4,5,6]);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -129,7 +129,7 @@ export default async function handler(req, res) {
       const start=clean(item.start_time);
       const end=clean(item.end_time);
       if (!title || title.length>160 || !validDate(date) ||
-          !TIME.test(start) || (end && (!TIME.test(end) || end<=start))) {
+          (start ? !TIME.test(start) : row.kind!=='brunch' || !end) || (end && (!TIME.test(end) || end<=start))) {
         return res.status(400).json({error:'Enter a valid title, date and time for this occurrence'});
       }
       overrides[item.date]={title,date,start_time:start,end_time:end,description:clean(item.description).slice(0,3000)};
@@ -197,7 +197,7 @@ export default async function handler(req, res) {
   if ((interval===2 && !startsOn) || (startsOn && !validDate(startsOn)) || (endsOn && !validDate(endsOn)) || (startsOn && endsOn && endsOn < startsOn) || (start && end && end <= start) || !title || title.length > 160 || !KINDS.has(kind) || !['weekly','one_time'].includes(recurrence) ||
       (recurrence === 'weekly' && (!weekdays.length || !weekdays.every(x => DAYS.has(x)))) ||
       (recurrence === 'one_time' && !validDate(date)) ||
-      (start && !TIME.test(start)) || (end && (!TIME.test(end) || !start)) ||
+      (start && !TIME.test(start)) || (end && (!TIME.test(end) || (!start && kind!=='brunch'))) || (kind==='brunch' && !start && !end) ||
       (url && (!url.startsWith('https://') && !url.startsWith('http://') || url.length > 2048))) {
     return res.status(400).json({ error: 'Check title, date, weekdays, times and source URL' });
   }
@@ -205,7 +205,7 @@ export default async function handler(req, res) {
     return res.status(400).json({error:'Confirm the weekly schedule and check the end date'});
   }
   if (publicationPolicy && recurrence==='one_time' &&
-      (kind==='promotion' ? !endsOn || endsOn<date : !start || !end)) {
+      (kind==='promotion' ? !endsOn || endsOn<date : kind!=='brunch' && (!start || !end))) {
     return res.status(400).json({error:'Enter an expiration date for promotions or start and end times for one-time events'});
   }
   const prices=publicationPolicy ? readSchedulePrices(item.price_draft,kind) : {};

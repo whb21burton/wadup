@@ -194,9 +194,40 @@ function puckettsCalendar(html,checkedOn){
   return rows;
 }
 
+// Many operator location pages put these after opening hours, outside JSON-LD.
+// Preserve them for branch and terms review, never automatic publication.
+function mealScheduleLeads(body) {
+  const text=body.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+    .replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ')
+    .replace(/&[nm]dash;|[–—]/gi,'-').replace(/\s+/g,' ');
+  const day='(Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)';
+  const clock='(\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m\\.?)';
+  const pattern=new RegExp('\\b(happy hour|(?:weekend )?brunch)\\s*:?\\s*'+day+
+    '(?:\\s*(?:-|through|to)\\s*'+day+')?\\s*:?\\s*(?:until\\s*|'+clock+'\\s*(?:-|to)\\s*)'+clock,'gi');
+  const seen=new Set(),rows=[];
+  for(const [,label,first,last,from,to] of text.matchAll(pattern)){
+    const brunch=/brunch/i.test(label);
+    const start=from?time(from):null,end=time(to);
+    if(!end || (from&&!start))continue;
+    const begin=weekdays.indexOf(first.slice(0,3).toLowerCase());
+    const finish=last?weekdays.indexOf(last.slice(0,3).toLowerCase()):begin;
+    const days=Array.from({length:1+(finish-begin+7)%7},(_,i)=>weekdays[(begin+i)%7]);
+    const candidate={kind:brunch?'brunch':'happy_hour',days,start,end};
+    if(!brunch && /happy hour.{0,60}\bbar area\b/i.test(text))candidate.restrictions=['Verify bar-area limitation'];
+    const key=JSON.stringify(candidate);
+    if(seen.has(key))continue;
+    seen.add(key);
+    rows.push({type:'complex',title:brunch?'Brunch':'Happy Hour',candidate,
+      reason:brunch?'verify_brunch_terms':'verify_happy_hour_terms'});
+    if(rows.length===30)break;
+  }
+  return rows;
+}
+
 function adapter(document,venue,checkedOn){
   const html=document.body??'';
   if(document.format==='text'&&document.adapter==='blue-moose-chattanooga')return blueMooseChattanooga(html);
+  if(document.format==='text')return mealScheduleLeads(html);
   if(document.format==='notes')return Array.isArray(document.observations)?document.observations:[];
   if(document.format==='ical')return iCalendar(html,venue);
   if(document.format==='jsonld')return structured(document.data,venue);
@@ -206,7 +237,7 @@ function adapter(document,venue,checkedOn){
     document.adapter==='tivoli'?parseTivoliSchedule(html,venue):
     document.adapter==='fox'?parseFoxShowings(html,venue.id):
     document.adapter==='alliance'&&document.production?parseAllianceShowtimes(html,document.production,venue.id):[];
-  return [...structured(jsonLd(html),venue),...known.map(row=>({type:'event',title:row.name,start:row.dateStr+'T'+row.timeStr,ticket:row.officialUrl}))];
+  return [...structured(jsonLd(html),venue),...known.map(row=>({type:'event',title:row.name,start:row.dateStr+'T'+row.timeStr,ticket:row.officialUrl})),...mealScheduleLeads(html)];
 }
 
 export function findResearchLinks(html,sourceUrl,venue){

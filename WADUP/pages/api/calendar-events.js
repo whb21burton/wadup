@@ -7,7 +7,7 @@ import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {hotDealsEnabled} from '../../lib/hot-deals';
 import {businessDevelopmentEnabled} from '../../lib/business-development';
 import {businessVenueClock} from '../../lib/business-dashboard';
-import {calendarMapEvents,calendarMapHappyHours,schedulePolicyDate,SCHEDULED_EVENT_KINDS} from '../../lib/schedule-publication';
+import {calendarMapEvents,calendarMapBrunches,calendarMapHappyHours,schedulePolicyDate,SCHEDULED_EVENT_KINDS} from '../../lib/schedule-publication';
 import {supabaseAdmin} from './supabase-admin';
 
 export default async function handler(req,res) {
@@ -22,7 +22,7 @@ export default async function handler(req,res) {
     return res.status(400).json({error:'Choose the current calendar week'});
   if (date < policy) return res.json({events:[]});
   const to=shiftScheduleDate(date,6);
-  const kinds=hotDealsEnabled?[...SCHEDULED_EVENT_KINDS,'happy_hour']:SCHEDULED_EVENT_KINDS;
+  const kinds=hotDealsEnabled?[...SCHEDULED_EVENT_KINDS,'happy_hour','brunch','food_special']:SCHEDULED_EVENT_KINDS;
   try {
     const [items,series]=await Promise.all([
       readIdPages(cursor=>{
@@ -48,6 +48,9 @@ export default async function handler(req,res) {
     const events=calendarMapEvents(items,publicVenues,date,now,policy,businessVenueClock);
     return res.json({
       events:mergeCalendarPerformers(events,series,date,to).filter(visibleEvent),
+      brunches:hotDealsEnabled
+        ? calendarMapBrunches(items,publicVenues,date,now,policy,businessVenueClock).filter(visibleEvent)
+        : [],
       happyHours:hotDealsEnabled
         ? calendarMapHappyHours(items,publicVenues,date,now,policy,businessVenueClock).filter(visibleEvent)
         : [],

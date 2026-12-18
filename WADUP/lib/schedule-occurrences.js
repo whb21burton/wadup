@@ -1,3 +1,10 @@
+// Only explicit meal listings qualify. Brunch drinks and cocktail specials
+// alone do not establish that a restaurant serves brunch.
+export function scheduleKind(kind,title) {
+  return kind==='food_special' && /^(?:(?:weekend|saturday|sunday) )?brunch(?: with .+)?$/i.test(title?.trim())
+    ? 'brunch' : kind;
+}
+
 export function scheduleOccursOn(row, date) {
   if (row.starts_on && row.starts_on > date || row.ends_on && row.ends_on < date) return false;
   if (row.recurrence !== 'weekly') return row.event_date === date;
@@ -31,7 +38,7 @@ export function scheduleOccurrencesOn(row, date) {
     if (!scheduleOccursOn(row,original) || override === 'deleted' || override === 'canceled' || override?.status === 'canceled') return [];
     return [{
       id: `schedule-${row.id}-${original}`, itemId: row.id, originalDate: original, date,
-      title: override?.title ?? row.title, kind: override?.kind ?? row.kind,
+      title: override?.title ?? row.title, kind: scheduleKind(override?.kind ?? row.kind,override?.title ?? row.title),
       start: (override?.start_time ?? row.start_time)?.slice(0,5),
       end: (override?.end_time ?? row.end_time)?.slice(0,5),
       description: override?.description ?? row.description,

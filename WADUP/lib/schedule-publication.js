@@ -1,4 +1,4 @@
-import {scheduleOccurrencesOn} from './schedule-occurrences.js';
+import {scheduleOccurrencesOn,scheduleKind} from './schedule-occurrences.js';
 
 export function shiftScheduleDate(date, days) {
   const result = new Date(date + 'T12:00:00Z');
@@ -43,21 +43,26 @@ export function calendarMapEvents(items, venues, firstDate, now, activation, ven
   const byVenue = new Map(venues.map(venue => [venue.id,venue]));
   return items.flatMap(item => {
     const venue = byVenue.get(item.venue_id);
-    if (!venue || !acceptsKind(item.kind)) return [];
+    if (!venue || !acceptsKind(scheduleKind(item.kind,item.title))) return [];
     const local = venueClock(venue,now);
     const confirmed = item.verified_at ? venueClock(venue,new Date(item.verified_at))?.date : null;
     return Array.from({length:7},(_,offset) => shiftScheduleDate(firstDate,offset))
       .flatMap(date => scheduleOccurrencesOn(item,date))
-      .filter(occurrence => occurrence.start && scheduleOccurrenceIsPublic(item,occurrence,local,activation,confirmed,includeEnded))
+      .filter(occurrence => acceptsKind(occurrence.kind) && (occurrence.start || (occurrence.kind==='brunch' && occurrence.end)) && scheduleOccurrenceIsPublic(item,occurrence,local,activation,confirmed,includeEnded))
       .map(occurrence => ({
         venue_id: item.venue_id,title:occurrence.title,event_type:occurrence.kind,
-        start_time:occurrence.date+'T'+occurrence.start+':00',
+        start_time:occurrence.start ? occurrence.date+'T'+occurrence.start+':00' : null,
         end_time:occurrence.end ? (occurrence.end < occurrence.start
           ? shiftScheduleDate(occurrence.date,1) : occurrence.date)+'T'+occurrence.end+':00' : null,
         source:'venue_schedule',
         ...(occurrence.kind==='live_music'&&item.verified_at?{verified_music:true}:{}),
       }));
   });
+}
+
+export function calendarMapBrunches(items, venues, firstDate, now, activation, venueClock) {
+  return calendarMapEvents(items.filter(item=>item.verified_at),venues,firstDate,now,activation,venueClock,
+    kind=>kind==='brunch',true);
 }
 
 export function calendarMapHappyHours(items, venues, firstDate, now, activation, venueClock) {

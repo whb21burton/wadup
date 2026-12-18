@@ -29,7 +29,7 @@ export function applyActivityIndicator(marker, kind, home = false, badge = null)
     delete previous.dataset.activityGlyph;
     delete previous.dataset.activityPosition;
   }
-  if (!['deal','happy_hour','exceptional_happy_hour'].includes(kind) && !markerActivityKinds.has(kind)) return;
+  if (!['deal','happy_hour','exceptional_happy_hour','brunch'].includes(kind) && !markerActivityKinds.has(kind)) return;
   const pill = marker.querySelector('.wu-pill');
   const glyph = marker.querySelector('.wu-bar-discovery-emoji, .wu-emoji-icon');
   const anchor = pill || glyph;

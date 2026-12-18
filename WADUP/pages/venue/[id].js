@@ -44,7 +44,7 @@ const calendarMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'US
 const calendarMonthKey = date => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
 
 function ScheduleEntry({entry:e, children}) {
-  const time = e.start ? [formatTime(e.start),formatTime(e.end)].filter(Boolean).join(' – ') : 'Time not listed';
+  const time = e.start ? [formatTime(e.start),formatTime(e.end)].filter(Boolean).join(' – ') : e.kind==='brunch' && e.end ? 'Until '+formatTime(e.end) : 'Time not listed';
   const heading = <>
     <span className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title || EVENT_TYPE_LABELS[e.kind] || 'Event'}</strong></span>
     <small>{time}</small>
@@ -265,7 +265,7 @@ export default function VenuePage() {
   const [classificationStep,setClassificationStep]=useState(1);
   const [scheduleLoading,setScheduleLoading]=useState(false);
   const scheduleDays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const activityTypes=[['trivia','Trivia night'],['game_night','Game / bingo night'],['karaoke','Karaoke'],['live_music','Live music'],['special_event','Special event'],['happy_hour','Happy hour'],['food_special','Food / drink special'],['promotion','Promotion'],['comedy','Comedy'],['watch_party','Watch party'],['themed_party','Themed party'],['other','Other']];
+  const activityTypes=[['trivia','Trivia night'],['game_night','Game / bingo night'],['karaoke','Karaoke'],['live_music','Live music'],['special_event','Special event'],['happy_hour','Happy hour'],['brunch','Brunch'],['food_special','Food / drink special'],['promotion','Promotion'],['comedy','Comedy'],['watch_party','Watch party'],['themed_party','Themed party'],['other','Other']];
   const blankActivity=()=>({title:'',kind:'trivia',recurrence:'weekly',weekdays:[],event_date:'',start_time:'',end_time:'',description:'',source_url:'',verified:false,is_active:true});
 
 
@@ -1128,7 +1128,7 @@ export default function VenuePage() {
               {scheduleForEditing.map(item=><div className="venue-activity-item" key={item.id}>
                 <div className="venue-activity-symbol">{getEventIcon(item.kind,'📅')}</div>
                 <div className="venue-activity-info"><strong>{item.title}</strong>
-                  <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+formatTime(item.start_time):''}{item.end_time?' – '+formatTime(item.end_time):''}</div>
+                  <div>{scheduleRepeatLabel(item,scheduleDays)}{item.start_time?' · '+formatTime(item.start_time):''}{item.end_time?(item.start_time?' – ':' · Until ')+formatTime(item.end_time):''}</div>
                   {formatSchedulePrice(item)&&<p>{formatSchedulePrice(item)}</p>}
                   {item.description&&<p>{item.description}</p>}
                   {canManageSchedule&&item.ends_on&&<small>Ends {item.ends_on}</small>}

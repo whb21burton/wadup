@@ -2,7 +2,7 @@ import {getEventIcon,markerActivityKinds} from './event-icons.js';
 import {formatTime} from './data.js';
 
 const activityNames={
-  happy_hour:'Happy Hour', live_music:'Live Music', trivia:'Trivia', karaoke:'Karaoke',
+  brunch:'Brunch', happy_hour:'Happy Hour', live_music:'Live Music', trivia:'Trivia', karaoke:'Karaoke',
   comedy:'Comedy', game_night:'Game Night', dj:'DJ', watch_party:'Watch Party',
   sports_game:'Game', sports:'Sports', festival:'Festival', farmers_market:'Farmers Market',
   themed_party:'Themed Party', art:'Art', special_event:'Special Event', event:'Event',
@@ -13,6 +13,8 @@ const activityNames={
 export function popupActivityText(badge,show,music) {
   const stamp=value=>Number.isFinite(value)?new Date(value).toISOString().slice(11,16):'';
   // A ticketed show's own time takes precedence over simultaneous venue offers.
+  if(!show && badge?.kind==='brunch' && badge.start==null && badge.end)
+    return '🍳 Brunch · Until '+formatTime(stamp(badge.end)).replace(':00 ',' ');
   const timed=!show && Number.isFinite(badge?.start);
   const kind=timed ? badge.kind : show ? show.event_type || 'event' : 'live_music';
   const type=kind==='exceptional_happy_hour'?'happy_hour':kind;
@@ -20,7 +22,7 @@ export function popupActivityText(badge,show,music) {
   const end=timed ? stamp(badge.end) : show ? show.end_time?.slice(11,16) : music?.end;
   if(!start || (!timed && !show && music?.status==='ended'))return '';
   const range=[start,end].filter(Boolean).map(t=>formatTime(t).replace(':00 ', ' ')).join(' – ');
-  return getEventIcon(type,'🎫')+' '+(activityNames[type]||'Event')+' · '+range;
+  return getEventIcon(type,'🎫')+' '+(activityNames[type]||'Event')+' · '+range+(!show && badge?.barOnly?' · Bar area only':'');
 }
 
 const tracksProgress=anchor=>['corner','emoji-corner'].includes(anchor.dataset.activityPosition);
@@ -32,16 +34,20 @@ function wallTime(value) {
   return stamp && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(stamp) ? Date.parse(stamp+'Z') : NaN;
 }
 
-export function selectBadge({events=[],happyHours=[],local,selectedDate,hasDeal,hasExceptionalHappyHour,offers=[],scheduledKind}) {
+export function selectBadge({events=[],happyHours=[],brunches=[],local,selectedDate,hasDeal,hasExceptionalHappyHour,offers=[],scheduledKind}) {
   const date=selectedDate || local?.date;
   const now=local ? wallTime(local.date+'T'+local.time) : NaN;
   function occurrence(row,kind) {
     const start=wallTime(row.start_time);
     const finish=wallTime(row.end_time);
     const end=finish>start ? finish : null;
-    if (!Number.isFinite(start) || row.canceled || row.cancelled || ['canceled','cancelled'].includes(row.status)) return null;
+    if (row.canceled || row.cancelled || ['canceled','cancelled'].includes(row.status)) return null;
+    if(!Number.isFinite(start)){
+      if(kind!=='brunch'||row.start_time||!Number.isFinite(finish)||row.end_time.slice(0,10)!==date||now>=finish)return null;
+      return {kind,start:null,end:finish,now};
+    }
     if (row.start_time.slice(0,10)!==date || (end ? now>=end : local && local.date>date)) return null;
-    return {kind,start,end,now};
+    return {kind,start,end,now,...(kind==='happy_hour' && /bar area only/i.test(row.title||'')?{barOnly:true}:{})};
   }
   if(hasExceptionalHappyHour && local && date===local.date) {
     const offer=offers.find(row=>row.kind==='happy_hour');
@@ -51,13 +57,14 @@ export function selectBadge({events=[],happyHours=[],local,selectedDate,hasDeal,
   if(hasDeal)return {kind:'deal'};
   const rows=[
     ...events.filter(row=>markerActivityKinds.has(row.event_type)).map(row=>occurrence(row,row.event_type)),
+    ...brunches.map(row=>occurrence(row,'brunch')),
     ...happyHours.map(row=>occurrence(row,'happy_hour')),
   ].filter(Boolean);
   // Keep active event priority. Before anything starts, show the nearest start.
-  const active=rows.filter(row=>row.start<=now).sort((a,b)=>
+  const active=rows.filter(row=>row.start!=null && row.start<=now).sort((a,b)=>
     Number(a.kind==='happy_hour')-Number(b.kind==='happy_hour') ||
     (a.end??Infinity)-(b.end??Infinity) || a.kind.localeCompare(b.kind));
-  return active[0] || rows.sort((a,b)=>a.start-b.start)[0] ||
+  return active[0] || rows.sort((a,b)=>(a.start??a.end)-(b.start??b.end))[0] ||
     (markerActivityKinds.has(scheduledKind)?{kind:scheduledKind}:null);
 }
 
@@ -74,15 +81,15 @@ export function setBadgeTime(anchor,badge,instant=Date.now()) {
   if(!Number.isFinite(badge?.now))return;
   const minute=Math.floor(instant/60000)*60000;
   const offset=minute-badge.now;
-  const timer={start:badge.start+offset,end:badge.end==null?null:badge.end+offset};
+  const timer={start:badge.start==null?null:badge.start+offset,end:badge.end==null?null:badge.end+offset};
   timers.set(anchor,timer);
   paint(anchor,timer,instant);
 }
 
 function paint(anchor,{start,end},instant) {
-  const phase=instant<start?'upcoming':'live';
+  const phase=start==null?'cutoff':instant<start?'upcoming':'live';
   if(anchor.dataset.badgePhase!==phase)anchor.dataset.badgePhase=phase;
-  if(!tracksProgress(anchor)||!end||phase==='upcoming')return;
+  if(!tracksProgress(anchor)||!end||phase!=='live')return;
   const progress=Math.min(1,Math.max(0,(instant-start)/(end-start)));
   anchor.style.setProperty('--wu-elapsed',progress*100+'%');
   anchor.style.setProperty('--wu-align',38+24*progress+'%');
@@ -117,7 +124,7 @@ export function tickBadges(root,instant=Date.now()) {
     const timer=timers.get(anchor);
     if(!timer)continue;
     if(timer.end && instant>=timer.end){
-      if(instant-timer.end<2000)dropBadge(anchor);
+      if(timer.start!=null && instant-timer.end<2000)dropBadge(anchor);
       clearBadgeTime(anchor);
       delete anchor.dataset.activityPosition;
       delete anchor.dataset.activityGlyph;
