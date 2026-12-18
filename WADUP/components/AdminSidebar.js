@@ -28,6 +28,10 @@ export default function AdminSidebar({ adminRole }) {
             🧑‍🤝‍🧑 Ambassadors
           </Link>
         )}
+        {superAdmin && businessDevelopmentEnabled && process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://abershsbvasnmexgaeje.supabase.co' &&
+          <Link href="/admin/rankings" className={`admin-nav-link${isActive('/admin/rankings') ? ' active' : ''}`}>
+            Event Rankings
+          </Link>}
         {superAdmin && (
           <span className="admin-nav-link disabled" title="Coming soon">
             📊 Analytics

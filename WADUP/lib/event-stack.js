@@ -78,7 +78,46 @@ function overlaps(a,b) {
  return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
 }
 
-export function layoutEventPins(pins,map,day,venues) {
+// The compact glyph opens the full chronological chooser. Each ranked name
+// beside it opens its own show even if that show is not the first at the venue.
+function ticketLabels(pin,pill,rankings,styleFor) {
+ const rows=pin.compactEvents||[{pin}];
+ const labels=rankings ? rows.map(row=>({id:row.pin.id,winner:rankings.get(row.pin.id)}))
+   .filter(row=>row.winner).sort((a,b)=>a.winner.rank-b.winner.rank) : [];
+ const rank=labels[0]?.winner.rank;
+ const el=pin.el;
+ pin.happeningRank=rank;
+ const signature=JSON.stringify([!!rankings,!!pin.compactEvents,...labels.map(({id,winner})=>[id,winner.rank,winner.name])]);
+ if(pin.rankSignature===signature)return rank;
+ pin.rankSignature=signature;
+ el.style.setProperty('--wu-map-emoji',mapEmojiSize(!!rank)+'px');
+ if(rank)el.style.setProperty('--wu-map-scale','1');else el.style.removeProperty('--wu-map-scale');
+ el.dataset.rankZ=rank?String(1006-rank):'';
+ if(!el.classList.contains('wu-pin-selected'))el.style.zIndex=el.dataset.rankZ;
+ if(!pin.standardLabel)pin.standardLabel=pill.firstElementChild;
+ if(!labels.length){
+  if(pill.firstElementChild!==pin.standardLabel)pill.replaceChildren(pin.standardLabel);
+  pill.style.cssText='';
+  return;
+ }
+ pill.replaceChildren();
+ pill.style.cssText='padding:0;border:0;box-shadow:none;background:transparent;gap:3px;max-width:min(175px,47vw)';
+ for(const {id,winner} of labels){
+   const row=document.createElement(pin.compactEvents?'button':'span');
+   const style=styleFor(winner.rank);
+   row.style.cssText='display:block;pointer-events:auto;cursor:pointer;padding:5px 9px;box-sizing:border-box;border:1px solid #d2e1e5;border-radius:15px;max-width:100%;font:700 11px/1.2 "Exo 2",system-ui;white-space:normal;overflow-wrap:anywhere;text-align:center;';
+   Object.assign(row.style,{background:style.bg,color:style.color,boxShadow:style.shadow});
+   row.textContent=style.prefix+' '+winner.name;
+   if(pin.compactEvents){
+     row.type='button';
+     row.onclick=e=>{e.stopPropagation();pin.openRanked(id);};
+   }
+   pill.appendChild(row);
+ }
+ return rank;
+}
+
+export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
  const items=eventPlacements(pins,day).map(({pin,group,index,labelY,stacked})=>{
@@ -105,6 +144,7 @@ export function layoutEventPins(pins,map,day,venues) {
    glyph.textContent=pin.icon;
    el.setAttribute('aria-label',event.name);
   }
+  const rank=rankings || pin.rankSignature ? ticketLabels(pin,pill,rankings,styleFor) : null;
   // Move the whole visible row together, including its badge and click target.
   // Without names, all artwork returns to the projected venue point.
   // Compact bubbles already scale their inner span. Single events scale as one
@@ -116,7 +156,7 @@ export function layoutEventPins(pins,map,day,venues) {
   pill.style.top=stacked?'50%':'';
   pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
-  pill.style.display=stacked&&!neighborhood?'none':'';
+  pill.style.display=(rankings?!rank:stacked&&!neighborhood)?'none':'';
   // Leave 3px above the visible emoji, independent of its 40px hit area.
   pill.style.marginBottom=stacked?'':'calc(var(--wu-map-emoji, 24px) * .5 - 17px)';
   tail.style.display='none';
@@ -131,6 +171,7 @@ export function layoutEventPins(pins,map,day,venues) {
   }
   return {pill,tail,glyph,stacked};
  });
+ if(rankings)return;
  const occupied=[];
  for(const {el} of venues){
   for(const node of el.querySelectorAll('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-pill')){

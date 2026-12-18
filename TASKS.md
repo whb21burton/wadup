@@ -829,3 +829,8 @@ Attraction locations were checked against the [Ruby Falls operator directions](h
 - [x] Shared event bubbles cap at city zoom 12 and shrink toward regional scale. Badge scales with the bubble. No event ranking changes. Baseline 923ba53.
 
 - [x] Applied the city-size cap and regional shrinkage to unranked map emojis across categories and event artwork. Preserve existing viewport ranks 1–5 at 24px. Baseline 12feb25.
+
+## December 17, 2026 · Development happening ranks
+- [x] Isolated WADUP-DEV tables for 23,697 catalog rows including 604 formats and 449 dated research examples. Daily calculation, Wednesday evening queue and expiring audited adjustments. Verified no public table reads, direct client writes or anonymous RPC access.
+- [x] Rank the current day and visible, filtered WADUP/Events candidates together. No user engagement inputs. Rank labels 1–5 only. 85 offline tests passed. Previous dev 7312dc5 / dpl_2HwDNDHGeyH3uBrbeKgix2b3F9CD. DEV-only SQL kept outside production migrations.
+- [ ] Calibrate with broader verified listings and validate source licensing before any production rollout. Review regional data gaps and owner feedback on device.

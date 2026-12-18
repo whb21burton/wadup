@@ -1,3 +1,5 @@
+import {rankHappenings} from '../lib/happening-rank';
+import {mapRankCandidates, nationalHappeningView, separateRankLabels} from '../lib/map-rank-labels';
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
@@ -397,6 +399,31 @@ export default function WadUp() {
   const [activeDate,     setActiveDate]     = useState(null);
   const [days,setDays] = useState([]);
   const activeDateRef = useRef(null);
+  const happeningRules = useRef(null);
+  const rankedTickets = useRef(null);
+  useEffect(() => {
+    if (!activeDate || !viewportInventoryEnabled) return;
+    let alive=true, pending=false;
+    const controller = new AbortController();
+    async function refreshRankings() {
+      if (pending) return;
+      pending=true;
+      try {
+        const response=await fetch('/api/happening-rank?day='+encodeURIComponent(activeDate),
+          {signal:controller.signal,cache:'no-store'});
+        if(!response.ok)return;
+        const result=await response.json();
+        if(!alive || activeDateRef.current!==activeDate)return;
+        happeningRules.current=result.enabled && result.config ? {day:activeDate,config:result.config} : null;
+        if(!mapObj.current?.__wadupMoving)filterPinsRef.current?.();
+      }catch{
+        // Retain the last successful scores only for their original date.
+      }finally{ pending=false; }
+    }
+    void refreshRankings();
+    const timer=setInterval(refreshRankings,5*60*1000);
+    return ()=>{alive=false;controller.abort();clearInterval(timer);};
+  },[activeDate]);
   useEffect(() => {
     // Static HTML can be built in a different timezone or on an earlier day.
     // The date strip belongs to the browser's local calendar.
@@ -866,9 +893,19 @@ export default function WadUp() {
     // keeps the plain category match it always had.
     const clockNow = new Date();
     const homeRows = new Map();
+    const rankMode=(chip==='events'||chip==='wadup') && happeningRules.current?.day===dayIso;
     const {schedule,subcategories} = selectionRef.current;
     const categoryVenues = venuesRef.current.filter(v => {
       if (!v.live || v.is_hidden || v.is_private || v.regional_excluded) return false;
+      if (rankMode && chip==='events') {
+        if (!venueMatchesChip('events',v,[])) return false;
+        const rows=(venueEventsById.current.get(v.id)||[]).filter(show=>
+          !show.cancelled && !show.canceled && !['canceled','cancelled'].includes(show.status) &&
+          getVenueEventForDay(v.id,dayIso,[show]) &&
+          matchesEventSubcategories({...show,name:show.name||show.title||v.name},subcategories));
+        if(rows.length)homeRows.set(v.id,rows);
+        return rows.length>0;
+      }
       if (chip !== 'wadup') return matchesSelectedVenue(v,dayIso);
       const rows = happeningsForVenue(v,dayIso,clockNow);
       if (!rows.length) return false;
@@ -904,13 +941,39 @@ export default function WadUp() {
     const selectedId=map.__wadupSelectedVenueId;
     const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId);
 
+    const visibleEvents = bounds && (chip === 'events' || chip === 'wadup') ? tmEventsRef.current.filter(event =>
+      matchesSelectedTM(event, dayIso) && bounds.contains(new window.google.maps.LatLng(event.lat, event.lng))) : [];
+
+    // Events and WADUP share a single competition, after the date, viewport
+    // and category gates. A pin can represent several independently scored shows.
+    const winners=new Map();
+    if(rankMode) {
+      const candidates=mapRankCandidates(inViewport,homeRows,visibleEvents,dayIso,isTMEventVisibleForDay);
+      const placements=rankHappenings(candidates.map(c=>c.entry),{
+        day:dayIso, national:nationalHappeningView(viewportDimensions(bounds)),config:happeningRules.current.config,
+      });
+      for(const {pin,entry,show} of candidates) {
+        const result=placements.get(entry);
+        if(result && (!winners.has(pin)||result.rank<winners.get(pin).rank))
+          winners.set(pin,{...result,show,name:result.name||entry.name});
+      }
+    }
+    rankedTickets.current=rankMode?winners:null;
+
     // Events chip ranks live-right-now venues first, then the rest by the
     // admin's manual event_rank order (see pages/admin/venues.js's Event
     // Rankings tab) — a currently-empty rating isn't a meaningful signal for
     // "which event is worth seeing right now." Every other chip keeps the
     // existing rating-based sort.
     let ranked;
-    if (selected.length === 1 && (selected[0] === 'events' || selected[0] === 'wadup')) {
+    if(rankMode) {
+      ranked=inViewport.map(v=>{
+        const winner=winners.get(v.id),show=winner?.show||homeRows.get(v.id)[0];
+        return {...v,_todayEvent:show,_happeningMode:true,_rankTitle:winner?.name,
+          _areaRank:winner?.rank??null,_isLive:chip==='wadup' ?
+            happeningIsLive(show,businessVenueClock(v,clockNow)):isEventLive(show)};
+      });
+    } else if (selected.length === 1 && (selected[0] === 'events' || selected[0] === 'wadup')) {
       const withEvent = inViewport.map(v => {
         const todayEvent = chip === 'wadup' ? homeRows.get(v.id)[0] : getVenueEventForDay(v.id, dayIso);
         return { ...v, _todayEvent: todayEvent, _isLive: chip === 'wadup'
@@ -950,11 +1013,11 @@ export default function WadUp() {
     }
     for(const venue of ranked){
       const previous=pinRegistry.current.get(venue.id);
-      if(keepSelected&&selectedId===venue.id&&previous){
+      if(keepSelected&&selectedId===venue.id&&previous && !rankMode && !previous.happeningMode){
         if(refreshAdornments)applyVenueAdornments(previous.el,venue);
         continue;
       }
-      dropPinForVenue(venue,chip==='wadup'?null:venue._areaRank,refreshAdornments);
+      dropPinForVenue(venue,!rankMode&&chip==='wadup'?null:venue._areaRank,refreshAdornments);
     }
     for (const venue of reviewVenues) {
       if (selectedId === venue.id && pinRegistry.current.has(venue.id)) continue;
@@ -965,14 +1028,6 @@ export default function WadUp() {
     // Never suppress venues based on screen-space spacing or a per-zoom cap.
     // The top-5 ranked pills and true venue coordinates are unchanged.
 
-    // Ticketmaster events have no WadUp rating to sort against, so rather
-    // than fabricate a score to interleave them with rated venues, they're
-    // appended after (live-first, then soonest start — see isTMEventLiveNow)
-    // and only ever considered for the Events/Sports chips — same cat===chip
-    // gate filterPins uses for TM pins, plus the same day+3hr-showable window
-    // (isTMEventVisibleForDay) filterPins applies to actual pin visibility.
-    const visibleEvents = bounds && (chip === 'events' || chip === 'wadup') ? tmEventsRef.current.filter(event =>
-      matchesSelectedTM(event, dayIso) && bounds.contains(new window.google.maps.LatLng(event.lat, event.lng))) : [];
     const visibleEventIds = new Set(visibleEvents.map(event => event.id));
     for (const [id, mounted] of Object.entries(tmMarkers.current)) {
       if (visibleEventIds.has(id) || (map.__wadupSelectedVenueId === id && matchesSelectedTM(mounted.event, dayIso))) continue;
@@ -997,6 +1052,15 @@ export default function WadUp() {
           })
           .map(ev => ({ ...ev, _type: 'tm' }));
 
+    if(rankMode) {
+      const leaders=[...ranked.map(v=>({...v,_type:'venue'})),...tmInBounds]
+        .filter(item=>winners.has(item.id))
+        .map(item=>({...item,_areaRank:winners.get(item.id).rank,name:winners.get(item.id).name}))
+        .sort((a,b)=>a._areaRank-b._areaRank);
+      setTopRanked(leaders);
+      queueMapLabelLayout(map);
+      return;
+    }
     let combined;
     if (selected.length === 1 && selected[0] === 'events') {
       // Tier order: everything live right now (venues + TM mixed), then
@@ -1037,7 +1101,8 @@ export default function WadUp() {
     const venuePins=[...pinRegistry.current.values()].filter(entry=>
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
-    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins);
+    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle);
+    if(rankedTickets.current)separateRankLabels([...venuePins,...tmPins]);
     const labels=[],glyphs=[];
     for(const entry of [...venuePins,...tmPins]){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
@@ -1299,7 +1364,7 @@ export default function WadUp() {
   function dropPinForVenue(v, areaRank, refreshAdornments=false) {
     const map = mapObj.current;
     const day = activeDateRef.current || todayIsoStr();
-    const event = selectionRef.current.category === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
+    const event = v._happeningMode || selectionRef.current.category === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
     const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), selectionRef.current.category, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
@@ -1323,6 +1388,7 @@ export default function WadUp() {
     const created = pinRegistry.current.get(v.id);
     if (created) {
       created.renderSignature = signature;
+      created.happeningMode=!!v._happeningMode;
       applyVenueAdornments(created.el,v);
     }
   }
@@ -1363,7 +1429,7 @@ export default function WadUp() {
     const eventsChipActive = selectionRef.current.category === 'events';
     const dayIsoForPin = activeDateRef.current || todayIsoStr();
     const wadupView = selectionRef.current.category === 'wadup';
-    const todayEvent = wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
+    const todayEvent = v._happeningMode || wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
     const isLiveEvent = wadupView ? v._isLive : isEventLive(todayEvent);
 
     const rating = effectiveRating(v);
@@ -1393,7 +1459,8 @@ export default function WadUp() {
     const specialIcon = wadupView ? homeHappeningEmoji(todayEvent,markerEmoji,indicator) :
       !v._discoveryReview && isParkPin ? '🌳' : null;
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
-    const tier = specialIcon ? null : getVenueTier(areaRank);
+    const tier = specialIcon && !v._happeningMode ? null : getVenueTier(areaRank);
+    const happeningEmoji=v._happeningMode ? specialIcon || (indicator ? markerEmoji : specificEventEmoji(todayEvent)) : null;
     const rankStyle = tier === 'ranked' ? getRankStyle(areaRank) : null;
 
     // contentEl is the visual bubble — it gets the hover-scale transform via
@@ -1404,9 +1471,9 @@ export default function WadUp() {
     const contentEl = document.createElement('div');
     if (v.is_private) contentEl.style.opacity = '0.5';
 
-    if (specialIcon) {
+    if ((specialIcon || happeningEmoji) && tier!=='ranked') {
       contentEl.className = `wu-pin ${zoomClass} wu-pin-emoji`;
-      const iconSpan = foodIconElement(specialIcon);
+      const iconSpan = foodIconElement(happeningEmoji||specialIcon);
       iconSpan.className = wadupView && hotDealsEnabled ? 'wu-emoji-icon wu-map-venue-glyph' : 'wu-emoji-icon';
       contentEl.appendChild(iconSpan);
     } else if (tier === 'discovery') {
@@ -1448,7 +1515,7 @@ export default function WadUp() {
           badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
         }
         pill.appendChild(badgeEl);
-      } else if (!(eventsChipActive && todayEvent) && topBadge && !cats.includes('restaurant') &&
+      } else if (!v._happeningMode && !(eventsChipActive && todayEvent) && topBadge && !cats.includes('restaurant') &&
                  !(activity && ['live','event_today'].includes(topBadge.id))) {
         const badgeEl = document.createElement('span');
         badgeEl.className = topBadge.id === 'live' ? 'wu-badge wu-badge-live' : 'wu-badge';
@@ -1467,14 +1534,14 @@ export default function WadUp() {
       rankLabel.className='wu-rank-prefix';
       rankLabel.style.color=rankStyle.color;
       rankLabel.textContent=rankStyle.prefix+' ';
-      nameSpan.textContent=v.name;
+      nameSpan.textContent=v._rankTitle||v.name;
       nameSpan.style.color = rankStyle.color;
       const titleLine=document.createElement('span');
       titleLine.className='wu-rank-title';
       titleLine.append(rankLabel,nameSpan);
       textWrap.appendChild(titleLine);
 
-      if (areaRating != null) {
+      if (!v._happeningMode && areaRating != null) {
         const ratingSpan = document.createElement('span');
         ratingSpan.className = 'wu-rating';
         ratingSpan.textContent = `⭐${areaRating.toFixed(1)}`;
@@ -1605,7 +1672,7 @@ export default function WadUp() {
 
     bindMapPin(el,map,()=>handlePinInteraction(v.id));
     mapMarkers.current[v.id] = { marker };
-    if (tier === 'ranked' && ((!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
+    if (tier === 'ranked' && (v._happeningMode || (!eventsChipActive && (cats.includes('restaurant') || activity || activityView || premium)) || (hotDealsEnabled && todayEvent))) {
       // One DOM/Maps overlay for the entire ranked pin: bubble, pointer, and emoji.
       // The emoji is a child of the same wrapper, not a separate OverlayView.
       const emojiShell = document.createElement('div');
@@ -1615,7 +1682,7 @@ export default function WadUp() {
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
       el.style.transformOrigin = 'center bottom';
-      const glyph = foodIconElement(markerEmoji);
+      const glyph = foodIconElement(happeningEmoji||markerEmoji);
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
@@ -1744,7 +1811,7 @@ export default function WadUp() {
     const eventsChipActive = selectionRef.current.category === 'events';
     const dayIsoForPin = activeDateRef.current || todayIsoStr();
     const wadupView = selectionRef.current.category === 'wadup';
-    const todayEvent = wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
+    const todayEvent = v._happeningMode || wadupView ? v._todayEvent : eventsChipActive ? getVenueEventForDay(v.id, dayIsoForPin) : null;
     const isLiveEvent = wadupView ? v._isLive : isEventLive(todayEvent);
 
     // contentEl gets the hover-scale CSS transform; el (below) is a plain
@@ -1771,7 +1838,7 @@ export default function WadUp() {
           badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
         }
         pill.appendChild(badgeEl);
-      } else if (!(eventsChipActive && todayEvent) && flameEmoji) {
+      } else if (!v._happeningMode && !(eventsChipActive && todayEvent) && flameEmoji) {
         const badgeEl = document.createElement('span');
         badgeEl.className = 'wu-badge';
         badgeEl.textContent = flameEmoji;
@@ -1787,7 +1854,7 @@ export default function WadUp() {
       rankLabel.className='wu-rank-prefix';
       rankLabel.style.color=rankStyle.color;
       rankLabel.textContent=rankStyle.prefix+' ';
-      nameSpan.textContent=v.name;
+      nameSpan.textContent=v._rankTitle||v.name;
       nameSpan.style.color = rankStyle.color;
       const titleLine=document.createElement('span');
       titleLine.className='wu-rank-title';
@@ -1796,7 +1863,7 @@ export default function WadUp() {
 
       const scopedScore=v._experienceScore===undefined?v.weighted_rating:v._experienceScore;
     const areaRating = Number(scopedScore)>0 ? Number(scopedScore) : null;
-      if (areaRating != null) {
+      if (!v._happeningMode && areaRating != null) {
         const ratingSpan = document.createElement('span');
         ratingSpan.className = 'wu-rating';
         ratingSpan.textContent = `⭐${areaRating.toFixed(1)}`;
@@ -1889,7 +1956,7 @@ export default function WadUp() {
     bindMapPin(el,map,()=>handlePinInteraction(v.id));
     // Ranked nightlife pins use ONE overlay for name, arrow, and emoji.
     // No independent emoji overlay: it can drift and paint above the label.
-    if (showName && (!eventsChipActive || (hotDealsEnabled && todayEvent))) {
+    if (showName && (v._happeningMode || !eventsChipActive || (hotDealsEnabled && todayEvent))) {
       if (!eventsChipActive) {
         el.classList.add('wu-ranked-emoji-label');
         overlay.__fixedEmojiLabel = true;
@@ -1900,7 +1967,8 @@ export default function WadUp() {
       el.style.display = 'flex';
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
-      const glyph = foodIconElement(venueMapEmoji(v, '🍺'));
+      const glyph = foodIconElement(v._happeningMode ?
+        homeHappeningEmoji(todayEvent,venueMapEmoji(v,'🍺'),activityForVenue(v.id,todayEvent)) : venueMapEmoji(v, '🍺'));
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
@@ -2025,6 +2093,7 @@ export default function WadUp() {
     el.setAttribute('aria-label',ev.name);
     el.tabIndex=0;
     el.addEventListener('keydown',e=>{
+      if(e.target!==el)return;
       if(e.key==='Enter'||e.key===' '){
         e.preventDefault();
         e.stopPropagation();
@@ -2042,7 +2111,7 @@ export default function WadUp() {
     bindMapPin(el,map,()=>handlePinInteraction(ev.id));
     const syncEventStack = () => {
       const selected = map.__wadupSelectedVenueId === ev.id;
-      el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : '';
+      el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : (el.dataset.rankZ || '');
       contentEl.style.transform = 'scale(1)';
     };
     el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncEventStack();});
@@ -2084,7 +2153,7 @@ export default function WadUp() {
 
     tmMarkers.current[ev.id] = { marker, overlay, event: ev };
 
-    const entry = { id: ev.id, type: 'tm', event: ev, icon, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
+    const entry = { id: ev.id, type: 'tm', event: ev, openRanked:id=>handlePinInteraction(id,true), icon, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(ev.id, entry);
     if (socialDevelopmentEnabled && friendPresenceByVenue.current.size) {
       const venueId = eventPresenceVenueId(ev,venuesRef.current);
@@ -3218,7 +3287,7 @@ export default function WadUp() {
     </div>
   );
 
-  // WADUP is a chronological happenings feed, not a popularity ranking.
+  // The expanded date sheet remains chronological, independent of map labels.
   // A venue's ordinary listing never qualifies without a scheduled venue_events row.
   const wadupItems = useMemo(() => {
     const now = feedNow;
