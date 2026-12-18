@@ -7,6 +7,7 @@ import {businessVenueClock} from '../../../lib/business-dashboard';
 import {performerOccurrences,performersEnabled} from '../../../lib/performers';
 import {shiftScheduleDate} from '../../../lib/schedule-publication';
 
+import {summarizeProfiles} from '../../../lib/profile-summary';
 import {profileAudit} from '../../../lib/admin-profile';
 import extract from '../../../lib/admin-counties.json';
 import {indexCounties} from '../../../lib/admin-county';
@@ -42,7 +43,7 @@ async function linkedShows(rows,from){
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
-  if(req.method!=='GET')return res.status(405).end();
+  if(!['GET','POST'].includes(req.method))return res.status(405).end();
   if(!viewportInventoryEnabled)return res.status(404).end();
   try {
     const auth=await requireAdmin(req);
@@ -68,7 +69,19 @@ export default async function handler(req,res) {
       const {latest_event,...row}=base;
       return {...row,audit,has_hours:!!audit.fields.hours.lines.length,has_upcoming:!!audit.fields.events.lines.length};
     });
-    return res.json({generatedAt:now.toISOString(),rows:inventory});
+    // Only an explicit authenticated DEV Admin POST records a full-inventory
+    // observation. No aggregate values or actor identity come from the request body.
+    let history=null;
+    if(process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,'')==='https://abershsbvasnmexgaeje.supabase.co'){
+      const save=req.method==='POST'&&req.headers['x-wadup-snapshot']==='1';
+      try {
+        const {data,error}=await supabaseAdmin.rpc('wadup_admin_profile_history',{
+          p_actor:auth.user.id,p_totals:save?summarizeProfiles(inventory):null,
+        });
+        if(!error&&data)history={...data,saved:save};
+      } catch { /* History is optional. Render the inventory even on RPC failure. */ }
+    }
+    return res.json({generatedAt:now.toISOString(),rows:inventory,history});
   } catch(error) {
     console.error('Venue completeness read failed:',error.message);
     return res.status(503).json({error:'Venue completeness is temporarily unavailable'});

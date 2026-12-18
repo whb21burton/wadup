@@ -3,6 +3,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
+import ProfileSummary from '../../components/AdminProfileSummary';
 import AdminSidebar from '../../components/AdminSidebar';
 import {getAdminRole,isSuperAdmin} from '../../lib/admin';
 import {viewportInventoryEnabled} from '../../lib/viewport-inventory';
@@ -77,7 +78,7 @@ export default function VenueCompleteness(){
       if(control.signal.aborted)return;
       setRole(admin);
       const response=await fetch('/api/admin/venue-completeness',{
-        headers:{Authorization:'Bearer '+session.access_token},signal:control.signal,
+        method:'POST',headers:{Authorization:'Bearer '+session.access_token,'X-WADUP-Snapshot':'1'},signal:control.signal,
       });
       if(response.status===403){await router.replace('/');return;}
       if(!response.ok)throw Error('Venue completeness is temporarily unavailable.');
@@ -138,6 +139,7 @@ export default function VenueCompleteness(){
             <label>Research status<select value={research} onChange={choose(setResearch)}><option value="">All statuses</option>{researchOptions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
           </div>
           <p role="status">{filtered.length.toLocaleString()} of {data.rows.length.toLocaleString()} venues · {filtered.length?Math.round(filtered.reduce((n,r)=>n+r.audit.score,0)/filtered.length)+'%':'—'} average completeness</p>
+          <ProfileSummary rows={filtered} history={data.history} />
           <div className="completeness-summary" aria-label="Progress for matching venues">
             <span><strong>{progress.withMissing}</strong> of {progress.venueCount} venues have missing or partial applicable fields</span>
             <span><strong>{progress.researched}</strong> venues researched</span>
