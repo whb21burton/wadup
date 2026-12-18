@@ -862,3 +862,5 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - [x] December 18, 2026 — Use 🏟️ for Sports Bar and 🍻 for Social Bar year-round on the map and in venue popups. Preserved custom emoji overrides. All 64 targeted tests passed.
 
 - [x] December 18, 2026 — Venue profiles show the selected date’s hours below the date and one list of happy hours and events with times. Removed weekly and holiday lists from About and the multi-day agenda. Retained ticket links, terms and manager actions. All 68 targeted tests passed.
+
+- [x] December 18, 2026 — Upcoming venue activity badges appear muted at the right edge. Timed badges track venue-local progress across the name, then fall away at the scheduled end. Preserve unknown end times, motion preferences, approved offer restrictions and overnight intervals. 72 targeted tests passed, plus mobile and desktop filter simulations.

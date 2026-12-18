@@ -11,7 +11,8 @@ import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
 import {dedupeNearbyVenues} from '../lib/nearby-venues';
 import {containsViewport,coverViewport,pageViewportVenues,viewportDimensions,viewportInventoryEnabled} from '../lib/viewport-inventory';
 import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
-import {applyActivityIndicator,chooseActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
+import {selectBadge,tickBadges} from '../lib/activity-progress';
+import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds,ordinaryMapEmoji} from '../lib/event-icons';
 import {activeOffersOnDay,homeHappenings,happeningIsLive,homeHappeningEmoji,matchesHappyHourDate} from '../lib/home-happenings';
@@ -444,6 +445,9 @@ export default function WadUp() {
     );
   }
   function activityForVenue(id, homeEvent) {
+    return badgeForVenue(id,homeEvent)?.kind ?? null;
+  }
+  function badgeForVenue(id, homeEvent) {
     if (!hotDealsEnabled) return null;
     const events=(venueEventsById.current.get(id)||[]).filter(event=> markerActivityKinds.has(event.event_type) && !isReplacedLegacyEvent(event));
     const offers = activeOffersRef.current.get(id) || [];
@@ -454,14 +458,11 @@ export default function WadUp() {
     const venue=venuesRef.current.find(row=>row.id===id);
     const local=venue ? businessVenueClock(venue) : null;
     const activeOffers = activeOffersOnDay(offers,day,local);
-    if (chip === 'wadup') {
-      if (activeOffers.some(offer => offer.kind === 'happy_hour')) return 'exceptional_happy_hour';
-      if (activeOffers.length) return 'deal';
-      return markerActivityKinds.has(homeEvent?.event_type) ? homeEvent.event_type : null;
-    }
-    const scheduledKind=getVenueEventForDay(id,day,events)?.event_type;
-    return chooseActivityIndicator({
-      events,scheduledKind,local,selectedDate:day,happyHours,
+    // A ranked happening's badge must describe the show on that label.
+    const tiedToShow=chip==='wadup'||(chip==='events'&&homeEvent);
+    return selectBadge({
+      events:tiedToShow ? (homeEvent ? [homeEvent] : []) : events,
+      local,selectedDate:day,happyHours,offers:activeOffers,
       hasDeal:activeOffers.some(offer => offer.kind !== 'happy_hour'),
       hasExceptionalHappyHour:activeOffers.some(offer => offer.kind === 'happy_hour'),
     });
@@ -808,8 +809,8 @@ export default function WadUp() {
   // running long after the render that created it — always sees the current
   // filter, not whatever was current when this particular closure was made.
   function applyVenueAdornments(marker,venue) {
-    const indicator=activityForVenue(venue.id,venue._todayEvent);
-    applyActivityIndicator(marker,indicator,selectionRef.current.category==='wadup');
+    const badge=badgeForVenue(venue.id,venue._todayEvent);
+    applyActivityIndicator(marker,badge?.kind,selectionRef.current.category==='wadup',badge);
     if(!performersEnabled)return;
     const day=activeDateRef.current||todayIsoStr();
     const performers=(venueEventsById.current.get(venue.id)||[]).filter(show=>show.member&&show.start_time?.slice(0,10)===day);
@@ -850,6 +851,21 @@ export default function WadUp() {
   const filterPins = useCallback(() => { updateAreaRanks(true); }, []);
 
   useEffect(() => { filterPinsRef.current = filterPins; }, [filterPins]);
+
+  // One local clock for all visible badges. Progress never enters a pin's
+  // render signature or triggers data fetching.
+  useEffect(()=>{
+    if(!hotDealsEnabled)return;
+    const tick=()=>{
+      if(document.hidden)return;
+      const root=mapObj.current?.getDiv?.();
+      if(root && tickBadges(root))filterPinsRef.current?.();
+    };
+    const resume=()=>{if(!document.hidden)filterPinsRef.current?.();};
+    const timer=setInterval(tick,1000);
+    document.addEventListener('visibilitychange',resume);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume);};
+  },[]);
 
   // Events chip has no other trigger to notice "a live event just ended" or
   // "a TM show's ~3hr window just closed" — nothing re-runs updateAreaRanks
@@ -892,6 +908,7 @@ export default function WadUp() {
     // whichever day is selected (see getVenueEventForDay). Every other chip
     // keeps the plain category match it always had.
     const clockNow = new Date();
+    if(hotDealsEnabled && map.getDiv?.()?.querySelectorAll)tickBadges(map.getDiv(),clockNow.getTime());
     const homeRows = new Map();
     const rankMode=(chip==='events'||chip==='wadup') && happeningRules.current?.day===dayIso;
     const {schedule,subcategories} = selectionRef.current;
@@ -1678,7 +1695,7 @@ export default function WadUp() {
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
       el.style.transformOrigin = 'center bottom';
-      const glyph = foodIconElement(happeningEmoji||markerEmoji);
+      const glyph = foodIconElement(indicator==='exceptional_happy_hour' ? markerEmoji : happeningEmoji||markerEmoji);
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);
@@ -1963,8 +1980,9 @@ export default function WadUp() {
       el.style.display = 'flex';
       el.style.flexDirection = 'column';
       el.style.alignItems = 'center';
-      const glyph = foodIconElement(v._happeningMode ?
-        homeHappeningEmoji(todayEvent,venueMapEmoji(v,'🍺'),activityForVenue(v.id,todayEvent)) : venueMapEmoji(v, '🍺'));
+      const badgeKind=activityForVenue(v.id,todayEvent);
+      const glyph = foodIconElement(v._happeningMode && badgeKind!=='exceptional_happy_hour' ?
+        homeHappeningEmoji(todayEvent,venueMapEmoji(v,'🍺'),badgeKind) : venueMapEmoji(v, '🍺'));
       glyph.style.fontSize = '24px';
       emojiShell.appendChild(glyph);
       el.appendChild(emojiShell);

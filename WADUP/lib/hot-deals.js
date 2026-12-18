@@ -1,3 +1,4 @@
+import {selectBadge,clearBadgeTime,setBadgeTime} from './activity-progress.js';
 import {getEventIcon,markerActivityKinds} from './event-icons.js';
 import {scheduleReconfirmationDate} from './schedule-publication.js';
 
@@ -16,28 +17,14 @@ export function isActiveHotDeal(deal, local, confirmedDate) {
   return local.time >= deal.start_time.slice(0,5) && local.time < deal.end_time.slice(0,5);
 }
 
-export function chooseActivityIndicator({hasDeal,hasExceptionalHappyHour,events,local,scheduledKind,selectedDate,happyHours=[]}) {
-  if (hasExceptionalHappyHour && local && selectedDate===local.date) return 'exceptional_happy_hour';
-  if (hasDeal) return 'deal';
-  const scheduled = markerActivityKinds.has(scheduledKind) ? scheduledKind : null;
-  const eligibleHappyHours = happyHours.filter(event => event.start_time?.slice(0,10)===selectedDate &&
-    (!local || local.date<selectedDate || (local.date===selectedDate &&
-      (!event.end_time || local.time<event.end_time.slice(11,16)))));
-  const happyHour = eligibleHappyHours.length ? 'happy_hour' : null;
-  if (!local || (selectedDate && selectedDate!==local.date)) return scheduled ?? happyHour;
-  const now=local.date+'T'+local.time;
-  const active=events.filter(event=>markerActivityKinds.has(event.event_type) &&
-    event.start_time && event.start_time.replace(' ','T').slice(0,16)<=now &&
-    (event.end_time ? now<event.end_time.replace(' ','T').slice(0,16) : event.start_time.slice(0,10)===local.date));
-  active.sort((a,b)=>Number(!a.end_time)-Number(!b.end_time) ||
-    (a.end_time??'').localeCompare(b.end_time??'') || a.event_type.localeCompare(b.event_type));
-  const activeHappyHour = eligibleHappyHours.some(event => event.start_time.slice(11,16)<=local.time);
-  return active[0]?.event_type ?? (activeHappyHour ? happyHour : scheduled ?? happyHour);
+export function chooseActivityIndicator(input) {
+  return selectBadge(input)?.kind ?? null;
 }
 
-export function applyActivityIndicator(marker, kind, home = false) {
+export function applyActivityIndicator(marker, kind, home = false, badge = null) {
   const previous = marker.querySelector('[data-activity-position]');
   if (previous) {
+    clearBadgeTime(previous);
     delete previous.dataset.activity;
     delete previous.dataset.activityGlyph;
     delete previous.dataset.activityPosition;
@@ -49,8 +36,9 @@ export function applyActivityIndicator(marker, kind, home = false) {
   if (!anchor) return;
   anchor.dataset.activity = kind;
   anchor.dataset.activityGlyph = kind==='deal' ? '🔥' : getEventIcon(kind==='exceptional_happy_hour' ? 'happy_hour' : kind);
-  anchor.dataset.activityPosition = home && kind==='exceptional_happy_hour' ? 'clock-center' :
+  anchor.dataset.activityPosition = home && !pill && kind==='exceptional_happy_hour' ? 'clock-center' :
     pill ? 'corner' : kind==='deal' ? 'behind' : 'emoji-corner';
+  setBadgeTime(anchor,badge);
 }
 
 export async function hotDealCommand(session, payload) {

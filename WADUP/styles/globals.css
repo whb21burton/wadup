@@ -4061,6 +4061,16 @@ html, body {
 }
 .wu-pin-wrapper [data-activity-position="emoji-corner"]::after { font-size: clamp(7px, .55em, 12px); }
 .wu-pin-wrapper .zoom-far [data-activity-position="corner"]::after { font-size: 10px; }
+.wu-pin-wrapper [data-badge-phase="upcoming"]::after {
+  filter: grayscale(65%);
+  opacity: .68;
+}
+/* Center the badge at halfway, with matching overhang at either edge. */
+.wu-pin-wrapper [data-badge-phase][data-activity-position="corner"]::after,
+.wu-pin-wrapper [data-badge-phase][data-activity-position="corner"][data-activity="exceptional_happy_hour"]::before {
+  right: var(--wu-elapsed, 0%);
+  translate: var(--wu-align, 38%) -45%;
+}
 /* Both glyphs share the corner box. Only the flame scales and pulses. */
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::after {

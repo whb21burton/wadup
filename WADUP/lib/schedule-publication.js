@@ -36,7 +36,7 @@ export function scheduleOccurrenceIsPublic(item, occurrence, local, activation, 
   if (item.recurrence === 'weekly') return true;
   if (item.kind === 'promotion') return Boolean(item.ends_on && local.date <= item.ends_on);
   if (occurrence.date !== local.date) return occurrence.date > local.date;
-  return includeEnded || !occurrence.end || local.time < occurrence.end;
+  return includeEnded || !occurrence.end || occurrence.end < occurrence.start || local.time < occurrence.end;
 }
 
 export function calendarMapEvents(items, venues, firstDate, now, activation, venueClock, acceptsKind = isScheduledEventKind, includeEnded = false) {
@@ -52,7 +52,8 @@ export function calendarMapEvents(items, venues, firstDate, now, activation, ven
       .map(occurrence => ({
         venue_id: item.venue_id,title:occurrence.title,event_type:occurrence.kind,
         start_time:occurrence.date+'T'+occurrence.start+':00',
-        end_time:occurrence.end ? occurrence.date+'T'+occurrence.end+':00' : null,
+        end_time:occurrence.end ? (occurrence.end < occurrence.start
+          ? shiftScheduleDate(occurrence.date,1) : occurrence.date)+'T'+occurrence.end+':00' : null,
         source:'venue_schedule',
         ...(occurrence.kind==='live_music'&&item.verified_at?{verified_music:true}:{}),
       }));
