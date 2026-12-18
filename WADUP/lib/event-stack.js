@@ -1,3 +1,4 @@
+import {performanceVenue,paintVenue} from './performance-venue.js';
 import {rankLayer} from './map-rank-labels.js';
 import {ticketDestination} from './ticket-quality.js';
 
@@ -85,6 +86,8 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  const rows=pin.compactEvents||[{pin}];
  const labels=rankings ? rows.map(row=>({id:row.pin.id,winner:rankings.get(row.pin.id)}))
    .filter(row=>row.winner).sort((a,b)=>a.winner.rank-b.winner.rank) : [];
+ const venue=performanceVenue(pin.event);
+ if(venue)labels.splice(1);
  const rank=labels[0]?.winner.rank;
  const el=pin.el;
  pin.happeningRank=rank;
@@ -104,12 +107,12 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  pill.replaceChildren();
  pill.style.cssText='padding:0;border:0;box-shadow:none;background:transparent;gap:3px;max-width:min(175px,47vw)';
  for(const {id,winner} of labels){
-   const row=document.createElement(pin.compactEvents?'button':'span');
+   const row=document.createElement(pin.compactEvents&&!venue?'button':'span');
    const style=styleFor(winner.rank);
    row.style.cssText='display:block;pointer-events:auto;cursor:pointer;padding:5px 9px;box-sizing:border-box;border:1px solid #d2e1e5;border-radius:15px;max-width:100%;font:700 11px/1.2 "Exo 2",system-ui;white-space:normal;overflow-wrap:anywhere;text-align:center;';
    Object.assign(row.style,{background:style.bg,color:style.color,boxShadow:style.shadow});
-   row.textContent=style.prefix+' '+winner.name;
-   if(pin.compactEvents){
+   row.textContent=style.prefix+' '+(venue?pin.event.venueName:winner.name);
+   if(pin.compactEvents&&!venue){
      row.type='button';
      row.onclick=e=>{e.stopPropagation();pin.openRanked(id);};
    }
@@ -118,19 +121,38 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  return rank;
 }
 
+// Keep dedicated stages fixed at every zoom, outside the proximity stacks.
+function venuePlacements(pins,day) {
+ const fixed=[],others=[];
+ for(const group of eventGroups(pins,day)){
+  if(!performanceVenue(group[0].pin.event)){
+   others.push(...group.map(row=>row.pin));
+   continue;
+  }
+  for(const {pin} of group.slice(1)){
+   pin.el.style.display='none';
+   pin.compactEvents=null;
+  }
+  fixed.push({pin:group[0].pin,group,index:0,stacked:false,fixed:true});
+ }
+ return fixed.concat(eventPlacements(others,day));
+}
+
 export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
- const items=eventPlacements(pins,day).map(({pin,group,index,labelY,stacked})=>{
+ const items=venuePlacements(pins,day).map(({pin,group,index,labelY,stacked,fixed})=>{
   const {el,event}=pin;
-  const compact=stacked&&!neighborhood;
+  const compact=fixed?group.length>1:stacked&&!neighborhood;
   el.style.display=compact&&index!==0?'none':'';
   pin.compactEvents=compact&&index===0?group:null;
   const root=el.firstElementChild;
   const pill=root.querySelector('.wu-pill'),tail=root.querySelector('.wu-tail');
   const glyph=root.querySelector('.wu-tm-attached-emoji');
   el.style.translate='none';
-  if(pin.compactEvents){
+  if(fixed){
+   root.querySelector('.wu-ticket-corner')?.remove();
+  }else if(pin.compactEvents){
    const icons=[...new Set(group.map(row=>row.pin.icon))].slice(0,2);
    const summary=icons.join(' ')+' '+group.length;
    if(!glyph.firstElementChild||glyph.firstElementChild.firstChild?.textContent!==summary){
@@ -162,6 +184,10 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   pill.style.marginBottom=stacked?'':'calc(var(--wu-map-emoji, 24px) * .5 - 17px)';
   tail.style.display='none';
   // Scale the ticket with its bubble, leaving the parent hit target unchanged.
+  if(fixed){
+   paintVenue(pin,group,day,glyph,pill,rank);
+   return {pill,tail,glyph,stacked};
+  }
   const target=pin.compactEvents?glyph.firstElementChild:root;
   if(pin.compactEvents)root.querySelector(':scope > .wu-ticket-corner')?.remove();
   ticketCorner(target,pin.compactEvents?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
@@ -202,7 +228,7 @@ export function eventChoices(rows,day,formatTime,open){
  const list=document.createElement('div');
  list.style.cssText='max-height:40vh;overflow:auto;width:205px;color:#101b2a;font:600 14px system-ui;';
  const heading=document.createElement('div');
- heading.textContent=rows.length+' events here';
+ heading.textContent=performanceVenue(rows[0]?.pin.event||{}) ? rows[0].pin.event.venueName : rows.length+' events here';
  heading.style.padding='4px 6px 10px';
  list.appendChild(heading);
  for(const {pin,times} of rows){
@@ -212,7 +238,7 @@ export function eventChoices(rows,day,formatTime,open){
   button.textContent=pin.icon+' '+pin.event.name+(ticketmasterOnDay(pin.event,day)?' 🎟️':'');
   const detail=document.createElement('div');
   detail.style.cssText='font-size:12px;color:#006574;margin-top:4px';
-  detail.textContent=[pin.event.venueName,times.map(time=>formatTime(time)).join(' · ')].filter(Boolean).join(' · ');
+  detail.textContent=[performanceVenue(pin.event)?pin.category:pin.event.venueName,times.map(time=>formatTime(time)).join(' · ')].filter(Boolean).join(' · ');
   button.appendChild(detail);
   button.onclick=e=>{e.stopPropagation();open(pin.id);};
   list.appendChild(button);

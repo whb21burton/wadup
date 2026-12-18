@@ -30,7 +30,7 @@ export function eventPerformancesOnDay(ev, selectedDay, now = new Date()) {
     .sort((a,b) => ((a.dateStr || '') + 'T' + (a.timeStr || '')).localeCompare((b.dateStr || '') + 'T' + (b.timeStr || '')));
 }
 
-export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = new Date()) {
+export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = new Date(), category='') {
   const performances = eventPerformancesOnDay(ev, selectedDay, now);
   const day = selectedDay ? new Date(selectedDay + 'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}) : 'Date TBD';
   let affiliate = false;
@@ -59,7 +59,7 @@ export function renderEventPopup(ev, selectedDay, icon, affiliateAccount, now = 
   const venue = ev.program ? [ev.venueName,ev.address,ev.city,ev.state].filter(Boolean).join(' · ') : ev.venueName || ev.city;
   return `<div class="gm-iw">
     <div class="popup-name">${icon} ${escapeHtml(ev.name)}</div>
-    <div style="font:500 13px/1.4 system-ui;color:#475569;margin:4px 0 10px">${escapeHtml([venue,day].filter(Boolean).join(' · '))}</div>
+    <div style="font:500 13px/1.4 system-ui;color:#475569;margin:4px 0 10px">${escapeHtml([venue,category,day].filter(Boolean).join(' · '))}</div>
     <div class="tm-showtimes" style="max-height:300px;overflow-y:auto;overscroll-behavior:contain">${showingRows || 'No performances scheduled for this day.'}</div>
     ${affiliate ? '<div style="font:12px system-ui;color:#536274;margin-top:5px">Ticketmaster · WADUP may earn a commission</div>' : ev.sampleSlot ? '<small>Test events</small>' : ''}
   </div>`;

@@ -3,6 +3,7 @@ import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-ra
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
+import { performanceVenue } from '../lib/performance-venue.js';
 import { eventChoices, layoutEventPins, mapEmojiSize, mapArtworkScale } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
@@ -155,6 +156,7 @@ function outdoorIcon(v) {
 function eventKind(ev) {
   if (dragRacing(ev)) return 'Sports';
   if (ev.program) return ev.program.segment;
+  if (ev.segment==='Music' || /\b(?:in concert|live music|concert)\b/i.test(ev.name)) return 'Music';
   const title = String(ev.name || ev.title || '').toLowerCase();
   const segment = String(ev.segment || '').toLowerCase();
   const genre = String(ev.genre || ev.subGenre || '').toLowerCase();
@@ -177,7 +179,7 @@ function specificEventEmoji(ev) {
     if (activity) return activity;
   }
   if (/comedy|comedian|stand.up|improv/i.test([ev.name,ev.genre,ev.subGenre].join(' '))) return '😂';
-  if (ev.segment==='Music') return '🎵';
+  if (ev.segment==='Music' || /\b(?:in concert|live music|concert)\b/i.test(ev.name)) return '🎵';
   const title = String(ev.name || ev.title || '').toLowerCase();
   const all = [title, ev.segment, ev.genre, ev.subGenre, ev.event_type].filter(Boolean).join(' ').toLowerCase();
   // Prefer specific event titles/genres over generic source-provided icons.
@@ -870,7 +872,6 @@ export default function WadUp() {
   // One local clock for all visible badges. Progress never enters a pin's
   // render signature or triggers data fetching.
   useEffect(()=>{
-    if(!hotDealsEnabled)return;
     const tick=()=>{
       if(document.hidden)return;
       const root=mapObj.current?.getDiv?.();
@@ -1350,6 +1351,12 @@ export default function WadUp() {
   // window built into TM_ASSUMED_SHOW_LENGTH_MS.
   function isTMEventVisibleForDay(ev, dayIso) {
     if (ev.program) return programStatus(ev,dayIso).visible;
+    if (ev.endStr && performanceVenue(ev)) {
+      const local=businessVenueClock(ev);
+      const end=normalizeTimeStr(ev.endStr),start=normalizeTimeStr(ev.timeStr);
+      if(local && end && start && end>start)
+        return ev.dateStr===dayIso && (dayIso>local.date || (dayIso===local.date && local.time<end));
+    }
     if (ev.dateStr !== dayIso) return false;
     if (ev.sampleSlot || !normalizeTimeStr(ev.timeStr) || dayIso !== todayIsoStr()) return true;
     const end = new Date(tmEventStart(ev).getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
@@ -2063,7 +2070,7 @@ export default function WadUp() {
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'wu-name';
-    nameSpan.textContent = ev.name;
+    nameSpan.textContent = performanceVenue(ev)?ev.venueName:ev.name;
     textWrap.appendChild(nameSpan);
 
     const metaSpan = document.createElement('span');
@@ -2092,7 +2099,7 @@ export default function WadUp() {
     // Ticketmaster performance retains its own date, time and ticket URL.
     // The date picker decides whether a production's pin is visible.
     // Build popup at click time using the currently selected calendar day.
-    const buildTMPopup = () => renderEventPopup(ev, activeDateRef.current || todayIsoStr(), icon, TM_AFFILIATE_ID);
+    const buildTMPopup = () => renderEventPopup(ev, activeDateRef.current || todayIsoStr(), icon, TM_AFFILIATE_ID, new Date(), performanceVenue(ev)?eventKind(ev):'');
 
     const offsetPos = { lat: ev.lat, lng: ev.lng };
     const pos    = new window.google.maps.LatLng(offsetPos.lat, offsetPos.lng);
@@ -2169,7 +2176,7 @@ export default function WadUp() {
 
     tmMarkers.current[ev.id] = { marker, overlay, event: ev };
 
-    const entry = { id: ev.id, type: 'tm', event: ev, openRanked:id=>handlePinInteraction(id,true), icon, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
+    const entry = { id: ev.id, type: 'tm', event: ev, category:eventKind(ev), openRanked:id=>handlePinInteraction(id,true), icon, marker, overlay, el, lat: offsetPos.lat, lng: offsetPos.lng, openPopup };
     pinRegistry.current.set(ev.id, entry);
     if (socialDevelopmentEnabled && friendPresenceByVenue.current.size) {
       const venueId = eventPresenceVenueId(ev,venuesRef.current);
@@ -2225,7 +2232,7 @@ export default function WadUp() {
           segment: row.segment, genre: row.genre, subGenre: row.sub_genre, sportEmoji: row.sport_emoji,
           address: location?.address || row.address || '', city: row.city || '', state: row.state || '',
           lng: location?.lng ?? row.lng, lat: location?.lat ?? row.lat,
-          dateStr: row.date_str || '', timeStr: row.time_str || '', price: row.price || '',
+          dateStr: row.date_str || '', timeStr: row.time_str || '', endStr:row.end_str || row.end_time?.split('T').pop(), price: row.price || '',
           img: row.image_url || '', url: row.url || '', live: true, ticket_verification: row.ticket_verification,
         };
         const venueKey = show.venueId || [show.address.toLowerCase(), show.city.toLowerCase(),
@@ -2247,7 +2254,7 @@ export default function WadUp() {
         const previous = mounted.event;
         const next = nextById.get(id);
         if (next && previous.lat === next.lat && previous.lng === next.lng && previous.name === next.name &&
-            previous.price === next.price && specificEventEmoji(previous) === specificEventEmoji(next)) {
+            previous.price === next.price && previous.venueName===next.venueName && eventKind(previous)===eventKind(next) && specificEventEmoji(previous) === specificEventEmoji(next)) {
           Object.assign(previous, next);
           continue;
         }
