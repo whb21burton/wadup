@@ -36,7 +36,18 @@ export function venueBadge(rows,day,local) {
   return options.sort((a,b)=>a.priority-b.priority || (a.priority===1?b.start-a.start:a.start-b.start))[0];
 }
 
-export function paintVenue(pin,rows,day,glyph,pill,rank) {
+// Each production pin already contains all of its performance times.
+// Repeated icons are intentional when two distinct productions share a genre.
+export function productionIcon(pin) {
+  const {name,genre,subGenre}=pin.event;
+  if(/\bopera\b/i.test([genre,subGenre].join(' ')) || /^opera$/i.test(name))return '🎼';
+  if(pin.icon==='🎼')return '🎼';
+  if(pin.icon==='😂'||pin.icon==='🎵')return pin.icon;
+  if(pin.category==='Theater'||pin.icon==='🩰')return '🎭';
+  return pin.icon;
+}
+
+export function paintVenue(pin,rows,day,glyph,pill,rank,eventsView=false) {
   const type=performanceVenue(pin.event);
   let art=glyph.firstElementChild;
   if(art?.dataset.venueType!==type){
@@ -57,7 +68,21 @@ export function paintVenue(pin,rows,day,glyph,pill,rank) {
     pin.localClock=businessVenueClock(pin.event);
     pin.clockMinute=minute;
   }
-  const badge=venueBadge(rows,day,pin.localClock);
+  const badge=eventsView?null:venueBadge(rows,day,pin.localClock);
+  const stripTarget=pill.style.display==='none'?art:pill;
+  let strip=pin.showStrip;
+  if(eventsView){
+    if(!strip){
+      strip=pin.showStrip=document.createElement('span');
+      strip.className='wu-production-icons';
+      strip.setAttribute('aria-hidden','true');
+      strip.style.cssText='position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);white-space:nowrap;line-height:1.15;cursor:pointer;filter:none;opacity:1;';
+    }
+    strip.style.fontSize=rank?'15px':'12px';
+    const icons=rows.map(row=>productionIcon(row.pin)).join(' ');
+    if(strip.textContent!==icons)strip.textContent=icons;
+    if(strip.parentNode!==stripTarget)stripTarget.appendChild(strip);
+  }else strip?.remove();
   const target=rank?pill.firstElementChild:art;
   for(const node of [art,pill.firstElementChild]){
     if(!node)continue;

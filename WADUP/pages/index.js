@@ -37,7 +37,7 @@ import { discoveryReviewPopup, matchesDiscoveryReviewVenue } from '../lib/discov
 import AuthSidebar from '../components/AuthSidebar';
 import AdminEditPanel from '../components/AdminEditPanel';
 import MapCoverEditor from '../components/MapCoverEditor';
-import { escapeHtml, eventPerformancesOnDay, renderEventPopup, programStatus } from '../lib/event-popup';
+import { escapeHtml, eventPerformancesOnDay, renderEventPopup, renderVenueBill, programStatus } from '../lib/event-popup';
 import { profileDevelopmentEnabled, socialDevelopmentEnabled } from '../lib/social-development';
 import { foodMapArea } from '../lib/food-map-area';
 import FoodLeaderboard from '../components/FoodLeaderboard';
@@ -1132,7 +1132,7 @@ export default function WadUp() {
     const venuePins=[...pinRegistry.current.values()].filter(entry=>
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
-    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle);
+    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle,selectionRef.current.category==='events');
     const labels=[],glyphs=[];
     for(const entry of [...venuePins,...tmPins]){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
@@ -2126,7 +2126,10 @@ export default function WadUp() {
     // Keep name, pointer and event emoji in one OverlayView, with one hit area.
 
     const openPopup = (rows) => {
-      const content=rows?.length ? eventChoices(rows,activeDateRef.current||todayIsoStr(),formatTime,id=>handlePinInteraction(id,true)) : buildTMPopup();
+      const day=activeDateRef.current||todayIsoStr();
+      const content=selectionRef.current.category==='events' && performanceVenue(ev)
+        ? renderVenueBill(rows||[{pin:entry}],day,TM_AFFILIATE_ID)
+        : rows?.length ? eventChoices(rows,day,formatTime,id=>handlePinInteraction(id,true)) : buildTMPopup();
       infoWindow.current.setContent(content);
       infoWindow.current.open(map, marker);
     };

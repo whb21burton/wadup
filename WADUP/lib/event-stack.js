@@ -138,7 +138,7 @@ function venuePlacements(pins,day) {
  return fixed.concat(eventPlacements(others,day));
 }
 
-export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
+export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor,eventsView=false) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
  const items=venuePlacements(pins,day).map(({pin,group,index,labelY,stacked,fixed})=>{
@@ -185,7 +185,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   tail.style.display='none';
   // Scale the ticket with its bubble, leaving the parent hit target unchanged.
   if(fixed){
-   paintVenue(pin,group,day,glyph,pill,rank);
+   paintVenue(pin,group,day,glyph,pill,rank,eventsView);
    return {pill,tail,glyph,stacked};
   }
   const target=pin.compactEvents?glyph.firstElementChild:root;

@@ -36,3 +36,38 @@ test('a concert in a theater retains the music category and individual performan
  assert.match(html,/2:00 PM/);
  assert.match(html,/7:00 PM/);
 });
+
+import {productionIcon} from '../lib/performance-venue.js';
+import {renderVenueBill} from '../lib/event-popup.js';
+
+function production(name,icon,genre,...times){
+  return {pin:{icon,category:genre==='Comedy'?'Comedy':'Theater',event:{
+    name,genre,venueName:'Westside Theatre',showings:times.map((timeStr,i)=>({
+      timeStr,dateStr:day,officialUrl:'https://www.eventim.us/'+genre+'/'+i
+    }))
+  }}};
+}
+test('four full-color production icons and four ticket actions for five performances',()=>{
+  const rows=[production('Hamilton','🎭','Musical','14:00','19:00'),
+    production('Nutcracker','🩰','Ballet','15:00'),
+    production('Standup','😂','Comedy','18:00'),
+    production('La Traviata','🎭','Opera','20:00')];
+  assert.equal(rows.map(r=>productionIcon(r.pin)).join(''),'🎭🎭😂🎼');
+  const html=renderVenueBill(rows,day,'');
+  assert.equal(html.match(/Get Tickets/g).length,4);
+  assert.equal(html.match(/Hamilton/g).length,1);
+  assert.equal(html.match(/<details>/g).length,1);
+  assert.match(html,/Musical\/0"[^>]*>2:00 PM/);
+  assert.match(html,/Musical\/1"[^>]*>7:00 PM/);
+});
+test('shared URL needs no time chooser and unrelated dates never leak',()=>{
+  const row=production('A & B','🎭','Musical','13:00','17:00','20:00');
+  const times=row.pin.event.showings;
+  times[1].officialUrl=times[0].officialUrl;
+  times[2].dateStr='2026-12-19';
+  const html=renderVenueBill([row],day,'');
+  assert.match(html,/A &amp; B/);
+  assert.match(html,/1:00 PM<br>5:00 PM/);
+  assert.doesNotMatch(html,/details|8:00 PM/);
+  assert.equal(html.match(/Get Tickets/g).length,1);
+});
