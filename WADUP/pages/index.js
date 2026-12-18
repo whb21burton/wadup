@@ -1,5 +1,5 @@
 import {rankHappenings} from '../lib/happening-rank';
-import {mapRankCandidates, nationalHappeningView, separateRankLabels} from '../lib/map-rank-labels';
+import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-rank-labels';
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
@@ -1086,23 +1086,20 @@ export default function WadUp() {
     }
   }, []);
 
-  // Stagger *labels* in screen pixels while keeping every marker and pin tail
-  // anchored to the venue's actual saved latitude/longitude.
-  // Each map owns its own label layout; nothing is written to the database.
+  // Ranked names stay attached to their emoji. Only optional labels can be hidden.
   function layoutMapLabels(map) {
     const registry = map.__wadupLabelOverlays;
     if (!registry) return;
     const tmPins = [...pinRegistry.current.values()]
       .filter(e => e.type === 'tm' && e.overlay?.getMap?.() === map && e.el?.isConnected)
       .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    // Ranked restaurant labels stay anchored above their exact emoji positions.
+    // Ranked labels stay anchored above their exact emoji positions.
     // Never collision-shift the bubble without its pointer.
     for (const o of registry) if (o.__fixedEmojiLabel && o.__labelEl) o.__labelEl.style.translate = 'none';
     const venuePins=[...pinRegistry.current.values()].filter(entry=>
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
     layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle);
-    if(rankedTickets.current)separateRankLabels([...venuePins,...tmPins]);
     const labels=[],glyphs=[];
     for(const entry of [...venuePins,...tmPins]){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
@@ -1123,8 +1120,7 @@ export default function WadUp() {
     });
   }
 
-  // Overlay position is always the real venue coordinate. Only the name/pill
-  // moves when nearby labels would otherwise overlap.
+  // Keep the whole overlay anchored to the projected coordinate.
   function makeOverlay(pos, el, map, anchor = 'bottom', areaRank = null) {
     const base = anchor === 'center' ? 'translate(-50%, -50%)' : anchor === 'top' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
     const overlay = new window.google.maps.OverlayView();
@@ -1199,7 +1195,7 @@ export default function WadUp() {
     return overlay;
   }
 
-  // The emoji is the exact-position marker, independent of collision-managed name labels.
+  // The emoji is the exact-position marker, independent of name visibility.
   function makeFixedVenueEmoji(pos, icon, map, onClick) {
     const shell = document.createElement('div');
     shell.style.cssText = 'position:absolute;z-index:900;cursor:pointer;pointer-events:auto;display:flex;align-items:center;justify-content:center;width:32px;height:32px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));';
@@ -1564,7 +1560,7 @@ export default function WadUp() {
     // dropBarPin) — #1 gets the highest baseline, #10 the lowest, and
     // anything not a ranked pill (discovery dots, park/golf emoji) keeps no
     // explicit baseline at all, same as before this fix.
-    const baseZIndex = tier === 'ranked' ? 1000 + MAP_RANK_LIMIT - areaRank : null;
+    const baseZIndex = tier === 'ranked' ? rankLayer(areaRank) : null;
 
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';
@@ -1896,7 +1892,7 @@ export default function WadUp() {
     // Ranked pill bubbles need to consistently paint in front of the small
     // beer-icon pins — #1 gets the highest baseline, #10 the lowest, and
     // every icon-only bar sits at a fixed low baseline below all of them.
-    const baseZIndex = showName ? 1000 + MAP_RANK_LIMIT - rank : 1;
+    const baseZIndex = showName ? rankLayer(rank) : 1;
 
     const el = document.createElement('div');
     el.className = 'wu-pin-wrapper';

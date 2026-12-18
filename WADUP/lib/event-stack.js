@@ -1,3 +1,4 @@
+import {rankLayer} from './map-rank-labels.js';
 import {ticketDestination} from './ticket-quality.js';
 
 export function ticketmasterOnDay(event,day) {
@@ -92,7 +93,7 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  pin.rankSignature=signature;
  el.style.setProperty('--wu-map-emoji',mapEmojiSize(!!rank)+'px');
  if(rank)el.style.setProperty('--wu-map-scale','1');else el.style.removeProperty('--wu-map-scale');
- el.dataset.rankZ=rank?String(1006-rank):'';
+ el.dataset.rankZ=rank?String(rankLayer(rank)):'';
  if(!el.classList.contains('wu-pin-selected'))el.style.zIndex=el.dataset.rankZ;
  if(!pin.standardLabel)pin.standardLabel=pill.firstElementChild;
  if(!labels.length){
