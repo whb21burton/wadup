@@ -14,3 +14,8 @@ export const markerActivityKinds = new Set([
   'trivia','karaoke','live_music','comedy','game_night','dj','special_event',
   'watch_party','themed_party','sports_game','sports','festival','farmers_market','art','event',
 ]);
+
+// The tent identifies an outdoor venue, never a badge above a venue.
+export function venueIndicator(icon) {
+  return icon==='🎪'?'🎟️':icon;
+}

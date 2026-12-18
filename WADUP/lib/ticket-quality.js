@@ -77,7 +77,21 @@ export function suppressTicketDuplicates(rows) {
   const knownReplacement = new Map([['Z7r9jZ1A7Pv4y','rZ7HnEZ1Afr3OS']]);
   const ids = new Set(rows.map(e=>String(e.tm_id||e.id||'').replace(/^tm_/,'')));
   const norm = s => String(s||'').normalize('NFKC').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  // A seating product and the game can have different provider IDs.
+  // Require the same arena, local start, sport and both team names.
+  const matchup=e=>{
+    const venue=norm(e.venue_name||e.venueName);
+    const day=e.date_str||e.dateStr, time=e.time_str||e.timeStr;
+    if(!venue||!day||!time||!e.city||!e.state||e.segment!=='Sports')return null;
+    const title=norm(e.name).replace(/ premium seating$/,'')
+      .replace(/\bny rangers\b/g,'new york rangers').replace(/\bversus\b/g,'vs');
+    if(!/^.+ vs .+$/.test(title))return null;
+    return JSON.stringify([venue,norm(e.city),norm(e.state),norm(e.genre),day,time.slice(0,5),title]);
+  };
+  const premium=e=>/\bpremium seating$/i.test(String(e.name||'').trim());
+  const games=new Set(rows.filter(e=>!premium(e)&&ticketStatus(e)!=='dead').map(matchup).filter(Boolean));
   for (const e of rows) {
+    if(premium(e)&&games.has(matchup(e)))continue;
     const replacement=knownReplacement.get(String(e.tm_id||e.id||'').replace(/^tm_/,''));
     if(replacement && ids.has(replacement)) continue;
     const date=e.dateStr||e.date_str, time=e.timeStr||e.time_str;

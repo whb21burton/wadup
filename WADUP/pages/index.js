@@ -3,7 +3,7 @@ import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-ra
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { performanceVenue, tickProductions } from '../lib/performance-venue.js';
+import { performanceVenue, tickProductions, isPerelmanCarol } from '../lib/performance-venue.js';
 import { eventChoices, layoutEventPins, mapEmojiSize, mapArtworkScale } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
@@ -15,7 +15,7 @@ import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
 import {selectBadge,tickBadges,popupActivityText} from '../lib/activity-progress';
 import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
-import {markerActivityKinds,ordinaryMapEmoji} from '../lib/event-icons';
+import {markerActivityKinds,ordinaryMapEmoji,venueIndicator} from '../lib/event-icons';
 import {activeOffersOnDay,homeHappenings,happeningIsLive,homeHappeningEmoji,matchesHappyHourDate} from '../lib/home-happenings';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
@@ -154,6 +154,7 @@ function outdoorIcon(v) {
 // the venue's category. Ticketmaster's segment/genre are more reliable than
 // title guesses, with title-based specificity for the actual emoji.
 function eventKind(ev) {
+  if(isPerelmanCarol(ev))return 'Theater';
   if (dragRacing(ev)) return 'Sports';
   if (ev.program) return ev.program.segment;
   if (ev.segment==='Music' || /\b(?:in concert|live music|concert)\b/i.test(ev.name)) return 'Music';
@@ -172,6 +173,7 @@ function eventKind(ev) {
   return 'Festivals & Markets';
 }
 function specificEventEmoji(ev) {
+  if(isPerelmanCarol(ev))return '🎭';
   if (dragRacing(ev)) return '🏎️';
   if (/\b(film series|film screening|movie night|cinema)\b/i.test(ev.name || ev.title) || ev.segment==='Film') return '🎬';
   if (ev.program && !['other','event','special_event'].includes(ev.program.kind)) {
@@ -1550,7 +1552,7 @@ export default function WadUp() {
           badgeEl.textContent = '🎵';
         } else {
           badgeEl.className = 'wu-badge wu-event-badge';
-          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
+          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : venueIndicator(getEventIcon(todayEvent.event_type)));
         }
         pill.appendChild(badgeEl);
       } else if (!v._happeningMode && !(eventsChipActive && todayEvent) && topBadge && !cats.includes('restaurant') &&
@@ -1859,7 +1861,7 @@ export default function WadUp() {
           badgeEl.textContent = '🎵';
         } else {
           badgeEl.className = 'wu-badge wu-event-badge';
-          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type));
+          badgeEl.textContent = (dragRacing(todayEvent) ? '🏎️' : venueIndicator(getEventIcon(todayEvent.event_type)));
         }
         pill.appendChild(badgeEl);
       } else if (!v._happeningMode && !(eventsChipActive && todayEvent) && flameEmoji) {
@@ -2055,7 +2057,7 @@ export default function WadUp() {
       pinRegistry.current.delete(ev.id);
     }
 
-    const icon = specificEventEmoji(ev);
+    const icon = performanceVenue(ev)?venueIndicator(specificEventEmoji(ev)):specificEventEmoji(ev);
 
     // contentEl gets the hover-scale CSS transform; el (below) is a plain
     // positioning shell makeOverlay moves with its own inline transform —

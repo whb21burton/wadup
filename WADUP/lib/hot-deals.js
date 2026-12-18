@@ -1,5 +1,5 @@
 import {selectBadge,clearBadgeTime,setBadgeTime} from './activity-progress.js';
-import {getEventIcon,markerActivityKinds} from './event-icons.js';
+import {getEventIcon,markerActivityKinds,venueIndicator} from './event-icons.js';
 import {scheduleReconfirmationDate} from './schedule-publication.js';
 
 export const hotDealsEnabled = process.env.NEXT_PUBLIC_WADUP_HOT_DEALS === '1' &&
@@ -35,7 +35,7 @@ export function applyActivityIndicator(marker, kind, home = false, badge = null)
   const anchor = pill || glyph;
   if (!anchor) return;
   anchor.dataset.activity = kind;
-  anchor.dataset.activityGlyph = kind==='deal' ? '🔥' : getEventIcon(kind==='exceptional_happy_hour' ? 'happy_hour' : kind);
+  anchor.dataset.activityGlyph = kind==='deal' ? '🔥' : venueIndicator(getEventIcon(kind==='exceptional_happy_hour' ? 'happy_hour' : kind));
   anchor.dataset.activityPosition = home && !pill && !badge && kind==='exceptional_happy_hour' ? 'clock-center' :
     pill ? 'corner' : kind==='deal' ? 'behind' : 'emoji-corner';
   setBadgeTime(anchor,badge);

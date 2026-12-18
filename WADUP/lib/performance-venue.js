@@ -1,3 +1,4 @@
+import {venueIndicator} from './event-icons.js';
 import {EVENT_VENUES} from './event-venues.js';
 import {businessVenueClock} from './business-dashboard.js';
 
@@ -36,15 +37,24 @@ export function venueBadge(rows,day,local) {
   return options.sort((a,b)=>a.priority-b.priority || (a.priority===1?b.start-a.start:a.start-b.start))[0];
 }
 
+// PAC NYC lists this production as stage theatre. The catalog only
+// supplies Miscellaneous / Holiday. Keep this correction venue-specific.
+export function isPerelmanCarol(event) {
+  return event.venueName==='Perelman Performing Arts Center' && event.city==='New York' &&
+    event.state==='NY' && event.name==='A Christmas Carol' && event.segment==='Miscellaneous' &&
+    event.genre==='Holiday';
+}
+
 // Each production pin already contains all of its performance times.
 // Repeated icons are intentional when two distinct productions share a genre.
 export function productionIcon(pin) {
+  if(isPerelmanCarol(pin.event))return '🎭';
   const {name,genre,subGenre}=pin.event;
   if(/\bopera\b/i.test([genre,subGenre].join(' ')) || /^opera$/i.test(name))return '🎼';
   if(pin.icon==='🎼')return '🎼';
   if(pin.icon==='😂'||pin.icon==='🎵')return pin.icon;
   if(pin.category==='Theater'||pin.icon==='🩰')return '🎭';
-  return pin.icon;
+  return venueIndicator(pin.icon);
 }
 
 // A production with a matinee and an evening performance has one slot.
