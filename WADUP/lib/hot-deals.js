@@ -36,7 +36,7 @@ export function applyActivityIndicator(marker, kind, home = false, badge = null)
   if (!anchor) return;
   anchor.dataset.activity = kind;
   anchor.dataset.activityGlyph = kind==='deal' ? '🔥' : getEventIcon(kind==='exceptional_happy_hour' ? 'happy_hour' : kind);
-  anchor.dataset.activityPosition = home && !pill && kind==='exceptional_happy_hour' ? 'clock-center' :
+  anchor.dataset.activityPosition = home && !pill && !badge && kind==='exceptional_happy_hour' ? 'clock-center' :
     pill ? 'corner' : kind==='deal' ? 'behind' : 'emoji-corner';
   setBadgeTime(anchor,badge);
 }

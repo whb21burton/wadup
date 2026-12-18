@@ -1,4 +1,29 @@
-import {markerActivityKinds} from './event-icons.js';
+import {getEventIcon,markerActivityKinds} from './event-icons.js';
+import {formatTime} from './data.js';
+
+const activityNames={
+  happy_hour:'Happy Hour', live_music:'Live Music', trivia:'Trivia', karaoke:'Karaoke',
+  comedy:'Comedy', game_night:'Game Night', dj:'DJ', watch_party:'Watch Party',
+  sports_game:'Game', sports:'Sports', festival:'Festival', farmers_market:'Farmers Market',
+  themed_party:'Themed Party', art:'Art', special_event:'Special Event', event:'Event',
+};
+
+// Badge times are already on the venue's wall-clock axis. Never convert them
+// to the viewer's timezone or infer an end for a start-only listing.
+export function popupActivityText(badge,show,music) {
+  const stamp=value=>Number.isFinite(value)?new Date(value).toISOString().slice(11,16):'';
+  // A ticketed show's own time takes precedence over simultaneous venue offers.
+  const timed=!show && Number.isFinite(badge?.start);
+  const kind=timed ? badge.kind : show ? show.event_type || 'event' : 'live_music';
+  const type=kind==='exceptional_happy_hour'?'happy_hour':kind;
+  const start=timed ? stamp(badge.start) : show ? show.start_time?.slice(11,16) : music?.start;
+  const end=timed ? stamp(badge.end) : show ? show.end_time?.slice(11,16) : music?.end;
+  if(!start || (!timed && !show && music?.status==='ended'))return '';
+  const range=[start,end].filter(Boolean).map(t=>formatTime(t).replace(':00 ', ' ')).join(' – ');
+  return getEventIcon(type,'🎫')+' '+(activityNames[type]||'Event')+' · '+range;
+}
+
+const tracksProgress=anchor=>['corner','emoji-corner'].includes(anchor.dataset.activityPosition);
 
 // Compare the same venue-local wall times used by the published map schedule.
 // UTC here is just a numeric axis, independent of the viewer's time zone.
@@ -57,7 +82,7 @@ export function setBadgeTime(anchor,badge,instant=Date.now()) {
 function paint(anchor,{start,end},instant) {
   const phase=instant<start?'upcoming':'live';
   if(anchor.dataset.badgePhase!==phase)anchor.dataset.badgePhase=phase;
-  if(anchor.dataset.activityPosition!=='corner'||!end||phase==='upcoming')return;
+  if(!tracksProgress(anchor)||!end||phase==='upcoming')return;
   const progress=Math.min(1,Math.max(0,(instant-start)/(end-start)));
   anchor.style.setProperty('--wu-elapsed',progress*100+'%');
   anchor.style.setProperty('--wu-align',38+24*progress+'%');
@@ -66,7 +91,7 @@ function paint(anchor,{start,end},instant) {
 // A short-lived copy finishes falling even if the original pin is replaced
 // immediately by the next occurrence. No additional map marker or hit target.
 function dropBadge(anchor) {
-  if(anchor.dataset.activityPosition!=='corner'||document.hidden||
+  if(!tracksProgress(anchor)||document.hidden||
      window.matchMedia('(prefers-reduced-motion: reduce)').matches||!anchor.animate)return;
   const rect=anchor.getBoundingClientRect();
   if(!rect.width||rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;

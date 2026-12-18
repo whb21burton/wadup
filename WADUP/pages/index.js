@@ -11,7 +11,7 @@ import {liveOccurrenceState,performerLiveLabel} from '../lib/performer-live';
 import {dedupeNearbyVenues} from '../lib/nearby-venues';
 import {containsViewport,coverViewport,pageViewportVenues,viewportDimensions,viewportInventoryEnabled} from '../lib/viewport-inventory';
 import {performersEnabled,matchesPerformerOccurrence} from '../lib/performers';
-import {selectBadge,tickBadges} from '../lib/activity-progress';
+import {selectBadge,tickBadges,popupActivityText} from '../lib/activity-progress';
 import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds,ordinaryMapEmoji} from '../lib/event-icons';
@@ -360,8 +360,6 @@ export default function WadUp() {
     const events=verifiedMusicByVenue.current.get(venue.id);
     return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
   };
-  const musicPopup = (music) => music ? '<div class="popup-event-time">🎵 '+escapeHtml(MUSIC_STATUS_LABEL[music.status])+
-    ' · '+escapeHtml(music.title || 'Live music')+' · '+escapeHtml(formatTime(music.start))+'</div>' : '';
   const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
   const filterPinsRef = useRef(null);
@@ -808,9 +806,23 @@ export default function WadUp() {
   // state directly) so every caller — a click handler, or an async callback
   // running long after the render that created it — always sees the current
   // filter, not whatever was current when this particular closure was made.
+  function activityPopup(venue,show) {
+    const badge=badgeForVenue(venue.id,venue._todayEvent);
+    const text=popupActivityText(badge,show,venue._music);
+    return '<div data-popup-activity class="popup-event-time"'+(text?'':' hidden')+'>'+escapeHtml(text)+'</div>';
+  }
   function applyVenueAdornments(marker,venue) {
     const badge=badgeForVenue(venue.id,venue._todayEvent);
     applyActivityIndicator(marker,badge?.kind,selectionRef.current.category==='wadup',badge);
+    const map=mapObj.current;
+    if(map?.__wadupSelectedVenueId===venue.id && !['events','wadup'].includes(selectionRef.current.category)){
+      const line=map.getDiv()?.querySelector('[data-popup-activity]');
+      if(line){
+        const text=popupActivityText(badge,null,venue._music);
+        line.textContent=text;
+        line.hidden=!text;
+      }
+    }
     if(!performersEnabled)return;
     const day=activeDateRef.current||todayIsoStr();
     const performers=(venueEventsById.current.get(venue.id)||[]).filter(show=>show.member&&show.start_time?.slice(0,10)===day);
@@ -1469,7 +1481,8 @@ export default function WadUp() {
     const markerEmoji=activityView ? (override||activityIcon(v)) :
       foodViewIcon && !override ? foodViewIcon : venueEmoji(v);
     const indicator = activityForVenue(v.id,v._todayEvent);
-    const specialIcon = wadupView ? homeHappeningEmoji(todayEvent,markerEmoji,indicator) :
+    const specialIcon = wadupView ? (indicator==='exceptional_happy_hour' ? markerEmoji :
+      homeHappeningEmoji(todayEvent,markerEmoji,indicator)) :
       !v._discoveryReview && isParkPin ? '🌳' : null;
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
     const tier = specialIcon && !v._happeningMode ? null : getVenueTier(areaRank);
@@ -1610,27 +1623,17 @@ export default function WadUp() {
     const eventPopupHtml = ((eventsChipActive || wadupView) && todayEvent) ? `
         ${todayEvent.performer ? `<div class="popup-performer">${(dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type))} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
-        <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
         ${additionalImportedShowtimes(v.id,todayEvent)}
       ` : '';
 
     const canEditPhoto = Boolean(adminRoleRef.current || (sessionRef.current?.user?.id && v.owner_id === sessionRef.current.user.id));
-    const iwHtml = v._discoveryReview ? discoveryReviewPopup(v, markerEmoji) : `
+    const iwHtml = () => v._discoveryReview ? discoveryReviewPopup(v, markerEmoji) : `
       ${canEditPhoto ? `<button class="wu-popup-photo-edit" type="button" title="Edit map & phone photo" aria-label="Edit map and phone photo" onclick="event.stopPropagation();window.__wadupEditMapPhoto('${escapeHtml(v.id)}')">📷</button>` : ''}
       <div class="gm-iw ${v.cover_photo_mobile_url || v.cover_photo_url ? 'gm-iw-with-cover' : ''}" ${v.cover_photo_mobile_url || v.cover_photo_url ? `style="--wu-popup-cover:url(&quot;${escapeHtml(v.cover_photo_mobile_url || v.cover_photo_url)}&quot;)"` : ''}>
         <div class="popup-name">${escapeHtml(v.name)}</div>
-        ${musicPopup(v._music)}
+        ${activityPopup(v,(eventsChipActive || wadupView) ? todayEvent : null)}
         ${eventPopupHtml}
-        <div class="popup-category-rows">${cats.map(cat => {
-          const subs = (Array.isArray(v.subcategories) && v.subcategories.length ? v.subcategories : [v.subcategory].filter(Boolean))
-            .filter(sub => CATEGORY_CHIPS.some(ch => ch.id === (cat === 'nightlife' ? 'bars' : cat) && ch.subcategories.some(x => x.id === sub)));
-          const emoji = cat === 'nightlife' ? nightlifeMapEmoji(v,undefined,v.category==='nightlife') :
-            cat === 'restaurant' ? restaurantFoodIcon(v) : cat === 'activities' ? (ordinaryMapEmoji(v.custom_emoji)||activityIcon(v)) :
-            ({outdoors:'🌳',coffee:'☕',shopping:'🛍️',sports:'🏟️',events:'🎟️'}[cat] || popupVenueEmoji(v));
-          const emojiMarkup = emoji === 'winged-burger' ? '<img src="/icons/winged-burger.svg" alt="Burger" width="25" height="23"/>' : escapeHtml(emoji);
-          return `<div class="popup-category-row"><span class="popup-category-badge">${emojiMarkup} ${escapeHtml(popupCategoryText(cat))}</span><span class="popup-category-subs">${escapeHtml(subs.join(' · '))}</span></div>`;
-        }).join('')}</div>
         ${ratingHtml}
         ${badgesHtml}
         <div class="popup-address"><a class="wu-directions-link" href="${/iPhone|iPad|iPod/i.test(typeof navigator!=='undefined'?navigator.userAgent:'')?'https://maps.apple.com/?daddr=':'https://www.google.com/maps/dir/?api=1&destination='}${encodeURIComponent(Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)) ? `${v.lat},${v.lng}` : [v.address,v.city,v.state].filter(Boolean).join(', '))}" target="_blank" rel="noopener noreferrer" title="Get directions">📍 ${escapeHtml(v.address || [v.city,v.state].filter(Boolean).join(', '))} ↗</a></div>
@@ -1653,7 +1656,7 @@ export default function WadUp() {
     }
 
     const openPopup = () => {
-      infoWindow.current.setContent(iwHtml);
+      infoWindow.current.setContent(iwHtml());
       infoWindow.current.open(map, marker);
       // The close-button space is owned by Google Maps outside .gm-iw.
       // Paint the cover on Google's outer popup surface so that upper
@@ -1777,10 +1780,6 @@ export default function WadUp() {
     (selectionRef.current.category==='bars'||venueCategories(v)[0]==='nightlife') ? nightlifeMapEmoji(v) :
       (ordinaryMapEmoji(v.custom_emoji) || fallback);
 
-  // Use the same venue-specific emoji in the map popup as on its pin.
-  // Category labels are text only here: their generic emoji must never
-  // override a venue's own icon (e.g. Social Bar 🍻, not nightlife 🍸).
-  const popupCategoryText = (category) => String(CATEGORY_LABELS[category] || category).replace(/^[^\p{L}\p{N}]+/u, '').trim();
   const popupVenueEmoji = (v) => {
     const cat = String(v.category || '').toLowerCase();
     const defaults = { restaurant: '🍔', nightlife: '🍺', activities: '🎳', outdoors: '🌳', sports: '🏟️', events: '🎵', 'must-see': '⭐' };
@@ -1899,7 +1898,9 @@ export default function WadUp() {
       contentEl.className = 'wu-pin-discovery visible wu-bar-discovery' + (wadupVenue ? ' '+zoomClass : '');
       contentEl.style.setProperty('--wu-dot-size', `${discoveryDotSize(map.getZoom())}px`);
       const venueGlyph = venueMapEmoji(v, '🍺');
-      const emoji = foodIconElement(wadupView ? homeHappeningEmoji(todayEvent,venueGlyph,activityForVenue(v.id,v._todayEvent)) : venueGlyph);
+      const kind=activityForVenue(v.id,v._todayEvent);
+      const emoji = foodIconElement(wadupView && kind!=='exceptional_happy_hour' ?
+        homeHappeningEmoji(todayEvent,venueGlyph,kind) : venueGlyph);
       emoji.className = wadupVenue ? 'wu-bar-discovery-emoji wu-map-venue-glyph' : 'wu-bar-discovery-emoji';
       if (!wadupVenue) emoji.style.fontSize = 'calc(var(--wu-dot-size, 8px) * 1.5)';
       emoji.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,.25))';
@@ -1934,17 +1935,15 @@ export default function WadUp() {
     const eventPopupHtml = ((eventsChipActive || wadupView) && todayEvent) ? `
         ${todayEvent.performer ? `<div class="popup-performer">${(dragRacing(todayEvent) ? '🏎️' : getEventIcon(todayEvent.event_type))} ${escapeHtml(todayEvent.performer)}</div>` : ''}
         ${todayEvent.title ? `<div class="popup-event-name">${escapeHtml(todayEvent.title)}</div>` : ''}
-        <div class="popup-event-time">${isLiveEvent ? '<span class="live-now-text">🔴 LIVE NOW</span>' : `🕐 ${escapeHtml(formatTime((todayEvent.start_time || '').slice(11, 16)))}`}</div>
         ${/^https:\/\//i.test(todayEvent.ticket_url || '') ? `<a class="popup-link" href="${escapeHtml(todayEvent.ticket_url)}" target="_blank" rel="noopener noreferrer">🎟️ Get Tickets →</a>` : ''}
         ${additionalImportedShowtimes(v.id,todayEvent)}
       ` : '';
 
-    const iwHtml = v._discoveryReview ? discoveryReviewPopup(v, popupVenueEmoji(v)) : `
+    const iwHtml = () => v._discoveryReview ? discoveryReviewPopup(v, popupVenueEmoji(v)) : `
       <div class="gm-iw">
         <div class="popup-name">${escapeHtml(v.name)}</div>
-        ${musicPopup(v._music)}
+        ${activityPopup(v,(eventsChipActive || wadupView) ? todayEvent : null)}
         ${eventPopupHtml}
-        <div class="popup-type">${escapeHtml(popupVenueEmoji(v))} ${escapeHtml(popupCategoryText('nightlife'))}${v.subcategory ? ' · ' + escapeHtml(v.subcategory) : ''}</div>
         ${ratingHtml}
         ${flameHtml}
         <div class="popup-address"><a class="wu-directions-link" href="${/iPhone|iPad|iPod/i.test(typeof navigator!=='undefined'?navigator.userAgent:'')?'https://maps.apple.com/?daddr=':'https://www.google.com/maps/dir/?api=1&destination='}${encodeURIComponent(Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)) ? `${v.lat},${v.lng}` : [v.address,v.city,v.state].filter(Boolean).join(', '))}" target="_blank" rel="noopener noreferrer" title="Get directions">📍 ${escapeHtml(v.address || [v.city,v.state].filter(Boolean).join(', '))} ↗</a></div>
@@ -1962,7 +1961,7 @@ export default function WadUp() {
     const overlay = makeOverlay(pos, el, map, showName ? 'bottom' : 'top',areaRank);
 
     const openPopup = () => {
-      infoWindow.current.setContent(iwHtml);
+      infoWindow.current.setContent(iwHtml());
       infoWindow.current.open(map, marker);
     };
 

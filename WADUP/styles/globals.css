@@ -4066,8 +4066,8 @@ html, body {
   opacity: .68;
 }
 /* Center the badge at halfway, with matching overhang at either edge. */
-.wu-pin-wrapper [data-badge-phase][data-activity-position="corner"]::after,
-.wu-pin-wrapper [data-badge-phase][data-activity-position="corner"][data-activity="exceptional_happy_hour"]::before {
+.wu-pin-wrapper [data-badge-phase]:is([data-activity-position="corner"],[data-activity-position="emoji-corner"])::after,
+.wu-pin-wrapper [data-badge-phase]:is([data-activity-position="corner"],[data-activity-position="emoji-corner"])[data-activity="exceptional_happy_hour"]::before {
   right: var(--wu-elapsed, 0%);
   translate: var(--wu-align, 38%) -45%;
 }

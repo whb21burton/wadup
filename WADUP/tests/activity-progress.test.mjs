@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectBadge,setBadgeTime,tickBadges} from '../lib/activity-progress.js';
+import {popupActivityText,selectBadge,setBadgeTime,tickBadges} from '../lib/activity-progress.js';
 import {calendarMapHappyHours} from '../lib/schedule-publication.js';
 import {applyActivityIndicator} from '../lib/hot-deals.js';
 
@@ -88,4 +88,37 @@ test('overnight hours project the correct end and retain progress after midnight
   assert.equal(hours[0].end_time,'2026-12-19T03:00:00');
   const badge=choose('01:00',{events:[],happyHours:hours,local:{date:'2026-12-19',time:'01:00'}});
   assert.equal((badge.now-badge.start)/(badge.end-badge.start),0.5);
+});
+
+test('compact popups show venue-local ranges and omit unavailable times',()=>{
+  assert.equal(popupActivityText(choose('16:00')),'🕒 Happy Hour · 3 PM – 7 PM');
+  assert.equal(popupActivityText(choose('19:00')),'🎲 Game Night · 7 PM');
+  assert.equal(popupActivityText(null),'');
+  assert.equal(popupActivityText(null,null,{status:'ended',start:'15:00'}),'');
+  assert.equal(popupActivityText(null,null,{start:'20:30',end:'00:00'}),'🎵 Live Music · 8:30 PM – 12 AM');
+  assert.equal(popupActivityText(choose('16:00'),row('trivia','18:15','20:30')),'🧠 Trivia · 6:15 PM – 8:30 PM');
+});
+
+test('the same clock crosses an emoji and its ranked name at matching positions',()=>{
+  const {pill,root,style}=fixture();
+  const emoji=fixture().pill;
+  let ranked=false;
+  const marker={querySelector:s=>s==='[data-activity-position]' ? [pill,emoji].find(a=>a.dataset.activityPosition)
+    : s==='.wu-pill' ? (ranked?pill:null) : emoji};
+  const badge=choose('15:00');
+  root.querySelectorAll=()=>[pill,emoji];
+  for(const [time,elapsed,align] of [['16:00','25%','44%'],['17:00','50%','50%'],['18:00','75%','56%']]){
+    for(ranked of [false,true]){
+      applyActivityIndicator(marker,badge.kind,false,badge);
+      const anchor=ranked?pill:emoji;
+      setBadgeTime(anchor,badge,at('15:00'));
+      tickBadges(root,at(time));
+      assert.equal(anchor.style['--wu-elapsed'],elapsed);
+      assert.equal(anchor.style['--wu-align'],align);
+      assert.equal((ranked?emoji:pill).dataset.activity,undefined);
+      assert.equal((ranked?emoji.style:style)['--wu-elapsed'],undefined);
+    }
+  }
+  applyActivityIndicator(marker,null);
+  assert.deepEqual(pill.dataset,{});
 });
