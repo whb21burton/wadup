@@ -19,20 +19,21 @@ export const eventKey=(name,venue,day)=>rankKey(JSON.stringify([day,rankText(ven
 const otherBilling=/\b(tribute|impersonator|watch party|watchparty|viewing party|listening party|look alike|cover band|karaoke|sing along|dance party|afterparty|after party|pre party|tailgate|screening|tributes|fan party|auditions?|tributes?|themed|parking|shuttle|vip upgrade|tribute to|livestream|trivia)\b/;
 function contains(text,name) {return name.length>=2 && (' '+text+' ').includes(' '+name+' ');}
 function getFixture(e,config,day){
-  const name=rankText(e.name),venue=rankText(e.venueName),city=rankText(e.city);
+  const name=rankText(e.name),venue=rankText(e.venueName),city=rankText(e.city),state=rankText(e.state);
   if(!venue)return;
   for(const f of config.fixtures?.[rankKey(venue)]||[]){
     if(f.day!==day || (f.city&&city&&f.city!==city))continue;
+    if(f.state?.length===2 && state.length===2 && state!==f.state)continue;
     if(f.teams && f.teams.every(side=>side.some(alias=>contains(name,alias))))return f;
     if(f.titles.some(t=>t===name || (t.length>=7 && name.startsWith(t+' '))))return f;
-    if(f.cfp && /\b(college football playoff|cfp first round)\b/.test(name))return f;
+    if(f.cfp && /^(?:\d{4} )?(?:college football playoff|cfp) (?:first round|round 1)$/.test(name))return f;
   }
 }
 function scoreHappening(e,day,config,now){
   const name=rankText(e.name),desc=rankText([e.category,e.genre,e.subGenre,e.event_type].join(' '));
   const secondary=otherBilling.test(name),fixture=secondary?null:getFixture(e,config,day);
   const lookup=(type,title)=>config.scores?.[key(type,title)];
-  const sport=/\bsports?\b/.test(desc)||/\b(vs|versus)\b/.test(name);
+  const sport=/\b(sports?|football|basketball|baseball|hockey)\b/.test(desc)||/\b(vs|versus)\b/.test(name);
   const theatre=/\b(theater|theatre|musical|broadway)\b/.test(desc);
   const comedy=/\b(comedy|comedian)\b/.test(desc);
   const isMusic=/\b(music|concert|live music|rock|pop|jazz|country|dj)\b/.test(desc);
@@ -54,13 +55,22 @@ function scoreHappening(e,day,config,now){
       if(type)score=lookup(type,e.name)??lookup(type,head);
       if(!sport)score??=lookup('Festival',e.name)??lookup('Festival',head);
       if(sport){
-        const sides=String(e.name).split(/\s+(?:vs\.?|versus|at|@)\s+/i);
+        const otherSport=/\b(basketball|baseball|softball|hockey|soccer|volleyball|lacrosse|wrestling)\b/.test(desc+' '+name);
+        const football=!otherSport && /\b(football|cfp)\b/.test(desc+' '+name);
+        const sides=String(e.name).split(/\s+(?:vs?\.?|versus|at|@)\s+/i).map(side=>{
+          const title=rankText(side);
+          if(!football)return title;
+          const team=title.replace(/ football$/,'');
+          return config.schools?.[team]||team;
+        });
         if(sides.length===2){
-          const [a,b]=sides.map(n=>lookup('Sports',n));
+          const keys=sides.map(n=>key('Sports',n));
+          const college=!otherSport && keys.every(k=>config.football?.[k]!=null);
+          const [a,b]=college?keys.map(k=>config.football[k]):sides.map(n=>lookup('Sports',n));
           if(a!=null&&b!=null){
             const pair=rankKey(sides.map(rankText).sort().join('|'));
-            const rival=config.rivals?.[pair]||0;
-            const ranks=sides.map(n=>config.poll?.[key('Sports',n)]||99);
+            const rival=college?config.rivals?.[pair]||0:0;
+            const ranks=keys.map(k=>college?config.poll?.[k]||99:99);
             const tier=Math.max(...ranks);
             const q=.6*Math.max(a,b)+.4*Math.min(a,b);
             const p=ranks.reduce((s,r)=>s+Math.max(0,26-r),0)/50;

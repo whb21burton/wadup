@@ -42,3 +42,46 @@ test('both top five outrank both top ten and a routine matchup',()=>{
  function run(value){return scores([game],[],false,[{catalog_id:3,value},{catalog_id:4,value:value-1}])[0].score}
  assert.ok(run(5)>run(10)&&run(10)>run(20));
 });
+
+test('the same playoff site can have two market or stadium names, with day and opponent checks',()=>{
+ const texas={name:'Boise State at Texas',day,venue:'DKR-Texas Memorial Stadium',city:'Austin, TX',score:95.69,
+   details:{league:'college-football',stage:'First round',homeAliases:['Texas Longhorns'],awayAliases:['Boise State']}};
+ const miami={name:'Texas Tech at Miami',day,venue:'Hard Rock Stadium',city:'Miami Gardens, FL',score:96.44,
+   details:{league:'college-football',stage:'First round',homeAliases:['Miami Hurricanes'],awayAliases:['Texas Tech']}};
+ const config=buildDailyRules(day,[texas,miami],[],[],{});
+ const t={...c,venueName:'Darrell K Royal - Memorial Stadium',city:'Austin',state:'TX',
+  name:'College Football Playoff First Round: Boise State at Texas Longhorns'};
+ const m={...c,venueName:'Hard Rock Stadium',city:'Miami',state:'FL',
+  name:'CFP Round 1: Miami Hurricanes Football v Texas Tech Red Raiders'};
+ const score=e=>[...rankHappenings([e],{day,config}).values()][0]?.score;
+ assert.equal(score(t),95.69);
+ assert.equal(score(m),96.44);
+ assert.equal(score({...m,city:'Miami Gardens'}),96.44);
+ assert.equal(score({...m,state:'OH'}),55);
+ assert.equal(score({...t,name:t.name+' watch party'}),45);
+ assert.equal(score({...t,city:'Elsewhere'}),55);
+ assert.equal(score({...t,name:'College Football Playoff First Round: Wrong Team vs Another'}),55);
+ assert.equal(score({...t,day:'2026-12-20'}),undefined);
+});
+
+test('school names and ticket-style football titles use the same rivalry and polls, basketball does not',()=>{
+ const db=buildLookup([[1,'Michigan Wolverines','Sports','College football',74],
+   [2,'Ohio State Buckeyes','Sports','College football',66],
+   [3,'Michigan Wolverines','Sports','Men’s college basketball',79]],
+   [{a:'Michigan Wolverines',b:'Ohio State Buckeyes',schoolA:'Michigan',schoolB:'Ohio State',bonus:16}]);
+ const config={...db.config,...buildDailyRules(day,[],[],[{catalog_id:1,value:3},{catalog_id:2,value:5}],db.teamKeys)};
+ const run=(name,genre)=>[...rankHappenings([{...c,genre,name}],{day,config}).values()][0].score;
+ const game=run('Michigan Wolverines Football vs. Ohio State Buckeyes Football','Football');
+ assert.ok(game>94);
+ assert.equal(run('Michigan at Ohio State','Football'),game);
+ assert.ok(run('Michigan Wolverines vs Ohio State Buckeyes','Basketball')<80);
+});
+
+test('verified Super Bowl takes priority over even an admin priority, with no spillover to local parties',()=>{
+ const game={...c,name:'Super Bowl',venueName:'Host Stadium',city:'Host City'};
+ const official={...game,score:95,venue:game.venueName,details:{confirmedChampionship:true}};
+ const priority={target_type:'event',name:a.name,venue:a.venueName,day,priority:true,adjustment:0,expires_at:'2026-12-21T00:00:00Z'};
+ const config={...seed.config,...buildDailyRules(day,[official],[priority],[],{})};
+ const ranked=rankHappenings([a,game,{...game,venueName:'Pub',venueId:14,name:'Super Bowl watch party'}],{day,config,now});
+ assert.deepEqual([...ranked.values()].map(row=>row.score),[100,99.9,45]);
+});
