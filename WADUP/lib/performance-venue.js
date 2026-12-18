@@ -1,6 +1,6 @@
 import {EVENT_VENUES} from './event-venues.js';
 import {businessVenueClock} from './business-dashboard.js';
-import {clearBadgeTime,setBadgeTime} from './activity-progress.js';
+
 
 const glyphs={music:'🎸',arena:'🏟️',arts:'🏛️',outdoor:'🎪',theater:'curtains'};
 
@@ -47,7 +47,52 @@ export function productionIcon(pin) {
   return pin.icon;
 }
 
-export function paintVenue(pin,rows,day,glyph,pill,rank,eventsView=false) {
+// A production with a matinee and an evening performance has one slot.
+// Select the active performance first, then advance to the next start.
+export function productionBadges(rows,day,local) {
+  return rows.flatMap(row=>{
+    const badge=venueBadge([row],day,local);
+    return badge?[{...badge,icon:productionIcon(row.pin),name:row.pin.event.name}]:[];
+  }).sort((a,b)=>a.priority-b.priority || (a.start??Infinity)-(b.start??Infinity));
+}
+
+const tracks=new WeakMap();
+function positionShows(strip,instant){
+  const track=tracks.get(strip);
+  if(!track)return false;
+  const {badges,offset}=track;
+  const now=instant-offset;
+  if(now>=track.nextChange){
+    track.nextChange=Infinity;
+    return true;
+  }
+  // Reserve a separate slot for every other production. At either end
+  // of the track adjacent icons stay a full glyph apart, even on small pins.
+  const progress=b=>b.start!=null&&b.end!=null&&now>=b.start
+    ?Math.min(1,(now-b.start)/(b.end-b.start)):0;
+  const ordered=badges.slice().sort((a,b)=>progress(b)-progress(a));
+  const count=ordered.length;
+  ordered.forEach((b,index)=>{
+    const fraction=progress(b);
+    const right=count-1-index;
+    // The leading show follows real elapsed time across the full width.
+    // Reserve the right edge only while its neighbor would overlap it.
+    const value=count===1||fraction===0 ? 'calc('+(fraction*100)+'% + '+(right*1.15)+'em)'
+      : 'max('+(right*1.15)+'em, calc('+(fraction*100)+'% - '+(index*1.15)+'em))';
+    if(b.node.style.right!==value)b.node.style.right=value;
+  });
+  return false;
+}
+
+export function tickProductions(root,instant=Date.now()){
+  let changed=false;
+  for(const strip of root.querySelectorAll('.wu-production-icons')){
+    if(positionShows(strip,instant))changed=true;
+  }
+  return changed;
+}
+
+export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
   const type=performanceVenue(pin.event);
   let art=glyph.firstElementChild;
   if(art?.dataset.venueType!==type){
@@ -63,37 +108,43 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,eventsView=false) {
     }else art.textContent=glyphs[type];
     glyph.replaceChildren(art);
   }
-  const minute=Math.floor(Date.now()/60000);
+  const minute=Math.floor(instant/60000);
   if(pin.clockMinute!==minute){
-    pin.localClock=businessVenueClock(pin.event);
+    pin.localClock=businessVenueClock(pin.event,new Date(instant));
     pin.clockMinute=minute;
   }
-  const badge=eventsView?null:venueBadge(rows,day,pin.localClock);
-  const stripTarget=pill.style.display==='none'?art:pill;
+  const badges=productionBadges(rows,day,pin.localClock);
+  const target=pill.style.display==='none'?art:pill;
   let strip=pin.showStrip;
-  if(eventsView){
-    if(!strip){
-      strip=pin.showStrip=document.createElement('span');
-      strip.className='wu-production-icons';
-      strip.setAttribute('aria-hidden','true');
-      strip.style.cssText='position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);white-space:nowrap;line-height:1.15;cursor:pointer;filter:none;opacity:1;';
-    }
-    strip.style.fontSize=rank?'15px':'12px';
-    const icons=rows.map(row=>productionIcon(row.pin)).join(' ');
-    if(strip.textContent!==icons)strip.textContent=icons;
-    if(strip.parentNode!==stripTarget)stripTarget.appendChild(strip);
-  }else strip?.remove();
-  const target=rank?pill.firstElementChild:art;
-  for(const node of [art,pill.firstElementChild]){
-    if(!node)continue;
-    clearBadgeTime(node);
-    delete node.dataset.activityPosition;
-    delete node.dataset.activityGlyph;
-    if(node!==target||!badge)continue;
-    node.style.position='relative';
-    node.dataset.activityPosition=node===art?'emoji-corner':'corner';
-    node.dataset.activityGlyph=badge.icon;
-    if(badge.start!=null)setBadgeTime(node,badge);
+  if(!strip){
+    strip=pin.showStrip=document.createElement('span');
+    strip.className='wu-production-icons';
+    strip.setAttribute('aria-hidden','true');
+    strip.style.cssText='position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);width:100%;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
   }
-  pin.el.setAttribute('aria-label',[pin.event.venueName,...rows.map(r=>r.pin.event.name)].join(', '));
+  if(!badges.length){
+    strip.remove();
+    return;
+  }
+  strip.style.fontSize=rank?'15px':'12px';
+  strip.style.minWidth=(1.15*badges.length+.65)+'em';
+  if(strip.parentNode!==target)target.appendChild(strip);
+  const now=badges[0].now;
+  let nextChange=Infinity;
+  badges.forEach((badge,i)=>{
+    let node=strip.children[i];
+    if(!node){
+      node=document.createElement('span');
+      node.style.cssText='position:absolute;top:0;transform:translateX(50%);font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;opacity:1;filter:none;';
+      strip.appendChild(node);
+    }
+    if(node.textContent!==badge.icon)node.textContent=badge.icon;
+    node.title=badge.name;
+    badge.node=node;
+    for(const value of [badge.start,badge.end])if(value>now)nextChange=Math.min(nextChange,value);
+  });
+  while(strip.children.length>badges.length)strip.lastElementChild.remove();
+  tracks.set(strip,{badges,offset:minute*60000-now,nextChange});
+  positionShows(strip,instant);
+  pin.el.setAttribute('aria-label',[pin.event.venueName,...badges.map(b=>b.name)].join(', '));
 }

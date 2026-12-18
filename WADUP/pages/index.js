@@ -3,7 +3,7 @@ import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-ra
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
 import {visibleEvent,dragRacing} from '../lib/event-visibility.mjs';
 import { openingLocation, openingZoom, venueReturn } from '../lib/map-start.js';
-import { performanceVenue } from '../lib/performance-venue.js';
+import { performanceVenue, tickProductions } from '../lib/performance-venue.js';
 import { eventChoices, layoutEventPins, mapEmojiSize, mapArtworkScale } from '../lib/event-stack.js';
 import { cachedEvents, previewEnabled, signalVenue } from '../lib/ticketmaster-cache.js';
 import PerformerMapPreview,{performerAvatar} from '../components/PerformerMapPreview';
@@ -875,7 +875,9 @@ export default function WadUp() {
     const tick=()=>{
       if(document.hidden)return;
       const root=mapObj.current?.getDiv?.();
-      if(root && tickBadges(root))filterPinsRef.current?.();
+      if(!root)return;
+      const showsChanged=tickProductions(root);
+      if(tickBadges(root)||showsChanged)filterPinsRef.current?.();
     };
     const resume=()=>{if(!document.hidden)filterPinsRef.current?.();};
     const timer=setInterval(tick,1000);
@@ -1132,7 +1134,7 @@ export default function WadUp() {
     const venuePins=[...pinRegistry.current.values()].filter(entry=>
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
-    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle,selectionRef.current.category==='events');
+    layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle);
     const labels=[],glyphs=[];
     for(const entry of [...venuePins,...tmPins]){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');

@@ -71,3 +71,52 @@ test('shared URL needs no time chooser and unrelated dates never leak',()=>{
   assert.doesNotMatch(html,/details|8:00 PM/);
   assert.equal(html.match(/Get Tickets/g).length,1);
 });
+
+import {productionBadges,paintVenue,tickProductions} from '../lib/performance-venue.js';
+test('two different shows coexist, a repeat stays single and returns to the right',()=>{
+ const a=production('Hamilton','🎭','Musical','14:00','19:00');
+ const b=production('Band','🎵','Music','20:00');
+ a.pin.event.showings[0].endStr='16:00';
+ a.pin.event.showings[1].endStr='21:00';
+ const badges=time=>productionBadges([a,b],day,{date:day,time});
+ assert.deepEqual(badges('15:00').map(s=>s.icon),['🎭','🎵']);
+ assert.equal(badges('16:00')[0].priority,2);
+ assert.equal(badges('19:00')[0].priority,0);
+ assert.deepEqual(badges('21:00').map(s=>s.icon),['🎵']);
+});
+
+test('full color on the pin and name, timed motion alongside an upcoming show',()=>{
+ const before=global.document;
+ const element=()=>({dataset:{},style:{},children:[],setAttribute(){},
+   appendChild(child){this.children.push(child);child.parentNode=this;},
+   replaceChildren(child){this.firstElementChild=child;this.appendChild(child);}
+ });
+ global.document={createElement:element};
+ try{
+   const a=production('Play','🎭','Drama','14:00');
+   const b=production('Band','🎵','Music','20:00');
+   a.pin.event.showings[0].endStr='16:00';
+   Object.assign(a.pin.event,{lat:40.76,lng:-73.98});
+   a.pin.el=element();
+   const at=h=>Date.parse(day+'T'+h+':00Z');
+   for(const rank of [1,null]){
+     const pill=element(),glyph=element();
+     pill.style.display=rank?'':'none';
+     paintVenue(a.pin,[a,b],day,glyph,pill,rank,at('18:30'));
+     const strip=a.pin.showStrip;
+     assert.equal(strip.parentNode,rank?pill:glyph.firstElementChild);
+     const [play,music]=strip.children;
+     assert.match(music.style.cssText,/opacity:1;filter:none/);
+     assert.equal(music.textContent,'🎵');
+     const root={querySelectorAll:()=>[strip]};
+     assert.equal(tickProductions(root,at('19:00')),true);
+     paintVenue(a.pin,[a,b],day,glyph,pill,rank,at('19:00'));
+     tickProductions(root,at('20:00'));
+     assert.match(play.style.right,/50%/);
+     assert.equal(music.style.right,'calc(0% + 0em)');
+     tickProductions(root,at('20:59'));
+     assert.match(play.style.right,/99\./);
+     assert.equal(tickProductions(root,at('21:00')),true);
+   }
+ }finally{global.document=before;}
+});
