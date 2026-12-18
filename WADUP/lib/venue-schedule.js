@@ -1,3 +1,4 @@
+import {resolveSlots} from './performance-links.mjs';
 // Only explicit structured performances are imported; never invent showtimes.
 export function parseVenueSchedule(html, venue) {
  const rows=[];
@@ -8,7 +9,7 @@ export function parseVenueSchedule(html, venue) {
   if(types.some(t=>typeof t==='string'&&/Event$/.test(t)) && typeof node.name==='string' && typeof node.startDate==='string') {
    const m=node.startDate.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
    const locationName=(typeof node.location==='string'?node.location:node.location?.name)?.trim().toLowerCase();
-   const matchingLocation=!venue.sharedSchedule || venue.aliases.some(alias=>alias.toLowerCase()===locationName);
+   const matchingLocation=(!venue.sharedSchedule && !locationName) || (venue.aliases||[]).some(alias=>alias.toLowerCase()===locationName);
    if(m && matchingLocation && !String(node.eventStatus||'').endsWith('EventCancelled')) {
     let officialUrl=venue.website;
     try {
@@ -24,8 +25,7 @@ export function parseVenueSchedule(html, venue) {
  for(const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
   try{visit(JSON.parse(m[1]));}catch{}
  }
- const key=e=>[e.venueId,e.name.toLowerCase().trim(),e.dateStr,e.timeStr].join('|');
- return [...new Map(rows.map(e=>[key(e),e])).values()];
+ return resolveSlots(rows);
 }
 // Official show titles sometimes contain HTML-encoded ampersands. Decode only
 // this character, never markup, URL query strings or ticket identifiers.
@@ -42,13 +42,15 @@ export function matchPerformance(official, source) {
 export function parseSignalSchedule(html, venue) {
  const rows=[];
  for(const [, article] of html.matchAll(/<article\b[^>]*class="[^"]*\beventlist-event\b[^"]*"[^>]*>([\s\S]*?)<\/article>/gi)) {
+  if(/<article\b/i.test(article)||(article.match(/class="eventlist-title-link"/g)||[]).length!==1)continue;
   const event=article.match(/<a href="(\/tickets\/[\w%-]+)" class="eventlist-title-link">([^<]+)<\/a>/i);
   const start=article.match(/<time class="event-time-localized(?:-start)?" datetime="(\d{4}-\d{2}-\d{2})">\s*(1[0-2]|[1-9]):([0-5]\d)\s*([AP]M)\s*<\/time>/i);
   if(!event || !start || /\b(?:canceled|cancelled|postponed)\b/i.test(event[2]))continue;
   const [,dateStr,hour,minute,period]=start;
   const hour24=Number(hour)%12+(period.toUpperCase()==='PM'?12:0);
   const name=event[2].replace(/&amp;/g,'&').replace(/&#39;/g,"'").trim();
-  const tickets=article.match(/href="(https:\/\/www\.axs\.com\/events\/\d+\/[^"]+)"/i)?.[1];
+  const links=[...new Set([...article.matchAll(/href="(https:\/\/www\.axs\.com\/events\/\d+\/[^"]+)"/gi)].map(m=>m[1]))];
+  const tickets=links.length===1 && event[1].match(/-(\d+)$/)?.[1]===links[0].split('/')[4] ? links[0] : null;
   rows.push({venueId:venue.id,name,dateStr,timeStr:`${String(hour24).padStart(2,'0')}:${minute}:00`,officialUrl:tickets?.replace(/&amp;/g,'&')||new URL(event[1],venue.website).href,source:'official-venue'});
  }
  return rows;

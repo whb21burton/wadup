@@ -6,12 +6,13 @@ create or replace function public.write_official_venue_snapshot(
   p_rows jsonb, p_complete boolean
 ) returns void language plpgsql set search_path = '' as $$
 declare
+  accepted integer;
   row_count integer := jsonb_array_length(p_rows);
 begin
   insert into public.official_venue_sync_status as sync_status
     (venue_id, status, reason, checked_at, performance_count, last_complete_at)
   values (p_venue, p_status, p_reason, p_checked_at, row_count,
-    case when p_complete and row_count > 0 then p_checked_at end)
+    null)
   on conflict (venue_id) do update set
     status = excluded.status, reason = excluded.reason, checked_at = excluded.checked_at,
     performance_count = excluded.performance_count,
@@ -26,9 +27,25 @@ begin
   from jsonb_to_recordset(p_rows) as entry(
     performance_key text, name text, local_date date, local_time time, official_url text
   )
+  where entry.performance_key not like 'reviewed:%' and entry.official_url is not null
   on conflict (venue_id, performance_key) do update set
     name = excluded.name, official_url = excluded.official_url, last_seen_at = excluded.last_seen_at
-  where performances.last_seen_at <= excluded.last_seen_at;
+  where performances.last_seen_at <= excluded.last_seen_at
+    and performances.official_url is not distinct from excluded.official_url
+    and performances.name = excluded.name
+    and performances.local_date = excluded.local_date
+    and performances.local_time = excluded.local_time
+    and performances.performance_key not like 'reviewed:%';
+  get diagnostics accepted = row_count;
+  -- A conflicting observation cannot extend the earlier evidence's lifetime.
+  -- Only advance the last complete scan after all rows match.
+  update public.official_venue_sync_status set
+    status = case when accepted < jsonb_array_length(p_rows) then 'partial' else p_status end,
+    reason = case when accepted < jsonb_array_length(p_rows) then 'performance evidence conflict' else p_reason end,
+    last_complete_at = case when p_complete and accepted > 0 and accepted = jsonb_array_length(p_rows)
+      then p_checked_at else last_complete_at end,
+    performance_count = accepted
+  where venue_id = p_venue and checked_at = p_checked_at;
 end;
 $$;
 

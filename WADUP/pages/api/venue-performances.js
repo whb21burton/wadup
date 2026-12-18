@@ -1,3 +1,4 @@
+import {displayDestination} from '../../lib/performance-links.mjs';
 import {visibleEvent} from '../../lib/event-visibility.mjs';
 import {EVENT_VENUES,matchEventVenue} from '../../lib/event-venues';
 import {performanceTitle} from '../../lib/venue-schedule';
@@ -27,7 +28,7 @@ export default async function handler(req,res){
       .eq('venue_id',venueId).eq('source','scraped').gte('start_time',first).lt('start_time',next).limit(1000) : {data:[]},
   ]);
   if(shows.error||corrections.error||shows.data?.length===1000||corrections.data?.length===1000)return res.status(503).json({error:'Schedule unavailable'});
-  const performances=(shows.data||[]).map(row=>({id:row.performance_key,venueId:reference.id,name:row.name,dateStr:row.local_date,timeStr:row.local_time,url:row.official_url}));
+  const performances=(shows.data||[]).map(row=>({id:row.performance_key,venueId:reference.id,name:row.name,dateStr:row.local_date,timeStr:row.local_time,url:displayDestination(reference.id,row.name,row.local_date,row.official_url)}));
   const publicShows=excludeOwnerCorrectedShowtimes(performances,(corrections.data||[]).map(row=>({...row,venues:venue})));
   return res.json({events:publicShows.filter(visibleEvent).map(show=>({id:'stored-'+show.id,title:performanceTitle(show.name),event_type:reference.type==='music'?'live_music':'event',
     start_time:show.timeStr?show.dateStr+'T'+show.timeStr:show.dateStr,ticket_url:show.url}))});
@@ -76,7 +77,7 @@ export default async function handler(req,res){
   return program&&!excludedIds.has(r.venue_id)?[program]:[];
  }
  const v=venues.get(r.venue_id);if(!v||excludedIds.has(v.id))return [];
- return [{venueId:v.id,venueName:v.name,venueType:v.type,venueWebsite:v.website,location:v.location||null,city:v.city,state:v.state,name:r.name,dateStr:r.local_date,timeStr:r.local_time,officialUrl:r.official_url,lastVerifiedAt:r.last_seen_at}];
+ return [{venueId:v.id,venueName:v.name,venueType:v.type,venueWebsite:v.website,location:v.location||null,city:v.city,state:v.state,name:r.name,dateStr:r.local_date,timeStr:r.local_time,officialUrl:displayDestination(v.id,r.name,r.local_date,r.official_url),...(!displayDestination(v.id,r.name,r.local_date,r.official_url)?{ticketHold:true}:{}),lastVerifiedAt:r.last_seen_at}];
  });
  if (devReadEnabled && importedCorrectionsEnabled && performances.length) {
   // Match the original date/time, before the owner moved or canceled it.

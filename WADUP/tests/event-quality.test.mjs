@@ -103,9 +103,10 @@ test('reported Lupita duplicate is suppressed only when replacement exists',()=>
  assert.deepEqual(suppressTicketDuplicates([bad,good]),[good]);
  assert.deepEqual(suppressTicketDuplicates([bad]),[bad]);
 });
-test('partner affiliate destinations remain eligible',()=>{
+test('partner destinations remain direct and unsupported affiliate wrappers are held',()=>{
  const url='https://www.ticketweb.com/event/example/123';
- assert.equal(ticketDestination('https://ticketmaster.evyy.net/c/APP/264167/4272?u='+encodeURIComponent(url)),url);
+ assert.equal(ticketDestination(url),url);
+ assert.equal(ticketDestination('https://ticketmaster.evyy.net/c/APP/264167/4272?u='+encodeURIComponent(url)),null);
  assert.equal(ticketDestination('https://www.ticketweb.com.evil.example/event/123'),null);
 });
 test('unknown links are not classified as dead',()=>{
@@ -172,12 +173,15 @@ test('cron authentication requires a configured matching secret',()=>{
 });
 test('affiliate links preserve the exact destination, including performance parameters',()=>{
  const url='https://www.ticketmaster.com/event/1B00655CBAEA15B4?brand=walker';
- const tracked=affiliateTicketUrl(affiliateTicketUrl(url,'APP'),'test');
+ assert.equal(affiliateTicketUrl(url,'test'),null);
+ assert.equal(affiliateTicketUrl(url,'APP'),null);
+ const tracked=affiliateTicketUrl(affiliateTicketUrl(url,'7691820'),'7691820');
  assert.equal(ticketDestination(tracked),url);
- assert.match(tracked,/^https:\/\/ticketmaster\.evyy\.net\/c\/test\//);
+ assert.match(tracked,/^https:\/\/ticketmaster\.evyy\.net\/c\/7691820\//);
  const partner='https://www.ticketweb.com/event/artist/123?pl=abc';
  const linked=`https://ticketmaster.evyy.net/c/APP/264167/4272?u=${encodeURIComponent(partner)}`;
- assert.equal(affiliateTicketUrl(linked,'test'),linked);
+ assert.equal(affiliateTicketUrl(linked,'7691820'),null);
+ assert.equal(affiliateTicketUrl(partner,'7691820'),partner);
 });
 test('reconciliation matches accent variations but preserves individual Alliance showtimes',()=>{
  const base={venueId:'alliance',name:'A Christmas Carol',dateStr:'2026-12-04',officialUrl:'https://www.alliancetheatre.org/production/christmas-carol/'};
@@ -264,7 +268,7 @@ test('rendered event popup orders links by showtime and labels official selector
   {dateStr:'2026-12-05',timeStr:'16:00:00',officialUrl:'https://example.org/wrong-day'},
   {dateStr,timeStr:'14:00:00',officialUrl:alliance},
   {dateStr,timeStr:'17:00:00',officialUrl:affiliate},
- ]},dateStr,'🎭','test');
+ ]},dateStr,'🎭','7691820');
  const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(link=>link[1]);
  assert.equal(hrefs.length,3);
  assert.equal(hrefs[0],alliance);

@@ -36,12 +36,16 @@ export function reconcileVenuePerformances(officialRows,ticketRows){
     official.timeStr.slice(0,5)===t.timeStr.slice(0,5)&&providerPerformance(t.url)===providerId));
   matches.forEach(t=>consumed.add(t));
   const usable=matches.filter(t=>ticketStatus(t)==='working'&&ticketQuality(t.url));
-  const preferred=usable.reduce((a,b)=>a?preferredTicketRecord(a,b):b,null);
+  const ids=new Set(usable.map(t=>providerPerformance(t.url)||ticketDestination(t.url)));
+  const officialTarget=official.officialUrl&&/^(?:https:\/\/(?:www\.)?eventim\.us\/|https:\/\/eventrise\.com\/)/.test(official.officialUrl);
+  const ticketConflict=ids.size>1||Boolean(usable.length&&(
+    (providerId&&!ids.has(providerId))||officialTarget||official.ticketHold));
+  const preferred=ticketConflict?null:usable.reduce((a,b)=>a?preferredTicketRecord(a,b):b,null);
   const destination=ticketDestination(official.officialUrl);
   const dead=destination&&matches.some(row=>ticketStatus(row)==='dead'&&
    (ticketDestination(row.url)===destination||(providerId&&providerPerformance(row.url)===providerId)));
   const officialUrl=dead ? null : official.officialUrl;
-  return {...official,officialUrl,ticketCandidates:matches,preferredTicket:preferred,
+  return {...official,officialUrl,...(ticketConflict?{ticketConflict:true}:{}),ticketCandidates:matches,preferredTicket:preferred,
    purchaseUrl:preferred?.url||officialUrl,
    purchaseSource:preferred?'ticket-provider':'official-venue',
    purchaseStatus:preferred?ticketStatus(preferred):'official-fallback'};

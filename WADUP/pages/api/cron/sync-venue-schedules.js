@@ -1,3 +1,4 @@
+import {resolveSlots} from '../../../lib/performance-links.mjs';
 import {loadCronDatabase} from '../../../lib/cron-auth';
 import {EVENT_VENUES} from '../../../lib/event-venues';
 import {fetchOfficialSchedule} from '../../../lib/venue-schedule-fetch';
@@ -17,9 +18,16 @@ export default async function handler(req,res){
  for(let i=0;i<EVENT_VENUES.length;i+=2){
   const checkedAt=new Date().toISOString();
   const batch=await Promise.all(EVENT_VENUES.slice(i,i+2).map(v=>fetchOfficialSchedule(v.id)));
-  for(const {venueId,status,reason,rows,complete} of batch){
+  for(const result of batch){
+   const {venueId}=result;
+   const rows=resolveSlots(result.rows);
+   const held=rows.filter(row=>row.ticketHold).length;
+   const status=held?'partial':result.status;
+   const reason=held?'held conflicting ticket destinations: '+held:result.reason;
+   const complete=result.complete&&!held;
    const unique=new Map();
    for(const row of rows){
+    if(row.ticketHold)continue;
     const key=JSON.stringify([row.name.normalize('NFKC').toLowerCase().trim(),row.dateStr,row.timeStr]);
     if(!unique.has(key))unique.set(key,{performance_key:key,name:row.name,local_date:row.dateStr,local_time:row.timeStr,official_url:row.officialUrl});
    }

@@ -1,3 +1,4 @@
+import {resolveSlots} from './performance-links.mjs';
 import { signalListing } from './signal-listing.js';
 import { EVENT_VENUES } from './event-venues.js';
 import { allianceProduction, parseAllianceShowtimes, parseFoxShowings, parseSignalSchedule, parseTivoliSchedule, parseVenueSchedule } from './venue-schedule.js';
@@ -73,6 +74,23 @@ async function fetchEasternEvents(venueId, fetcher) {
 
 // Only registry-controlled HTTPS destinations; no arbitrary user URLs.
 // An empty parse is not evidence that a venue has no upcoming events.
+// One bounded canonical hop on the already scoped listing. No host switches,
+// new paths, tracking parameters or redirect chaining. Share the first timeout.
+export async function fetchListing(venue,url,fetcher) {
+ const signal=AbortSignal.timeout(8000);
+ const read=target=>fetcher(target.href,{redirect:'manual',signal,headers:{Accept:'text/html'}});
+ const first=await read(url);
+ if(![301,302,307,308].includes(first.status)||venue.id!=='chattanooga-the-signal')return first;
+ const location=first.headers.get('location');
+ let next;
+ try{if(location)next=new URL(location,url);}catch{}
+ if(!next || url.href!==venue.scheduleUrl || next.href!==venue.scheduleUrl+'/' ||
+    next.origin!==url.origin || next.username || next.password ||
+    ![venue.scheduleUrl+'/',url.pathname+'/'].includes(location))return first;
+ await first.body?.cancel();
+ return read(next);
+}
+
 export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
  const venue=EVENT_VENUES.find(v=>v.id===venueId);
  if(!venue) throw new Error('Unknown venue');
@@ -83,7 +101,7 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
    const rows=venue.id==='atlanta-eastern' ? await fetchEasternEvents(venue.id,fetcher) : await fetchSongbirdsEvents(venue.id,fetcher);
    return {venueId,status:rows.length?'parsed':'unknown',reason:rows.length?null:'no structured performances found',rows,complete:rows.length>0,checkedAt:new Date().toISOString()};
   }
-  const response=await fetcher(url.href,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html'}});
+  const response=await fetchListing(venue,url,fetcher);
   if(!response.ok) return {venueId,status:'unknown',reason:'HTTP '+response.status,rows:[]};
   const reader=response.body.getReader();
   const decoder=new TextDecoder();let html='',bytes=0;
@@ -104,7 +122,8 @@ export async function fetchOfficialSchedule(venueId, fetcher=fetch) {
   else if(venue.id==='atlanta-alliance-theatre') ({rows:performances,partial}=await fetchAllianceShowings(html,venue,fetcher,today));
   else if(venue.sharedSchedule) performances=parseTivoliSchedule(html,venue);
   else performances=parseVenueSchedule(html,venue);
-  const rows=performances.filter(row=>row.dateStr>=today);
+  const rows=resolveSlots(performances.filter(row=>row.dateStr>=today));
+  if(venue.id==='atlanta-tabernacle' && /(?:data-(?:next-page|has-more)=["'](?!false)|rel=["']next["']|>\s*(?:load|show) more(?: events)?\s*<)/i.test(html))partial=true;
   return {venueId,status:rows.length?(partial?'partial':'parsed'):'unknown',reason:partial?'official schedule returned a partial result':rows.length?null:'no structured performances found',rows,complete:rows.length>0&&!partial,checkedAt:new Date().toISOString()};
  }catch{return {venueId,status:'unknown',reason:'fetch failed',rows:[]};}
 }
