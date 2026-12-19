@@ -2,7 +2,7 @@ import {productionIcon} from './performance-venue.js';
 import {sampleDestination, sampleLabel} from './ticketmaster-cache.js';
 import {formatTime} from './data.js';
 import {businessVenueClock} from './business-dashboard.js';
-import {catalogTicketUrl,affiliateTicketUrl, officialTicketLink, ticketFallback, ticketStatus} from './ticket-quality.js';
+import {catalogTicketUrl,affiliateTicketUrl, officialTicketLink, ticketFallback, ticketStatus,isPaidTicketLink} from './ticket-quality.js';
 
 // Popups are built as raw HTML strings for Google's InfoWindow — escape any
 // text that ultimately comes from an API response or (eventually) user input.
@@ -42,7 +42,7 @@ function ticketDetails(show,affiliateAccount) {
     const ticketLink = show.sampleSlot ? sampleDestination(show.id.replace(/^tm_/, '')) : !p && ticketStatus(show) !== 'dead' ? (show.devCatalog ? catalogTicketUrl(show.url) : affiliateTicketUrl(show.url, affiliateAccount)) : null;
     const href = ticketLink || fallback?.url;
     const label = ticketLink ? 'Get Tickets' : fallback?.label;
-    const tracked = href?.startsWith('https://ticketmaster.evyy.net/');
+    const tracked = isPaidTicketLink(href);
     const extra = p ? [p.end && '– ' + formatTime(p.end), p.doors && 'Doors ' + formatTime(p.doors),
       p.free === true && 'Free', p.room, p.terms].filter(Boolean).join(' · ') : '';
     return {time,href,label,tracked,extra};
@@ -59,7 +59,7 @@ export function renderVenueBill(rows,day,account,now=new Date()){
   const venue=first.venueName||first.address||first.city||'Venue TBD';
   const date=day?new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):'Date TBD';
   const location=first.program?[first.venueName&&first.address,first.city,first.state].filter(Boolean).join(' · '):'';
-  let affiliate=false,sample=false;
+  let sample=false;
   const items=rows.map(({pin})=>{
     const shows=eventPerformancesOnDay(pin.event,day,now);
     if(!shows.length)return '';
@@ -67,11 +67,10 @@ export function renderVenueBill(rows,day,account,now=new Date()){
     const notes=[];
     const times=shows.map(show=>{
       const {time,href,label,tracked,extra}=ticketDetails(show,account);
-      if(tracked)affiliate=true;
       if(show.sampleSlot)sample=true;
       if(extra)notes.push(`<div class="tm-showtime-details">${escapeHtml(time+' · '+extra)}</div>`);
       const action=href
-        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}" class="tm-ticket-action">${escapeHtml(label)} →</a>`
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}${tracked?', paid link':''}" class="tm-ticket-action">${escapeHtml(label)} →${tracked?'<span class="tm-paid-link">Paid link</span>':''}</a>`
         : `<span class="tm-ticket-status">${escapeHtml(sampleLabel(show.sampleSlot)||'Tickets unavailable')}</span>`;
       return `<div class="tm-showtime">
         <div class="tm-showtime-row"><strong>${escapeHtml(time)}</strong>${action}</div>
@@ -86,5 +85,5 @@ export function renderVenueBill(rows,day,account,now=new Date()){
     <div class="popup-name">${escapeHtml(venue)}</div>
     <div class="tm-showtimes" role="region" aria-label="Showtimes" tabindex="0">${items||'No performances scheduled for this day.'}</div>
     <div class="tm-event-meta">${escapeHtml([date,location].filter(Boolean).join(' · '))}</div>
-    ${affiliate?'<small class="tm-event-meta">Ticketmaster · WADUP may earn a commission</small>':''}${sample?'<small class="tm-event-meta">Test events</small>':''}</div>`;
+    ${sample?'<small class="tm-event-meta">Test events</small>':''}</div>`;
 }

@@ -1,6 +1,6 @@
 import {visibleEvent} from '../lib/event-visibility.mjs';
 import {cachedEvents,previewEnabled,regionalBounds,inRadius,sampleDestination,sampleLabel} from '../lib/ticketmaster-cache.js';
-import {catalogTicketUrl,affiliateTicketUrl,suppressTicketDuplicates,ticketStatus} from '../lib/ticket-quality.js';
+import {catalogTicketUrl,affiliateTicketUrl,suppressTicketDuplicates,ticketStatus,isPaidTicketLink} from '../lib/ticket-quality.js';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -111,7 +111,7 @@ function normalizeTMCard(ev) {
     rating: null,
     rank: null,
     city: ev.city, state: ev.state,
-    dateLabel: [formatTmDate(ev.dateStr,ev.timeStr),!ev.timeStr && 'Time TBD',ev.status].filter(Boolean).join(' · '),
+    dateLabel: [formatTmDate(ev.dateStr,ev.timeStr),!ev.timeStr && 'Time TBD',ev.status,isPaidTicketLink(ev.href)&&'Paid link'].filter(Boolean).join(' · '),
   };
 }
 
@@ -139,7 +139,7 @@ function DiscoverCard({ item }) {
   );
   if (!item.href) return <div className="disco-card">{body}</div>;
   return item.external ? (
-    <a className="disco-card" href={item.href} target="_blank" rel="noreferrer">{body}</a>
+    <a className="disco-card" href={item.href} target="_blank" rel={isPaidTicketLink(item.href)?'noopener noreferrer sponsored':'noreferrer'}>{body}</a>
   ) : (
     <Link className="disco-card" href={item.href}>{body}</Link>
   );

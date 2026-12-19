@@ -1,6 +1,6 @@
 import {useState,useEffect} from 'react';
 import Head from 'next/head';
-import {catalogTicketUrl,ticketStatus} from '../lib/ticket-quality.js';
+import {catalogTicketUrl,ticketStatus,isPaidTicketLink} from '../lib/ticket-quality.js';
 import {formatTime} from '../lib/data.js';
 
 export function getServerSideProps({res,query}){
@@ -32,7 +32,7 @@ export default function TicketEvents({initial}){
  <Head><title>Ticketmaster events · WADUP DEV</title><meta name="robots" content="noindex,nofollow"/></Head>
  <a href="/">← WADUP map</a>
  <h1>Ticketmaster events</h1>
- <p>All locations · Venue local time · WADUP may earn a commission on ticket purchases.</p>
+ <p>All locations · Venue local time</p>
  <form onSubmit={e=>{e.preventDefault();setParams({q:search.trim(),page:0});}}>
  <input aria-label="Event, city or venue" placeholder="Event, city or venue" maxLength={60} value={search} onChange={e=>setSearch(e.target.value)}/>
  <button>Search</button></form>
@@ -43,7 +43,7 @@ export default function TicketEvents({initial}){
    <small>{row.date_str} · {formatTime(row.time_str)||'Time TBD'}</small>
    <h2>{row.name}</h2>
    <p>{[row.venue_name,row.city,row.state].filter(Boolean).join(' · ')}</p>
-   {href?<a href={href} target="_blank" rel="noopener noreferrer sponsored">Get tickets ↗</a>:'Ticket link unavailable'}
+   {href?<a href={href} target="_blank" rel={isPaidTicketLink(href)?'noopener noreferrer sponsored':'noopener noreferrer'}>Get tickets ↗{isPaidTicketLink(href)?' · Paid link':''}</a>:'Ticket link unavailable'}
   </article>;
  })}
  {nav}

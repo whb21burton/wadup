@@ -1371,6 +1371,7 @@ html, body {
   text-align: center;
 }
 .tm-event-popup .tm-ticket-status { color: #536274; }
+.tm-event-popup .tm-ticket-action .tm-paid-link { display: block; font: inherit; }
 .tm-event-popup .tm-showtime-details {
   color: #536274;
   font: 11px/1.25 system-ui, sans-serif;
