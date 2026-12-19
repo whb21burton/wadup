@@ -77,12 +77,23 @@ export function categoryHappenings(rows, hours, brunches, selection, date, local
         (other.active_offer || other.title === row.title))) combined.push(row);
     }
   }
-  if (!schedule.music && !schedule.happyHour) return combined;
-  return combined.filter(row =>
-    (schedule.happyHour && row.event_type === 'happy_hour') ||
-    (schedule.music && row.event_type === 'live_music' && (row.verified_music === true ||
-      music.some(show => show.verified_music === true && show.title === row.title &&
-        show.start_time.replace(' ','T').slice(0,16) === row.start_time.replace(' ','T').slice(0,16)))));
+  if (!schedule.entertainment && !schedule.music && !schedule.happyHour) return combined;
+  // Include a verified performance still running after midnight on the current local day.
+  if (schedule.entertainment && local && date === local.date) {
+    for (const show of music) {
+      if (show.start_time?.slice(0,10) < date && happeningIsLive(show,local) &&
+          selectedDayHappening(show,show.start_time.slice(0,10),local)) combined.push(show);
+    }
+  }
+  return combined.filter(row => {
+    if (row.event_type === 'happy_hour') return schedule.happyHour;
+    if (row.event_type === 'live_music') {
+      return (schedule.entertainment || schedule.music) && (row.verified_music === true ||
+        music.some(show => show.verified_music === true && show.title === row.title &&
+          show.start_time?.replace(' ','T').slice(0,16) === row.start_time?.replace(' ','T').slice(0,16)));
+    }
+    return schedule.entertainment && (markerActivityKinds.has(row.event_type) || row.event_type === 'activities');
+  });
 }
 
 export function compareHappeningTimes(a,b) {

@@ -360,10 +360,6 @@ export default function WadUp() {
   const venueEventsRef = useRef([]);
   const venueEventsById = useRef(new Map());
   const verifiedMusicByVenue = useRef(new Map());
-  const musicForVenue = (venue,date,now=new Date()) => {
-    const events=verifiedMusicByVenue.current.get(venue.id);
-    return events?.length ? verifiedMusicStatus(events,date,businessVenueClock(venue,now)) : null;
-  };
   const brunchesRef = useRef(new Map());
   const happyHoursRef = useRef(new Map());
   const mapInitStarted = useRef(false);
@@ -439,14 +435,25 @@ export default function WadUp() {
     }
   }, []);
   const activeOffersRef = useRef(new Map());
-  function happeningsForVenue(venue, day, now = new Date()) {
+  function happeningsForVenue(venue, day, now = new Date(), local = businessVenueClock(venue,now)) {
     if (venue._discoveryReview) return [];
     return homeHappenings(
       (venueEventsById.current.get(venue.id) || []).filter(event => !isReplacedLegacyEvent(event)),
       activeOffersRef.current.get(venue.id) || [],
-      day, businessVenueClock(venue, now)
+      day, local
     );
   }
+  function scheduleRows(venue,day,instant,filters,local) {
+    return categoryHappenings(happeningsForVenue(venue,day,instant,local),
+      happyHoursRef.current.get(venue.id) || [], brunchesRef.current.get(venue.id) || [],
+      filters,day,local,verifiedMusicByVenue.current.get(venue.id));
+  }
+
+  // Only link ticketed performances to a matching establishment, never by address alone.
+  function showVenueId(show,ids) {
+    return ids.has(show.venueId) ? show.venueId : eventPresenceVenueId(show,venuesRef.current);
+  }
+
   function activityForVenue(id, homeEvent) {
     return badgeForVenue(id,homeEvent)?.kind ?? null;
   }
@@ -897,7 +904,7 @@ export default function WadUp() {
   useEffect(() => {
     const id = setInterval(() => {
       if (selectionRef.current.category === 'events' || selectionRef.current.category === 'wadup' ||
-        selectionRef.current.schedule.music || selectionRef.current.category==='bars') {
+        selectionRef.current.schedule.entertainment || selectionRef.current.category==='bars') {
         filterPinsRef.current?.(); setFeedNow(Date.now());
       }
     }, 5 * 60 * 1000);
@@ -951,15 +958,38 @@ export default function WadUp() {
       homeRows.set(v.id,rows);
       return true;
     });
+    const entertainmentIds = new Set();
+    const musicStatus = new Map();
+    if (schedule.entertainment) {
+      const ids = new Set(categoryVenues.map(v => v.id));
+      for (const venue of categoryVenues) {
+        if (venue._discoveryReview || (!venueEventsById.current.has(venue.id) && !verifiedMusicByVenue.current.has(venue.id))) continue;
+        const local = businessVenueClock(venue,clockNow);
+        const rows = scheduleRows(venue,dayIso,clockNow,selectionRef.current,local);
+        if (rows.some(row => row.event_type !== 'happy_hour')) entertainmentIds.add(venue.id);
+        if (rows.some(row => row.event_type === 'live_music')) {
+          const status = verifiedMusicStatus(verifiedMusicByVenue.current.get(venue.id) || [],dayIso,local);
+          if (status) musicStatus.set(venue.id,status);
+        }
+      }
+      for (const group of tmEventsRef.current) {
+        for (const show of eventPerformancesOnDay(group,dayIso,clockNow)) {
+          if (!isTMEventVisibleForDay(show,dayIso) || !bounds || show.lat == null || show.lng == null ||
+              !bounds.contains(new window.google.maps.LatLng(show.lat,show.lng))) continue;
+          const id = showVenueId(show,ids);
+          if (ids.has(id)) entertainmentIds.add(id);
+        }
+      }
+    }
     const eligible = filterCategorySchedule(categoryVenues, schedule,
-      v => musicForVenue(v,dayIso,clockNow),
+      v => musicStatus.get(v.id),
       v => matchesHappyHourDate(happyHoursRef.current.get(v.id) || [],dayIso) ||
         activeOffersOnDay(activeOffersRef.current.get(v.id) || [],dayIso,businessVenueClock(v,clockNow))
-          .some(offer => offer.kind === 'happy_hour'));
-    // Music alone retains the venue's original category rank. A happy-hour
-    // selection ranks the matching set, including either schedule when both are on.
-    const musicOnly = schedule.music && !schedule.happyHour;
-    const rankPool = musicOnly ? categoryVenues : eligible;
+          .some(offer => offer.kind === 'happy_hour'),
+      v => entertainmentIds.has(v.id));
+    // Preserve the original category ranks when only the entertainment filter is on.
+    const entertainmentOnly = schedule.entertainment && !schedule.happyHour;
+    const rankPool = entertainmentOnly ? categoryVenues : eligible;
     const visibleVenues = rankPool.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
@@ -974,7 +1004,7 @@ export default function WadUp() {
       return count == null ? v : {...v,weighted_rating:v[ratingScope+'_weighted_rating'],weighted_rating_count:count};
     }) : visibleVenues;
     const reviewVenues = discoveryReviewVenues.current.filter(venue =>
-      bounds && matchesDiscoveryReviewVenue(venue, chip, subcategories, schedule.music || schedule.happyHour) &&
+      bounds && matchesDiscoveryReviewVenue(venue, chip, subcategories, schedule.entertainment || schedule.happyHour) &&
       bounds.contains(new window.google.maps.LatLng(venue.lat, venue.lng))
     );
     const selectedId=map.__wadupSelectedVenueId;
@@ -1036,9 +1066,9 @@ export default function WadUp() {
         .map((v, i) => ({ ...v, _areaRank: i + 1 }));
     }
 
-    if (musicOnly) {
-      const musicById = new Map(eligible.map(v => [v.id,v._music]));
-      ranked = ranked.filter(v => musicById.has(v.id)).map(v => ({...v,_music:musicById.get(v.id)}));
+    if (entertainmentOnly) {
+      ranked = ranked.filter(v => entertainmentIds.has(v.id)).map(v =>
+        musicStatus.has(v.id) ? {...v,_music:musicStatus.get(v.id)} : v);
     }
     const viewportIds = new Set(ranked.map(venue => venue.id));
     for (const venue of reviewVenues) viewportIds.add(venue.id);
@@ -1115,7 +1145,7 @@ export default function WadUp() {
       combined = ranked.map(v => ({...v,_type:'venue',_experienceScore:v.experienceScores?.[experienceScope]?.score}));
     } else {
       combined = [...ranked.map(v => ({ ...v, _type: 'venue' })), ...tmInBounds]
-        .map((item, i) => musicOnly ? item : ({ ...item, _areaRank: i + 1 }));
+        .map((item, i) => entertainmentOnly ? item : ({ ...item, _areaRank: i + 1 }));
     }
     // The WADUP opening view has no ranking; legacy ranking state is only used by other features.
     if (chip !== 'wadup') {
@@ -3229,8 +3259,14 @@ export default function WadUp() {
   );
 
   const renderScheduleToggles = category => ['restaurant','bars'].includes(category.id)&& <>
-    <button type="button" className="music-category-toggle" aria-pressed={Boolean(scheduleFilters[category.id]?.music)}
-      aria-label={category.label+' live music'} onClick={()=>toggleCategoryScheduleFilter(category.id,'music')}><span aria-hidden="true">🎵</span></button>
+    <button type="button" className="music-category-toggle" aria-pressed={Boolean(scheduleFilters[category.id]?.entertainment)}
+      aria-label={category.label+' entertainment'} title="Entertainment · Music, trivia, games and more"
+      onClick={()=>toggleCategoryScheduleFilter(category.id,'entertainment')}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style={{verticalAlign:'middle'}}>
+        <path d="M12 1.6 15.2 8.2 22.5 9.2 17.2 14.4 18.5 21.7 12 18.2 5.5 21.7 6.8 14.4 1.5 9.2 8.8 8.2Z"
+          fill="#ffcd21" stroke="#493610" strokeWidth="1.65" strokeLinejoin="round"/>
+      </svg>
+    </button>
     {hotDealsEnabled && <button type="button" className="music-category-toggle" aria-pressed={Boolean(scheduleFilters[category.id]?.happyHour)}
       aria-label={category.label+' happy hours'} onClick={()=>toggleCategoryScheduleFilter(category.id,'happyHour')}><span aria-hidden="true">🕒</span></button>}
   </>;
@@ -3347,13 +3383,11 @@ export default function WadUp() {
     for (const venue of venuesRef.current) {
       if (!venue.live || venue.is_hidden || venue.is_private || venue.regional_excluded || !inside(venue.lat,venue.lng)) continue;
       if (venue._discoveryReview || (!home && !venueMatchesChip(activeChip,venue,events ? [] : activeSubcategory))) continue;
-      if (!home && !events && !selection.schedule.music && !selection.schedule.happyHour) {
+      if (!home && !events && (selection.schedule.entertainment || !selection.schedule.happyHour)) {
         linkedVenues.add(venue.id);
       }
       const local=businessVenueClock(venue,instant);
-      const rows = categoryHappenings(happeningsForVenue(venue,activeDate,instant),
-        happyHoursRef.current.get(venue.id) || [], brunchesRef.current.get(venue.id) || [],
-        selection,activeDate,local,verifiedMusicByVenue.current.get(venue.id));
+      const rows = scheduleRows(venue,activeDate,instant,selection,local);
       for (const ev of rows) {
         if (events && !matchesEventSubcategories({...ev,name:ev.title || venue.name},activeSubcategory)) continue;
         const start = ev.start_time ? new Date(ev.start_time.replace(' ', 'T')).getTime() : null;
@@ -3370,8 +3404,7 @@ export default function WadUp() {
       if (!home && !events && !linkedVenues.size) break;
       for (const show of eventPerformancesOnDay(group,activeDate,instant)) {
         if (!inside(show.lat,show.lng) || !isTMEventVisibleForDay(show,activeDate)) continue;
-        if (!home && !events && !linkedVenues.has(show.venueId) &&
-            !linkedVenues.has(eventPresenceVenueId(show,venuesRef.current))) continue;
+        if (!home && !events && !linkedVenues.has(showVenueId(show,linkedVenues))) continue;
         if (events && !matchesEventSubcategories(show,activeSubcategory)) continue;
         const time = normalizeTimeStr(show.timeStr);
         const start = time ? new Date(activeDate+'T'+time+':00').getTime() : null;

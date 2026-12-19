@@ -15,13 +15,13 @@ export function categorySelection(current, category, changes = {}) {
 }
 
 // Category and subcategory eligibility is checked before schedule matching.
-export function filterCategorySchedule(venues, {music, happyHour}, getMusic, hasHappyHour) {
-  if (!music && !happyHour) return venues;
+export function filterCategorySchedule(venues, {music, entertainment, happyHour}, getMusic, hasHappyHour, hasEntertainment) {
+  if (!music && !entertainment && !happyHour) return venues;
   const matches = [];
   for (const venue of venues) {
-    const show = music && getMusic(venue);
+    const show = (music || entertainment) && getMusic(venue);
     if (show) matches.push({...venue, _music:show});
-    else if (happyHour && hasHappyHour(venue)) matches.push(venue);
+    else if ((entertainment && hasEntertainment(venue)) || (happyHour && hasHappyHour(venue))) matches.push(venue);
   }
   return matches;
 }

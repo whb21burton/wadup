@@ -42,3 +42,36 @@ test('end-only brunch renders without claiming it is live in Restaurants and Bar
     assert.deepEqual(feedAt({date,time:'13:00'}),[]);
   }
 });
+
+test('entertainment includes verified music and games, excludes meal specials, canceled and ended events',()=>{
+  const other=['trivia','game_night','karaoke','dj','special_event','watch_party','themed_party','comedy','activities'];
+  const activities=other.map(type=>row(type,'19:00','20:00'));
+  const publicRows=homeHappenings([...activities,music,brunch,row('food_special','12:00','14:00'),
+    row('specials','12:00','14:00'),row('live_music','17:00','18:00'),row('trivia','08:00','09:00'),
+    {...row('karaoke','15:00','16:00'),canceled:true}],[],date,local);
+  for (const category of ['restaurant','bars']) {
+    const filter=schedule=>categoryHappenings(publicRows,[hours],[brunch],{category,schedule},date,local);
+    assert.deepEqual(filter({entertainment:true}),[...activities,music]);
+    assert.deepEqual(filter({entertainment:true,happyHour:true}),[...activities,music,hours]);
+    assert.deepEqual(filter({happyHour:true}),[hours]);
+  }
+});
+
+test('star includes a verified overnight performance until its local end',()=>{
+  const show={...music,start_time:'2026-12-18T23:00',end_time:date+'T01:00'};
+  const filter=time=>categoryHappenings([],[],[],{category:'bars',schedule:{entertainment:true}},date,{date,time},[show]);
+  assert.deepEqual(filter('00:30'),[show]);
+  assert.deepEqual(filter('01:00'),[]);
+});
+
+test('star preserves activity identity and unions with the clock without duplicate pins',async()=>{
+  const {filterCategorySchedule}=await import('../lib/map-category-refinement.js');
+  const venues=['trivia','music','both','hour','none'].map(id=>({id}));
+  const filter=schedule=>filterCategorySchedule(venues,schedule,
+    v=>v.id==='music'?music:null,v=>['both','hour'].includes(v.id),v=>['trivia','both'].includes(v.id));
+  const result=filter({entertainment:true});
+  assert.deepEqual(result.map(v=>v.id),['trivia','music','both']);
+  assert.equal(result[0]._music,undefined);
+  assert.equal(result[1]._music,music);
+  assert.deepEqual(filter({entertainment:true,happyHour:true}).map(v=>v.id),['trivia','music','both','hour']);
+});

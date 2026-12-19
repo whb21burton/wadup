@@ -924,3 +924,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## December 19 — Restaurant schedule crash
 - Reproduced a null start time exception in happeningIsLive with DEV calendar data. Preserve end-only brunch rows without marking them live. Added coverage for Restaurants and Bars including expiration at the reported end.
 - 46 local tests passed. Seven-day calendar replay passed across five views at two times per day. Physical device confirmation pending.
+
+## December 19 — Entertainment star
+- Replaced the restaurant and nightlife music toggle with an outlined gold star. The map and What's Happenin include scheduled activities, verified music and matched performances. The clock stays independent. Combining filters shows either match. Map emoji and rank rules are unchanged.
+- Local JSX parse and 56 tests passed. Seven-day DEV calendar replay with fixture venue categories matched map and sheet venue sets in 28 checks (star and star plus clock). Physical device review pending.
