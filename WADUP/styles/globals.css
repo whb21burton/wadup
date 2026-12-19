@@ -1303,6 +1303,86 @@ html, body {
 .gm-iw .popup-link { display: inline-block; margin-top: 6px; font-family: 'Exo 2', sans-serif; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #1a73e8; text-decoration: none; }
 .gm-iw .popup-source { margin-top: 5px; font-size: 0.55rem; color: #bbb; }
 
+/* Event cards keep the compact Google InfoWindow footprint. Only the
+   showtime list scrolls; rows must never stretch to fill the popup. */
+.gm-iw.tm-event-popup {
+  display: block;
+  width: 224px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 8px 12px 10px;
+  overflow-wrap: anywhere;
+}
+.tm-event-popup .popup-name { margin: 0 0 4px; line-height: 1.25; }
+.tm-event-popup .tm-showtimes {
+  display: block;
+  height: auto;
+  max-height: 132px;
+  max-height: min(132px, 28vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.tm-event-popup .tm-production { display: block; height: auto; }
+.tm-event-popup .tm-production + .tm-production {
+  border-top: 1px solid #e4e7eb;
+  margin-top: 4px;
+  padding-top: 6px;
+}
+.tm-event-popup .tm-production-name {
+  font: 700 13px/1.3 system-ui, sans-serif;
+  margin-bottom: 3px;
+}
+.tm-event-popup .tm-showtime { display: block; height: auto; }
+.tm-event-popup .tm-showtime + .tm-showtime { border-top: 1px solid #e4e7eb; }
+.tm-event-popup .tm-showtime-row {
+  display: flex;
+  height: auto;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
+.tm-event-popup .tm-showtime-row strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font: 600 12px/1.25 system-ui, sans-serif;
+  color: #122136;
+}
+.tm-event-popup .tm-ticket-action,
+.tm-event-popup .tm-ticket-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  font: 600 11px/1.25 system-ui, sans-serif;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.tm-event-popup .tm-ticket-action {
+  display: block;
+  padding: 6px 7px;
+  background: #ffed24;
+  color: #071825;
+  border-radius: 9px;
+  text-decoration: none;
+  text-align: center;
+}
+.tm-event-popup .tm-ticket-status { color: #536274; }
+.tm-event-popup .tm-showtime-details {
+  color: #536274;
+  font: 11px/1.25 system-ui, sans-serif;
+  padding-bottom: 3px;
+}
+.tm-event-popup .tm-event-meta {
+  display: block;
+  font: 11px/1.25 system-ui, sans-serif;
+  color: #536274;
+  margin-top: 4px;
+}
+
 /* ── SPLASH SCREEN ── */
 .splash {
   position: fixed;

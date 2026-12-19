@@ -907,3 +907,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## 2026-12-18 — Venue-first ticket profiles
 - Share one popup renderer across WADUP and Events. Venue, each show title, then one time and its own ticket link per row, including repeated destinations. Keep distinct venues in mixed clusters separate. Retain the selected date, disclosures, official special actions and unavailable ticket states.
 - 103 tests passed. Replayed Chicago and Awake and Sing! from the DEV feed and verified both 8 PM links, plus Atlanta venue checks. No actual purchases or physical iPhone test. Previous DEV dpl_H2drkmxNBrr97VQ1M3dLoWWtBXqu (aa2ac90).
+
+## 2026-12-18 — Compact, scrollable event popup
+- Replace the venue-first popup's grid-based showtime layout with compact natural-height flex rows. Keep the existing 240px InfoWindow limit, 224px event content, and a 132px maximum showtime scroll region; preserve venue/title order, prices, official details, ticket destinations, date, and disclosures. No map marker or ranking changes.
+- 39 targeted performance, showtime link, and event quality tests passed, including the compact markup regression. Provider-free Chromium rendering of the actual popup markup and stylesheet at 320px, 390px, and 1280px widths verified width, alignment, no horizontal overflow, short-card natural height and scrolling of long multi-show lists. Physical iPhone and production untouched; previous DEV dpl_3KvwGfeQErvUieyd7emiiQeNmDcK (dbb0fd2).

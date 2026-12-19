@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {performanceVenue,venueBadge} from '../lib/performance-venue.js';
 import {matchEventVenue} from '../lib/event-venues.js';
 import {renderEventPopup} from '../lib/event-popup.js';
+import {readFileSync} from 'node:fs';
 
 test('performance venue is independent of changing shows',()=>{
  for(const [venueName,expected] of [
@@ -71,6 +72,21 @@ test('shared URL needs no time chooser and unrelated dates never leak',()=>{
   assert.equal(html.match(/href="https:\/\/www.eventim.us\/Musical\/0"/g).length,2);
   assert.doesNotMatch(html,/details|8:00 PM/);
   assert.equal(html.match(/>Get Tickets →/g).length,2);
+});
+
+test('compact popup uses one bounded scroller and natural-height ticket rows',()=>{
+  const rows=[production('A long production name for a narrow phone','🎭','Musical','14:00','19:00'),
+    production('Another show','😂','Comedy','15:00','18:00','20:00')];
+  const html=renderVenueBill(rows,day,'');
+  assert.match(html,/class="gm-iw tm-event-popup"/);
+  assert.equal(html.match(/class="tm-showtimes"/g).length,1);
+  assert.equal(html.match(/class="tm-showtime-row"/g).length,5);
+  assert.equal(html.match(/class="tm-ticket-action"/g).length,5);
+  assert.doesNotMatch(html,/display:grid|grid-template|<section/);
+  const css=readFileSync(new URL('../styles/globals.css',import.meta.url),'utf8');
+  assert.match(css,/\.gm-iw\.tm-event-popup\s*\{[^}]*width: 224px;[^}]*height: auto;/s);
+  assert.match(css,/\.tm-event-popup \.tm-showtimes\s*\{[^}]*max-height: 132px;[^}]*overflow-y: auto;/s);
+  assert.match(css,/\.tm-event-popup \.tm-showtime-row\s*\{[^}]*display: flex;[^}]*height: auto;[^}]*justify-content: space-between;/s);
 });
 
 import {productionBadges,paintVenue,tickProductions} from '../lib/performance-venue.js';

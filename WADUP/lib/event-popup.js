@@ -69,19 +69,19 @@ export function renderVenueBill(rows,day,account,now=new Date()){
       if(tracked)affiliate=true;
       if(show.sampleSlot)sample=true;
       const action=href
-        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 9px;background:#ffed24;color:#071825;font:700 12px system-ui;border-radius:12px;text-decoration:none;text-align:center">${escapeHtml(label)} →</a>`
-        : `<span style="color:#536274;text-align:right">${escapeHtml(sampleLabel(show.sampleSlot)||'Tickets unavailable')}</span>`;
-      return `<div class="tm-showtime" style="display:grid;grid-template-columns:minmax(max-content,1fr) fit-content(60%);align-items:center;gap:6px;padding:5px 0">
-        <strong style="font-size:14px;white-space:nowrap">${escapeHtml(time)}</strong>${action}
-        ${show.price||extra?`<div style="grid-column:1/-1;font-size:12px">${escapeHtml([show.price,extra].filter(Boolean).join(' · '))}</div>`:''}
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}" class="tm-ticket-action">${escapeHtml(label)} →</a>`
+        : `<span class="tm-ticket-status">${escapeHtml(sampleLabel(show.sampleSlot)||'Tickets unavailable')}</span>`;
+      return `<div class="tm-showtime">
+        <div class="tm-showtime-row"><strong>${escapeHtml(time)}</strong>${action}</div>
+        ${show.price||extra?`<div class="tm-showtime-details">${escapeHtml([show.price,extra].filter(Boolean).join(' · '))}</div>`:''}
       </div>`;
     }).join('');
-    return `<section style="border-top:1px solid #e4e7eb;padding-top:8px">
-      <div style="font:700 14px/1.35 system-ui">${escapeHtml(icon)} ${escapeHtml(pin.event.name)}</div>${times}</section>`;
+    return `<div class="tm-production">
+      <div class="tm-production-name">${escapeHtml(icon)} ${escapeHtml(pin.event.name)}</div>${times}</div>`;
   }).join('');
-  return `<div class="gm-iw" style="padding:10px 6px;min-width:186px;overflow-wrap:anywhere">
+  return `<div class="gm-iw tm-event-popup">
     <div class="popup-name">${escapeHtml(venue)}</div>
-    <div class="tm-showtimes" style="margin-top:6px;max-height:min(42vh,350px);overflow-y:auto;overscroll-behavior:contain">${items||'No performances scheduled for this day.'}</div>
-    <div style="font:12px/1.4 system-ui;color:#536274;margin-top:5px">${escapeHtml([date,location].filter(Boolean).join(' · '))}</div>
-    ${affiliate?'<small>Ticketmaster · WADUP may earn a commission</small>':''}${sample?'<small>Test events</small>':''}</div>`;
+    <div class="tm-showtimes" role="region" aria-label="Showtimes" tabindex="0">${items||'No performances scheduled for this day.'}</div>
+    <div class="tm-event-meta">${escapeHtml([date,location].filter(Boolean).join(' · '))}</div>
+    ${affiliate?'<small class="tm-event-meta">Ticketmaster · WADUP may earn a commission</small>':''}${sample?'<small class="tm-event-meta">Test events</small>':''}</div>`;
 }
