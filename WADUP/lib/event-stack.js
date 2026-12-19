@@ -123,7 +123,7 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  const signature=JSON.stringify([!!rankings,!!pin.compactEvents,...labels.map(({id,winner})=>[id,winner.rank,winner.name])]);
  if(pin.rankSignature===signature)return rank;
  pin.rankSignature=signature;
- el.style.setProperty('--wu-map-emoji',mapEmojiSize(!!rank)+'px');
+ el.style.setProperty('--wu-map-emoji','calc('+mapEmojiSize(!!rank)+'px * var(--wu-density,1))');
  if(rank)el.style.setProperty('--wu-map-scale','1');else el.style.removeProperty('--wu-map-scale');
  el.dataset.rankZ=rank?String(rankLayer(rank)):'';
  if(!el.classList.contains('wu-pin-selected'))el.style.zIndex=el.dataset.rankZ;

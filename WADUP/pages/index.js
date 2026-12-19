@@ -1,3 +1,4 @@
+import {mapDensityScale} from '../lib/map-density.mjs';
 import {rankHappenings} from '../lib/happening-rank';
 import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-rank-labels';
 import {bindMapPin, isPinMapClick} from '../lib/map-pin-tap.mjs';
@@ -825,6 +826,14 @@ export default function WadUp() {
     const text=popupActivityText(badge,show,venue._music);
     return '<div data-popup-activity class="popup-event-time"'+(text?'':' hidden')+'>'+escapeHtml(text)+'</div>';
   }
+  function discoveryLabel(venueName) {
+    const name=document.createElement('span');
+    name.className='wu-discovery-label';
+    const title=document.createElement('span');
+    title.textContent=venueName;
+    name.appendChild(title);
+    return name;
+  }
   function applyVenueAdornments(marker,venue) {
     const badge=badgeForVenue(venue.id,venue._todayEvent);
     applyActivityIndicator(marker,badge?.kind,selectionRef.current.category==='wadup',badge);
@@ -1169,8 +1178,13 @@ export default function WadUp() {
       entry.type==='venue'&&entry.el?.isConnected&&entry.overlay?.getMap()===map);
     for(const entry of venuePins)entry.el.classList.remove('wu-label-crowded');
     layoutEventPins(tmPins,map,activeDateRef.current||todayIsoStr(),venuePins,rankedTickets.current,getRankStyle);
+    const pins=[...venuePins,...tmPins];
+    const density=mapDensityScale(pins,map.getBounds());
+    const style=map.getDiv().style;
+    if(style.getPropertyValue('--wu-density')!==String(density))
+      style.setProperty('--wu-density',String(density));
     const labels=[],glyphs=[];
-    for(const entry of [...venuePins,...tmPins]){
+    for(const entry of pins){
       const glyph=entry.el.querySelector('.wu-ranked-attached-emoji,.wu-bar-discovery-emoji,.wu-emoji-icon,.wu-discovery-dot,.wu-tm-attached-emoji');
       if(glyph?.getClientRects().length)glyphs.push({id:entry.id,box:glyph.getBoundingClientRect()});
       if(entry.type!=='venue')continue;
@@ -1194,7 +1208,7 @@ export default function WadUp() {
     const base = anchor === 'center' ? 'translate(-50%, -50%)' : anchor === 'top' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
     const overlay = new window.google.maps.OverlayView();
     const topFive=isMapRanked(areaRank);
-    el.style.setProperty('--wu-map-emoji',mapEmojiSize(topFive)+'px');
+    el.style.setProperty('--wu-map-emoji','calc('+mapEmojiSize(topFive)+'px * var(--wu-density,1))');
     window.google.maps.OverlayView.preventMapHitsFrom?.(el);
     el.style.position='absolute';
     el.style.transform=base;
@@ -1565,12 +1579,7 @@ export default function WadUp() {
       }
 
       contentEl.appendChild(dot);
-      const name=document.createElement('span');
-      name.className='wu-discovery-label';
-      const title=document.createElement('span');
-      title.textContent=v.name;
-      name.appendChild(title);
-      contentEl.appendChild(name);
+      contentEl.appendChild(discoveryLabel(v.name));
     } else {
       contentEl.className = `wu-pin ${zoomClass}`;
       if (isLiveEvent && !hotDealsEnabled) contentEl.classList.add('wu-pin-live');
@@ -1953,6 +1962,7 @@ export default function WadUp() {
       if (!wadupVenue) emoji.style.fontSize = 'calc(var(--wu-dot-size, 8px) * 1.5)';
       emoji.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,.25))';
       contentEl.appendChild(emoji);
+      contentEl.appendChild(discoveryLabel(v.name));
     }
 
     // Ranked pill bubbles need to consistently paint in front of the small
@@ -2939,7 +2949,7 @@ export default function WadUp() {
           });
           mapRef.current.querySelectorAll('.wu-pin-discovery').forEach(el => {
             el.style.setProperty('--wu-dot-size', `${discoveryDotSize(z)}px`);
-            el.classList.toggle('wu-discovery-named', z >= 16);
+            el.classList.toggle('wu-discovery-named', z >= 16 && !el.classList.contains('wu-bar-discovery'));
           });
         });
       });
