@@ -13,6 +13,7 @@ export function rankKey(input){
   }
   return (a>>>0).toString(36)+(b>>>0).toString(36).padStart(7,'0');
 }
+export const categoryDefaults={Sports:55,Comedy:52,Theater:53,Music:51,Other:48};
 const bounded=n=>Math.max(0,Math.min(99.8,n));
 const key=(type,name)=>rankKey(type+'|'+rankText(name));
 export const eventKey=(name,venue,day)=>rankKey(JSON.stringify([day,rankText(venue),rankText(name)]));
@@ -39,14 +40,16 @@ function scoreHappening(e,day,config,now){
   const isMusic=/\b(music|concert|live music|rock|pop|jazz|country|dj)\b/.test(desc);
   const head=String(e.name).split(/\s*(?:[:|–—]| - | feat\.? | featuring | with | w\/ )\s*/i)[0];
   let score=secondary?45:fixture?.score;
-  let artist;
-  if(!secondary){
+  // A catalog-backed fixture has already resolved its performer. A tour
+  // subtitle or an unrelated artist sharing a play's title must not replace it.
+  let artistKey=fixture?.artistKey;
+  if(!secondary&&!fixture?.catalogOnly){
     if(!sport&&!theatre&&!comedy){
       for(const n of [e.performer,e.name,head]){
         if(!n||rankText(n).length<2)continue;
         const value=lookup('Music',n);
         if(value!==undefined && (isMusic || e.performer || rankText(n).length>=5)){
-          artist=n;score=Math.max(score??0,value);break;
+          artistKey=key('Music',n);score=Math.max(score??0,value);break;
         }
       }
     }
@@ -80,12 +83,12 @@ function scoreHappening(e,day,config,now){
       }
     }
   }
-  score??=lookup('Type',e.name)??(sport?55:comedy?52:theatre?53:isMusic?51:48);
+  score??=lookup('Type',e.name)??categoryDefaults[sport?'Sports':comedy?'Comedy':theatre?'Theater':isMusic?'Music':'Other'];
   const adjust=(base,k)=>{
     const rule=config.edits?.[k];
     return rule && rule.until>now ? (rule.priority?99.9:bounded(base+rule.points)):base;
   };
-  if(artist)score=adjust(score,key('Music',artist));
+  if(artistKey)score=adjust(score,artistKey);
   const id=eventKey(e.name,e.venueName,day);
   const exact=fixture?.key;
   if(fixture?.championship)return 100;

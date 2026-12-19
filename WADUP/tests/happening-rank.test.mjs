@@ -85,3 +85,49 @@ test('verified Super Bowl takes priority over even an admin priority, with no sp
  const ranked=rankHappenings([a,game,{...game,venueName:'Pub',venueId:14,name:'Super Bowl watch party'}],{day,config,now});
  assert.deepEqual([...ranked.values()].map(row=>row.score),[100,99.9,45]);
 });
+
+const concert={name:'Trans-Siberian Orchestra · The Ghosts of Christmas Eve',
+  day:'2026-12-18',category:'Music',venue:'Giant Center',city:'Hershey, PA',score:75.04,
+  details:{artist:'Trans-Siberian Orchestra',base:74,spectacle:92,scarcity:59,assumed_reach:74,artist_score:63.57}};
+const ticket={name:'Trans-Siberian Orchestra - The Ghosts Of Christmas Eve',venueName:'GIANT Center',
+  day:concert.day,city:'Hershey',state:'PA',category:'Music'};
+const games=[
+  {name:'Utah Jazz at Boston Celtics',venue:'TD Garden',category:'Sports',day:concert.day,score:68.4,
+    details:{homeAliases:['Boston Celtics'],awayAliases:['Utah Jazz']}},
+  {name:'Orlando Magic at Brooklyn Nets',venue:'Barclays Center',category:'Sports',day:concert.day,score:66,
+    details:{homeAliases:['Brooklyn Nets'],awayAliases:['Orlando Magic']}}
+];
+function replay(artistScore,edits=[],event=ticket,fixture=concert){
+  const {config,teamKeys}=buildLookup(artistScore==null?[]:[[1,concert.details.artist,'Music','Artist',artistScore]],[]);
+  const rules=buildDailyRules(concert.day,[fixture,...games],edits,[],teamKeys,config.scores);
+  const entries=[event,...games.map(row=>({...row,venueName:row.venue}))];
+  return [...rankHappenings(entries,{day:concert.day,now,config:{...config,...rules}}).values()];
+}
+test('Dec 18: current artist score replaces both the assumed draw floor and spectacle bonus',()=>{
+  const ranked=replay(63.57);
+  assert.deepEqual(ranked.map(x=>x.score),[68.4,66,63.57]);
+  assert.equal(ranked[0].name,games[0].name);
+  assert.equal(replay(94)[0].score,94);
+  assert.equal(replay(58)[2].score,58);
+  assert.equal(replay(null)[2].score,51);
+  assert.equal(replay(94,[],{...ticket,name:ticket.name+' tribute'})[2].score,45);
+});
+test('tour aliases keep artist and event adjustments once, with existing expiration and priority',()=>{
+  const edit={name:concert.name,venue:concert.venue,day:concert.day,target_type:'event',
+    adjustment:2,expires_at:'2026-12-20T00:00:00Z'};
+  const artist={...edit,target_type:'artist',name:concert.details.artist,adjustment:5};
+  const alias={...ticket,name:concert.details.artist+' Live'};
+  assert.equal(replay(63,[artist,edit],alias)[0].score,70);
+  assert.equal(replay(63,[{...artist,expires_at:'2026-12-17T00:00:00Z'}],alias)[2].score,63);
+  assert.equal(replay(63,[{...edit,priority:true,adjustment:0}],alias)[0].score,99.9);
+  assert.equal(replay(63,[edit],{...alias,venueName:'Other'})[2].score,51);
+  assert.equal(replay(63,[edit],{...ticket,venueName:'Other'})[2].score,63);
+});
+test('unverified estimates cannot outrank a catalog production through a title collision',()=>{
+  const show={...concert,category:'Theater',name:'Hamilton',score:98,details:{assumed_reach:97,artist_score:0}};
+  const {config,teamKeys}=buildLookup([[1,'Hamilton','Music','Artist',95],[2,'Hamilton','Theater','Broadway',86]],[]);
+  const rules=buildDailyRules(show.day,[show],[],[],teamKeys,config.scores);
+  const entries=[{...ticket,name:'Hamilton',category:'Arts & Theatre'}];
+  assert.equal([...rankHappenings(entries,{day:show.day,config:{...config,...rules}}).values()][0].score,86);
+  assert.equal(replay(null,[],entries[0],show)[2].score,53);
+});

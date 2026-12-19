@@ -894,3 +894,8 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - Name visible: use its upper-right corner. Name hidden: use the artwork’s upper-right corner. Updated stadium and show icons, tickets, and activity indicators. Left the address grouping and zoom threshold unchanged.
 - 98 automated tests passed. Replayed Bank of America Stadium’s MLS Cup from the DEV feed across five visibility states and verified a single soccer badge. Philadelphia, West Village, Atlanta and NYC DOM checks passed. Actual iPhone rendering remains unverified.
 - Previous protected DEV deployment dpl_HG77oHpfvB88svuEGCXtCwWco93g.
+
+## 2026-12-18 — Calibrate pilot event rankings on DEV
+- The research seed reused assumed draw as a score floor and as evidence for spectacle. Found 41 DEV listings with assumed reach. Resolve these against the current matching catalog entry or ordinary category fallback on read. Preserve event identities, dated fixtures without assumed reach, athlete/team calculations, deduplication, and scoped overrides. No individual event adjustments or database writes.
+- Recalculate admin event search and weekly score references before display. The original research inputs and historical weekly selections remain intact.
+- Passed 102 Node tests including changed artist scores, aliases, category collisions, expiry, admin reference sorting, and sports controls. Replayed the Dec 18, 10:14 PM Eastern regional DEV ticket sample using an approximate viewport. Boston 68.4 led, with Trans-Siberian Orchestra moving from 75.04 to 63.57. Live device and signed-in admin visual review outstanding. Prior DEV dpl_Cj64138YBLNQ7eJQ5Y6QbzRkEEwS (6c8052e).

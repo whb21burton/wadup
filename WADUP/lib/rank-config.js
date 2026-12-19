@@ -1,4 +1,4 @@
-import {rankKey, rankText, eventKey} from './happening-rank.js';
+import {rankKey, rankText, eventKey, categoryDefaults} from './happening-rank.js';
 const entityKey=(group,title)=>rankKey(group+'|'+rankText(title));
 // Verified alternate spellings from the ticket feed. Keep every alias local
 // to the venue and market. The original venue is retained for audit and edits.
@@ -33,7 +33,27 @@ export function buildLookup(rows, pairs){
   }
   return {config:{scores,rivals,football,schools},teamKeys};
 }
-export function buildDailyRules(day,rows,adjustments,polls,teamKeys){
+// Pilot estimates reused a guessed draw as both a floor and evidence of
+// reach. Keep the dated listing for matching and edits, never that uplift.
+// Resolve against the same current catalog as an ordinary map listing.
+export function fixtureReference(row,scores={}){
+  const {category,name,details}=row;
+  if(details?.assumed_reach==null)return {score:Number(row.score),basis:row.basis};
+  const group=category==='Special'?'Festival':category;
+  const titles=category==='Music'&&details.artist ? [details.artist]
+    : [name,details.artist,...(Array.isArray(details.aliases)?details.aliases:[])];
+  for(const title of titles){
+    if(!title||rankText(title).length<2)continue;
+    const k=entityKey(group,title);
+    if(!Number.isFinite(scores[k]))continue;
+    return {score:scores[k],basis:group+' catalog · '+title,catalogOnly:true,
+      artistKey:group==='Music'?k:undefined};
+  }
+  return {score:categoryDefaults[category]??categoryDefaults.Other,
+    basis:category+' baseline · no catalog match',catalogOnly:true};
+}
+
+export function buildDailyRules(day,rows,adjustments,polls,teamKeys,scores){
   const fixtures={},edits={},poll={};
   for(const row of rows){
     if(row.day!==day||!row.venue)continue;
@@ -44,9 +64,10 @@ export function buildDailyRules(day,rows,adjustments,polls,teamKeys){
     const [city,state]=String(row.city||'').split(',').map(rankText);
     const location=[rankText(row.venue),city,rankText(meta.state||state)].join('|');
     const markets=ticketMarkets.get(location)||[];
+    const {score,catalogOnly,artistKey}=fixtureReference(row,scores);
     const rule={
       day,state:rankText(meta.state||state),
-      key:eventKey(row.name,row.venue,day),score:Number(row.score),teams,
+      key:eventKey(row.name,row.venue,day),score,catalogOnly,artistKey,teams,
       titles:[...new Set([row.name,meta.artist,...aliases].filter(Boolean).map(rankText))],
       cfp:meta.stage==='First round'&&meta.league==='college-football',
       championship:row.name==='Super Bowl'&&meta.confirmedChampionship===true&&row.category==='Sports'

@@ -74,3 +74,23 @@ test('private suggestions, active edits and restricted searches use server data'
   assert.equal((await run({method:'GET',query:{mode:'profiles'}})).res.code,400);
   assert.equal((await run({method:'GET',query:{mode:'artist',q:['bad']}})).res.code,400);
 });
+
+test('admin search and weekly references use current catalog scores before sorting',async()=>{
+  const row={day:'2026-12-18',venue:'Giant Center',name:'Holiday concert',score:75.04,
+    category:'Music',details:{artist:'Band',assumed_reach:74}};
+  const game={day:row.day,name:'Game',venue:'Stadium',score:68.4,category:'Sports'};
+  const db={from(table){
+    return {select(){return this;},gte(){return this;},order(){return this;},is(){return this;},gt(){return this;},in(){return this;},not(){return this;},
+      limit(){return {data:table==='wu_rank_fixtures'?[row,game]:table==='wu_rank_review'?
+        [row,game].map(({details,...item})=>({...item,reason:'Old estimate',week:'2026-12-14'})):[]};}};
+  }};
+  const {buildLookup}=await import('../lib/rank-config.js');
+  const hooks={getRankDb:async()=>db,catalog:async()=>buildLookup([[1,'Band','Music','Artist',63.57]],[])};
+  for(const mode of ['event','venue','review']){
+    const {res}=await run({method:'GET',query:{mode}},hooks);
+    const rows=res.data.matches||res.data.review;
+    assert.deepEqual(rows.map(x=>x.score),[68.4,63.57]);
+    assert.equal(rows[1].reason||rows[1].basis,'Music catalog · Band');
+    assert.equal('details' in rows[1],false);
+  }
+});

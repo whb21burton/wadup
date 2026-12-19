@@ -1,3 +1,6 @@
+import {fixtureReference} from './rank-config.js';
+import {eventKey} from './happening-rank.js';
+
 // Server-side review operations. No author, score or approval is trusted from the browser.
 const DAY_MS = 86400000;
 const validText = (value, min, max) => typeof value === 'string' &&
@@ -31,7 +34,24 @@ function requireRows(result) {
   return result.data;
 }
 
-export async function rankAdminRequest(req,res,{getRankDb,requireAdmin,canEditVenueFromProfile,env,now}) {
+// Recalculate the references before ordering the short admin lists. The
+// weekly queue contains historical scores, so join it back to its listings.
+async function referenceRows(db,catalog,rows,weekly=false){
+  if(!rows.length)return [];
+  const id=row=>eventKey(row.name,row.venue,row.day);
+  const source=weekly?requireRows(await db.from('wu_rank_fixtures')
+    .select('name,venue,day,category,score,basis,details')
+    .in('day',[...new Set(rows.map(row=>row.day))]).not('details->>assumed_reach','is',null).limit(1000)):rows;
+  const estimates=source.filter(row=>row.details?.assumed_reach!=null);
+  const scores=estimates.length?(await catalog(db)).config.scores:{};
+  const refs=new Map(estimates.map(row=>[id(row),fixtureReference(row,scores)]));
+  return rows.map(({details,...row})=>{
+    const ref=refs.get(id(row));
+    return ref?{...row,score:ref.score,[weekly?'reason':'basis']:ref.basis}:row;
+  }).sort((a,b)=>(b.week||'').localeCompare(a.week||'')||b.score-a.score).slice(0,20);
+}
+
+export async function rankAdminRequest(req,res,{getRankDb,catalog,requireAdmin,canEditVenueFromProfile,env,now}) {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
   if (env.VERCEL_ENV !== 'preview' || env.NEXT_PUBLIC_SUPABASE_URL !== 'https://abershsbvasnmexgaeje.supabase.co' ||
@@ -71,18 +91,19 @@ export async function rankAdminRequest(req,res,{getRankDb,requireAdmin,canEditVe
           .is('revoked_at',null).gt('expires_at',new Date(now).toISOString())
           .order('created_at',{ascending:false}).limit(100),
         db.from('wu_rank_review').select('week,name,day,venue,score,reason,source_url')
-          .gte('day',today).order('week',{ascending:false}).order('score',{ascending:false}).limit(20),
+          .gte('day',today).order('week',{ascending:false}).order('score',{ascending:false}).limit(100),
       ]);
-      return res.json({active:requireRows(active),review:requireRows(review)});
+      return res.json({active:requireRows(active),review:await referenceRows(db,catalog,requireRows(review),true)});
     }
     if (!['artist','event','venue'].includes(mode) || !validText(q,0,100)) return res.status(400).end();
     const artist=mode==='artist';
     let rows=artist
       ? db.from('wu_rank_catalog').select('id,name,score,basis,as_of').eq('series','Artist')
-      : db.from('wu_rank_fixtures').select('id,name,day,venue,city,score,basis,source_url');
+      : db.from('wu_rank_fixtures').select('id,name,day,venue,city,category,score,basis,source_url,details');
     const term=q.trim().replace(/[\\%_*]/g,c=>'\\'+c);
     if (term) rows=rows.ilike(mode==='venue'?'venue':'name','%'+term+'%');
-    return res.json({matches:requireRows(await rows.order('score',{ascending:false}).order('id').limit(20))});
+    const matches=requireRows(await rows.order('score',{ascending:false}).order('id').limit(artist?20:1000));
+    return res.json({matches:artist?matches:await referenceRows(db,catalog,matches)});
   } catch {
     return res.status(503).json({error:'Ranking service unavailable. Refresh to verify the current adjustments.'});
   }
