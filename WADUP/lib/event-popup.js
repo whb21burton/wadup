@@ -1,3 +1,4 @@
+import {scheduled} from './venue-program.js';
 import {productionIcon} from './performance-venue.js';
 import {sampleDestination, sampleLabel} from './ticketmaster-cache.js';
 import {formatTime} from './data.js';
@@ -60,8 +61,10 @@ export function renderVenueBill(rows,day,account,now=new Date()){
   const date=day?new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):'Date TBD';
   const location=first.program?[first.venueName&&first.address,first.city,first.state].filter(Boolean).join(' · '):'';
   let sample=false;
-  const items=rows.map(({pin})=>{
-    const shows=eventPerformancesOnDay(pin.event,day,now);
+  const items=rows.map(({pin})=>({pin,shows:(pin.event.showings||[pin.event])
+    .filter(show=>scheduled(show,day)).sort((a,b)=>(a.timeStr||'99').localeCompare(b.timeStr||'99'))}))
+    .sort((a,b)=>(a.shows[0]?.timeStr||'99').localeCompare(b.shows[0]?.timeStr||'99'))
+    .map(({pin,shows})=>{
     if(!shows.length)return '';
     const icon=pin.category?productionIcon(pin):pin.icon;
     const notes=[];

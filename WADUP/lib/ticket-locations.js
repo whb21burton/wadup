@@ -4,6 +4,26 @@ const midtown='40.7593,-73.990196';
 const north='40.765202,-73.985298';
 const locations=new Map([
  // Alternate venue-specific coordinates in the same catalog.
+ ['Richard Rodgers Theatre',[midtown,'226 w 46',40.75920382,-73.98676323]],
+ ['Music Box Theatre',[midtown,'239 w 45',40.758886,-73.987141]],
+ ['Gerald Schoenfeld Theatre',[midtown,'236 w 45',40.758506,-73.987426]],
+ ['Shubert Theatre',[midtown,'225 w 44',40.75804,-73.987351]],
+ ['Jacobs Theatre',[midtown,'242 w 45',40.75866664,-73.98775745,'Bernard B. Jacobs Theatre']],
+ ['Belasco Theatre',[midtown,'111 w 44',40.75662668,-73.9839612]],
+ ['Marquis Theatre',[midtown,'211 w 45',40.75852584,-73.98577449]],
+ ['Palace Theatre',[midtown,'1564 broadway',40.7591003,-73.9846789,'Palace Theatre New York']],
+ ['Minskoff Theatre',[midtown,'1515 broadway',40.757986,-73.98577175]],
+ ['Broadhurst Theatre',[midtown,'235 w 44',40.75809299,-73.98760791]],
+ ['Barrymore Theatre',[midtown,'243 w 47',40.76005896,-73.98628321,'Ethel Barrymore Theatre']],
+ ['Nederlander Theatre',[midtown,'208 w 41',40.75554795,-73.9882368]],
+ ['Booth Theatre',[midtown,'222 w 45',40.758343,-73.987032]],
+ ['Lena Horne Theatre',[midtown,'256 w 47',40.7600563,-73.9868161]],
+ // Building centers from Mapcarta / OpenStreetMap, not entrance locations.
+ ['Hudson Theatre',[midtown,'145 w 44',40.75711,-73.98444]], // W266170751
+ ['Lyric Theatre',[midtown,'213 w 42',40.75685,-73.98762]], // W266034050
+ ['Walter Kerr Theatre',[midtown,'219 w 48',40.76068,-73.98559]], // 27414780
+ ['Al Hirschfeld Theatre',[midtown,'302 w 45',40.75925,-73.9892]], // 26926484
+ ['Helen Hayes Theatre',[midtown,'240 w 44',40.75785,-73.98784]], // W266149304
  ['Lyceum Theatre',[midtown,'149 w 45',40.7577032,-73.98451117]],
  ['James Earl Jones Theatre',[midtown,'138 w 48',40.75918814,-73.9831301]],
  ['John Golden Theatre',[midtown,'252 w 45',40.758841,-73.98791]],
@@ -30,12 +50,18 @@ const street=row=>String(row.address||'').toLowerCase().replace(/[.,]/g,'').repl
 
 // Limit alternate titles to the reviewed production at that exact stage.
 const titles=new Map([
+ ['richard rodgers theatre|hamilton (ny)','hamilton'],
+ ['minskoff theatre|the lion king (new york, ny)','the lion king'],
+ ['booth theatre|downstate - play','downstate'],
+ ['palace theatre new york|the lost boys (ny)','the lost boys'],
+ ['lena horne theatre|six: the musical','six (new york, ny)'],
+ ["broadhurst theatre|it's a wonderful life - a live radio play","it's a wonderful life: a live radio play"],
  ['imperial theatre|billy crystal','billy crystal: 860'],
  ['samuel j friedman theatre|awake and sing!',"clifford odets' awake and sing!"],
  ['ambassador theatre|chicago - the musical','chicago'],
 ]);
 function showKey(row){
- const venue=venueKey(row);
+ const venue=locations.get(venueKey(row))?.[4]?.toLowerCase()||venueKey(row);
  const name=row.name.trim().toLowerCase();
  const stage=venue==='birdland'&&name==='stacey kent'?'birdland jazz club':venue;
  return JSON.stringify([stage,titles.get(venue+'|'+name)||name,row.date_str,row.time_str.slice(0,5)]);
@@ -64,15 +90,16 @@ export function resolveTicketLocations(rows,usable){
   if(usable(match)||!usable(row))skip.add(row);
   else {
    skip.add(match);
-   fixes.set(row,[...fix,match]);
+   fixes.set(row,fix.slice());
+   fixes.get(row)[5]=match;
   }
  }
  return rows.flatMap(row=>{
   if(skip.has(row))return [];
   const fix=fixes.get(row);
   if(!fix)return [row];
-  const match=fix[4];
-  return [{...row,lat:fix[2],lng:fix[3],venue_name:match?.venue_name||row.venue_name,
+  const match=fix[5];
+  return [{...row,lat:fix[2],lng:fix[3],venue_name:match?.venue_name||fix[4]||row.venue_name.trim().replace(/\s*-\s*NY$/i,''),
     address:match?.address||row.address}];
  });
 }

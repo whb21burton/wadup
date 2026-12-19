@@ -62,7 +62,7 @@ export function productionIcon(pin) {
 // Select the active performance first, then advance to the next start.
 export function productionBadges(rows,day,local) {
   return rows.flatMap(row=>{
-    const badge=venueBadge([row],day,local);
+    const badge=venueBadge(row.pin.lead?[{pin:{...row.pin,event:row.pin.lead}}]:[row],day,local);
     return badge?[{...badge,icon:productionIcon(row.pin),name:row.pin.event.name}]:[];
   });
 }

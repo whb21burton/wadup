@@ -1,3 +1,4 @@
+import {venuePrograms,nextPerformance,scheduled,venueClock} from '../lib/venue-program.js';
 import {mapDensityScale} from '../lib/map-density.mjs';
 import {rankHappenings} from '../lib/happening-rank';
 import {mapRankCandidates, nationalHappeningView, rankLayer} from '../lib/map-rank-labels';
@@ -892,12 +893,16 @@ export default function WadUp() {
   // One local clock for all visible badges. Progress never enters a pin's
   // render signature or triggers data fetching.
   useEffect(()=>{
+    let lastMinute=Math.floor(Date.now()/60000);
     const tick=()=>{
       if(document.hidden)return;
       const root=mapObj.current?.getDiv?.();
       if(!root)return;
       const showsChanged=tickProductions(root);
-      if(tickBadges(root)||showsChanged)filterPinsRef.current?.();
+      const minute=Math.floor(Date.now()/60000);
+      const advance=minute!==lastMinute&&['events','wadup'].includes(selectionRef.current.category);
+      lastMinute=minute;
+      if(tickBadges(root)||showsChanged||advance)filterPinsRef.current?.();
     };
     const resume=()=>{if(!document.hidden)filterPinsRef.current?.();};
     const timer=setInterval(tick,1000);
@@ -956,10 +961,12 @@ export default function WadUp() {
         if (!venueMatchesChip('events',v,[])) return false;
         const rows=(venueEventsById.current.get(v.id)||[]).filter(show=>
           !show.cancelled && !show.canceled && !['canceled','cancelled'].includes(show.status) &&
-          getVenueEventForDay(v.id,dayIso,[show]) &&
+          show.start_time?.slice(0,10)===dayIso && !isReplacedLegacyEvent(show) &&
           matchesEventSubcategories({...show,name:show.name||show.title||v.name},subcategories));
-        if(rows.length)homeRows.set(v.id,rows);
-        return rows.length>0;
+        const chosen=nextPerformance(rows.map(row=>({row,dateStr:dayIso,timeStr:row.start_time.slice(11,16),
+          endStr:row.end_time?.slice(11,16)})),dayIso,rows.length?businessVenueClock(v,clockNow):null);
+        if(chosen)homeRows.set(v.id,[chosen.row]);
+        return !!chosen;
       }
       if (chip !== 'wadup') return matchesSelectedVenue(v,dayIso);
       const rows = happeningsForVenue(v,dayIso,clockNow);
@@ -1017,14 +1024,26 @@ export default function WadUp() {
     const selectedId=map.__wadupSelectedVenueId;
     const keepSelected=selectedId && eligible.some(venue=>venue.id===selectedId);
 
-    const visibleEvents = bounds && (chip === 'events' || chip === 'wadup') ? tmEventsRef.current.filter(event =>
-      matchesSelectedTM(event, dayIso) && bounds.contains(new window.google.maps.LatLng(event.lat, event.lng))) : [];
+    const programs=bounds && (chip==='events'||chip==='wadup') ? venuePrograms(
+      tmEventsRef.current.filter(event=>bounds.contains(new window.google.maps.LatLng(event.lat,event.lng))),
+      dayIso,event=>matchesSelectedTM(event,dayIso),isTMEventVisibleForDay,clockNow) : [];
+    const visibleEvents=programs.map(({event})=>event);
+    const rankEvents=programs.map(({event,lead})=>({...event,showings:[lead]}));
+    if(rankMode && chip==='wadup'){
+      for(const v of inViewport){
+        const rows=homeRows.get(v.id);
+        if(!rows || rows.length<2)continue;
+        const lead=nextPerformance(rows.map(row=>({row,dateStr:row.start_time?.slice(0,10),
+          timeStr:row.start_time?.slice(11,16),endStr:row.end_time?.slice(11,16)})),dayIso,businessVenueClock(v,clockNow));
+        if(lead)homeRows.set(v.id,[lead.row]);
+      }
+    }
 
     // Events and WADUP share a single competition, after the date, viewport
     // and category gates. A pin can represent several independently scored shows.
     const winners=new Map();
     if(rankMode) {
-      const candidates=mapRankCandidates(inViewport,homeRows,visibleEvents,dayIso,isTMEventVisibleForDay);
+      const candidates=mapRankCandidates(inViewport,homeRows,rankEvents,dayIso,isTMEventVisibleForDay);
       const placements=rankHappenings(candidates.map(c=>c.entry),{
         day:dayIso, national:nationalHappeningView(viewportDimensions(bounds)),config:happeningRules.current.config,
       });
@@ -1104,21 +1123,23 @@ export default function WadUp() {
 
     const visibleEventIds = new Set(visibleEvents.map(event => event.id));
     for (const [id, mounted] of Object.entries(tmMarkers.current)) {
-      if (visibleEventIds.has(id) || (map.__wadupSelectedVenueId === id && matchesSelectedTM(mounted.event, dayIso))) continue;
+      if (visibleEventIds.has(id)) continue;
+      if(map.__wadupSelectedVenueId===id){clearPinSelection(map);infoWindow.current?.close();}
       mounted.marker.setMap(null);
       mounted.overlay?.setMap(null);
       delete tmMarkers.current[id];
       pinRegistry.current.delete(id);
     }
-    for (const event of visibleEvents) {
+    for (const {event,bill,lead} of programs) {
       if (!tmMarkers.current[event.id]) dropTMPinRef.current?.(event);
+      const entry=pinRegistry.current.get(event.id);
+      if(entry){
+        entry.bill=bill;
+        entry.lead=lead;
+      }
     }
-    const tmInBounds = visibleEvents
-          .map(event => {
-            const shows = event.showings.filter(show => isTMEventVisibleForDay(show, dayIso));
-            const showing = shows.find(isTMEventLiveNow) || shows[0];
-            return { ...event, dateStr: showing.dateStr, timeStr: showing.timeStr };
-          })
+    const tmInBounds = programs
+          .map(({event,lead}) => ({...event,dateStr:lead.dateStr,timeStr:lead.timeStr}))
           .sort((a, b) => {
             const aLive = isTMEventLiveNow(a), bLive = isTMEventLiveNow(b);
             if (aLive !== bLive) return aLive ? -1 : 1;
@@ -1327,37 +1348,31 @@ export default function WadUp() {
     return now >= start && (!end || now <= end);
   }
 
-  // The one venue_events row (if any) that makes this venue eligible for the
-  // Events chip on `dayIso`. Only for TODAY does an event actually get
-  // dropped once it's over (end_time in the past) — a past/future day being
-  // browsed via the day-strip isn't evaluated against "right now" at all.
-  // Prefers whichever entry is live right now; otherwise the day's earliest.
-  function getVenueEventForDay(venueId, dayIso, events=venueEventsById.current.get(venueId)||[]) {
-    const rows = events.filter(
-      e => e.venue_id === venueId && (e.start_time || '').slice(0, 10) === dayIso && !isReplacedLegacyEvent(e)
-    );
-    if (!rows.length) return null;
-    if (dayIso !== todayIsoStr()) {
-      return rows.slice().sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
-    }
-    const stillOn = rows.filter(e => !isEventOverToday(e));
-    if (!stillOn.length) return null;
-    return stillOn.find(isEventLive) || stillOn.slice().sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
+  function daySchedule(venueId,day,events=venueEventsById.current.get(venueId)||[]){
+    return events.filter(e=>e.venue_id===venueId && e.start_time?.slice(0,10)===day &&
+      !e.canceled && !e.cancelled && !/^cancell?ed$/i.test(e.status||'') && !isReplacedLegacyEvent(e))
+      .sort((a,b)=>a.start_time.localeCompare(b.start_time));
   }
-  function additionalImportedShowtimes(venueId, first) {
-    if (!importedCorrectionsEnabled || first.source !== 'scraped') return '';
-    const date = first.start_time.slice(0,10);
-    return (venueEventsById.current.get(venueId)||[])
-      .filter(event => event !== first && event.venue_id === venueId && event.source === 'scraped' &&
-        event.start_time?.slice(0,10) === date && !isReplacedLegacyEvent(event) &&
-        (date !== todayIsoStr() || !isEventOverToday(event)))
-      .sort((a,b) => a.start_time.localeCompare(b.start_time))
-      .map(event => {
-        const text = escapeHtml(event.title) + ' · ' + escapeHtml(formatTime(event.start_time.slice(11,16)));
-        return /^https:\/\//i.test(event.ticket_url || '')
-          ? '<a class="popup-link" href="' + escapeHtml(event.ticket_url) + '" target="_blank" rel="noopener noreferrer">' + text + ' →</a>'
-          : '<div class="popup-event-time">' + text + '</div>';
-      }).join('');
+  function getVenueEventForDay(venueId,dayIso,events){
+    const rows=daySchedule(venueId,dayIso,events);
+    if(!rows.length)return null;
+    const venue=venuesRef.current.find(v=>v.id===venueId);
+    const local=venue && businessVenueClock(venue);
+    return nextPerformance(rows.map(row=>({row,dateStr:dayIso,timeStr:row.start_time.slice(11,16),
+      endStr:row.end_time?.slice(11,16)})),dayIso,local)?.row || null;
+  }
+  function additionalImportedShowtimes(venueId,first) {
+    const date=first.start_time?.slice(0,10);
+    if(!date)return '';
+    const others=daySchedule(venueId,date).filter(e=>e!==first && !(e.start_time===first.start_time &&
+      e.title===first.title && e.performer===first.performer && e.ticket_url===first.ticket_url));
+    if(!others.length)return '';
+    return '<div style="max-height:132px;overflow-y:auto" aria-label="Other showtimes">'+others.map(event=>{
+      const text=escapeHtml(event.title||event.performer||'Event')+' · '+escapeHtml(formatTime(event.start_time.slice(11,16)));
+      return /^https:\/\//i.test(event.ticket_url||'')
+        ? '<a class="popup-link" href="'+escapeHtml(event.ticket_url)+'" target="_blank" rel="noopener noreferrer">'+text+' · Get Tickets →</a>'
+        : '<div class="popup-event-time">'+text+'</div>';
+    }).join('')+'</div>';
   }
   function isReplacedLegacyEvent(event) {
     if (event.source !== 'scraped' || event.owner_corrected_at || !event.start_time) return false;
@@ -1369,44 +1384,28 @@ export default function WadUp() {
       show.isOfficial && matchPerformance(show, { venueId: venue.id, name: event.title,
         dateStr: event.start_time.slice(0, 10), timeStr: event.start_time.slice(11, 16) })));
   }
-  function isEventOverToday(ev) {
-    if (!ev.end_time) return false;
-    return new Date(ev.end_time) < new Date();
-  }
 
   const TM_ASSUMED_SHOW_LENGTH_MS = 3 * 60 * 60 * 1000;
-  // ev.timeStr comes straight from tm_events_cache.time_str, which holds
-  // Ticketmaster's localTime — "HH:MM:SS", not "HH:MM". Interpolating it raw
-  // produced `2026-10-08T19:30:00:00` (two seconds fields), an invalid date
-  // string, so this returned Invalid Date for every real TM row and both
-  // isTMEventLiveNow and isTMEventVisibleForDay then compared against NaN,
-  // which is always false. normalizeTimeStr trims it to "HH:MM" first.
-  function tmEventStart(ev) {
-    return new Date(`${ev.dateStr}T${normalizeTimeStr(ev.timeStr) || '20:00'}:00`);
+  function ticketWindow(ev) {
+    const start=normalizeTimeStr(ev.timeStr);
+    const local=venueClock(ev);
+    if(!start||!local||!ev.dateStr)return null;
+    const from=Date.parse(ev.dateStr+'T'+start+'Z');
+    const finish=normalizeTimeStr(ev.program?.end||ev.endStr);
+    let until=finish?Date.parse(ev.dateStr+'T'+finish+'Z'):from+TM_ASSUMED_SHOW_LENGTH_MS;
+    if(until<from)until+=86400000;
+    const now=Date.parse(local.date+'T'+local.time+'Z');
+    return {started:from<=now,ended:now>=until};
   }
   function isTMEventLiveNow(ev) {
-    if (ev.program) return programStatus(ev,ev.dateStr).live;
-    if (ev.sampleSlot || !normalizeTimeStr(ev.timeStr) || !ev.dateStr || ev.dateStr !== todayIsoStr()) return false;
-    const start = tmEventStart(ev);
-    const end = new Date(start.getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
-    const now = new Date();
-    return now >= start && now <= end;
+    if(ev.program)return programStatus(ev,ev.dateStr).live;
+    const time=ticketWindow(ev);
+    return !ev.sampleSlot && !!time?.started && !time.ended;
   }
-  // Visible on the selected day: matches that day, and — only when that day
-  // is today — hasn't been over (start + ~3hrs) for more than the grace
-  // window built into TM_ASSUMED_SHOW_LENGTH_MS.
-  function isTMEventVisibleForDay(ev, dayIso) {
-    if (ev.program) return programStatus(ev,dayIso).visible;
-    if (ev.endStr && performanceVenue(ev)) {
-      const local=businessVenueClock(ev);
-      const end=normalizeTimeStr(ev.endStr),start=normalizeTimeStr(ev.timeStr);
-      if(local && end && start && end>start)
-        return ev.dateStr===dayIso && (dayIso>local.date || (dayIso===local.date && local.time<end));
-    }
-    if (ev.dateStr !== dayIso) return false;
-    if (ev.sampleSlot || !normalizeTimeStr(ev.timeStr) || dayIso !== todayIsoStr()) return true;
-    const end = new Date(tmEventStart(ev).getTime() + TM_ASSUMED_SHOW_LENGTH_MS);
-    return new Date() <= end;
+  function isTMEventVisibleForDay(ev,dayIso) {
+    if(!scheduled(ev,dayIso))return false;
+    if(ev.program)return programStatus(ev,dayIso).visible;
+    return !!ev.sampleSlot || !ticketWindow(ev)?.ended;
   }
 
   // Shared entry point for click on any pin — always opens that pin's own
@@ -2139,11 +2138,13 @@ export default function WadUp() {
     el.className = 'wu-pin-wrapper';
     el.appendChild(contentEl);
 
-    // A single map pin represents one production at one venue; each
-    // Ticketmaster performance retains its own date, time and ticket URL.
-    // The date picker decides whether a production's pin is visible.
-    // Build popup at click time using the currently selected calendar day.
-    const buildTMPopup = () => renderEventPopup(ev, activeDateRef.current || todayIsoStr(), icon, TM_AFFILIATE_ID);
+    // Resolve the current bill when clicked, including when a rank or filter changed.
+    const buildTMPopup = () => {
+      const day=activeDateRef.current || todayIsoStr();
+      const bill=pinRegistry.current.get(ev.id)?.bill;
+      if(!bill)return renderEventPopup(ev,day,icon,TM_AFFILIATE_ID);
+      return renderVenueBill(bill.map(event=>({pin:{event,icon:specificEventEmoji(event),category:eventKind(event)}})),day,TM_AFFILIATE_ID);
+    };
 
     const offsetPos = { lat: ev.lat, lng: ev.lng };
     const pos    = new window.google.maps.LatLng(offsetPos.lat, offsetPos.lng);
@@ -2175,7 +2176,7 @@ export default function WadUp() {
       const oneVenue=rows?.length && rows.every(({pin})=>ev.venueId
         ? pin.event.venueId===ev.venueId
         : ev.venueName && pin.event.venueName===ev.venueName && pin.lat===entry.lat && pin.lng===entry.lng);
-      const content=oneVenue ? renderVenueBill(rows,day,TM_AFFILIATE_ID)
+      const content=oneVenue ? buildTMPopup()
         : rows?.length ? eventChoices(rows,day,formatTime,id=>handlePinInteraction(id,true)) : buildTMPopup();
       infoWindow.current.setContent(content);
       infoWindow.current.open(map, marker);
