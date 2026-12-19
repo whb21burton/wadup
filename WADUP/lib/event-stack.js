@@ -140,7 +140,8 @@ function ticketLabels(pin,pill,rankings,styleFor) {
    const style=styleFor(winner.rank);
    row.style.cssText='display:block;pointer-events:auto;cursor:pointer;padding:5px 9px;box-sizing:border-box;border:1px solid #d2e1e5;border-radius:15px;max-width:100%;font:700 11px/1.2 "Exo 2",system-ui;white-space:normal;overflow-wrap:anywhere;text-align:center;';
    Object.assign(row.style,{background:style.bg,color:style.color,boxShadow:style.shadow});
-   row.textContent=style.prefix+' '+(venue?pin.event.venueName:winner.name);
+   // A shared stage can be anchored by a different show than the winner.
+   row.textContent=style.prefix+' '+winner.name;
    if(pin.compactEvents&&!venue){
      row.type='button';
      row.onclick=e=>{e.stopPropagation();pin.openRanked(id);};

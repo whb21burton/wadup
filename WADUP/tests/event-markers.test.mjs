@@ -136,3 +136,30 @@ test('matching street address with differing coordinates stays one group',()=>{
  const b={...other,lat:35.0001,event:{...other.event,address:'33 E Laurel St.'}};
  assert.deepEqual(eventPlacements([a,b],'today',12).map(r=>r.group.length),[2,2]);
 });
+
+test('shared theater label follows the ranked production and leaves the venue for the popup',()=>{
+ const before=global.document;
+ const node=()=>({children:[],dataset:{},style:{setProperty(){}},classList:{contains:()=>false,toggle(){}},
+   setAttribute(){},appendChild(child){this.children.push(child);this.firstElementChild=this.children[0];child.parentNode=this;},
+   replaceChildren(...items){this.children=[];this.firstElementChild=null;items.forEach(item=>this.appendChild(item));}});
+ global.document={createElement:node};
+ try{
+  const day='2099-12-18';
+  const pins=['Matinee','Mrs. Doubtfire (Touring)'].map((name,i)=>{
+   const el=node(),root=node(),pill=node(),glyph=node(),tail=node();
+   root.querySelector=key=>({'.wu-pill':pill,'.wu-tail':tail,'.wu-tm-attached-emoji':glyph})[key];
+   el.appendChild(root);pill.appendChild(node());
+   const event={name,venueName:'Fox Theatre',dateStr:day,timeStr:i?'19:30':'14:00',lat:33.77,lng:-84.38};
+   return {id:name,event,el,lat:event.lat,lng:event.lng,icon:'🎭',category:'Theater'};
+  });
+  for(const winner of [pins[1],pins[0],pins[1]]){
+   const rank=new Map([[winner.id,{rank:2,name:winner.event.name}]]);
+   layoutEventPins(pins,{getZoom:()=>16},day,[],rank,()=>({prefix:'#2'}));
+   const label=pins[0].el.firstElementChild.querySelector('.wu-pill');
+   assert.equal(label.firstElementChild.textContent,'#2 '+winner.event.name);
+   assert.equal(pins[0].showStrip.parentNode,label);
+   assert.deepEqual(pins[0].showStrip.children.map(x=>x.textContent),['🎭','🎭']);
+   assert.equal(pins[0].compactEvents[0].pin.event.venueName,'Fox Theatre');
+  }
+ }finally{global.document=before;}
+});

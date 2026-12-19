@@ -1015,7 +1015,7 @@ export default function WadUp() {
     } else if (selected.length === 1 && (selected[0] === 'events' || selected[0] === 'wadup')) {
       const withEvent = inViewport.map(v => {
         const todayEvent = chip === 'wadup' ? homeRows.get(v.id)[0] : getVenueEventForDay(v.id, dayIso);
-        return { ...v, _todayEvent: todayEvent, _isLive: chip === 'wadup'
+        return { ...v, _todayEvent: todayEvent, _rankTitle: todayEvent?.title || todayEvent?.name || todayEvent?.performer, _isLive: chip === 'wadup'
           ? happeningIsLive(todayEvent, businessVenueClock(v,clockNow)) : isEventLive(todayEvent) };
       });
       const live = withEvent.filter(v => v._isLive);
@@ -2078,7 +2078,7 @@ export default function WadUp() {
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'wu-name';
-    nameSpan.textContent = performanceVenue(ev)?ev.venueName:ev.name;
+    nameSpan.textContent = ev.name;
     textWrap.appendChild(nameSpan);
 
     const metaSpan = document.createElement('span');
