@@ -1,4 +1,4 @@
-import {performanceVenue,paintVenue} from './performance-venue.js';
+import {performanceVenue,paintVenue,timeTicketIcon} from './performance-venue.js';
 import {rankLayer} from './map-rank-labels.js';
 import {ticketDestination} from './ticket-quality.js';
 
@@ -23,6 +23,7 @@ function ticketCorner(root,pill,glyph,compact,enabled) {
  }
  if(target!==pill)target.style.position='relative';
  if(badge.parentNode!==target)target.appendChild(badge);
+ return badge;
 }
 
 // Group at the venue identity, never by distance between different venues.
@@ -251,8 +252,10 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
    paintVenue(pin,group,day,glyph,pill,rank);
    return {pill,tail,glyph,stacked,root,column};
   }
-  ticketCorner(root,pill,glyph,pin.compactEvents,pin.compactEvents
+  const ticket=ticketCorner(root,pill,glyph,pin.compactEvents,pin.compactEvents
    ?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
+  // A collapsed group has no single show clock.
+  if(ticket)timeTicketIcon(ticket,pin.compactEvents?null:event,day);
   return {pin,pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
  });
  if(neighborhood){

@@ -25,7 +25,9 @@ export function popupActivityText(badge,show,music) {
   return getEventIcon(type,'🎫')+' '+(activityNames[type]||'Event')+' · '+range+(!show && badge?.barOnly?' · Bar area only':'');
 }
 
-const tracksProgress=anchor=>['corner','emoji-corner'].includes(anchor.dataset.activityPosition);
+// The temporary hover name is a sibling, so it cannot inherit the emoji's clock.
+const hoverName=anchor=>anchor.nextElementSibling?.classList.contains('wu-discovery-label') ? anchor.nextElementSibling : null;
+const tracksProgress=anchor=>anchor.dataset.timedIcon!==undefined || ['corner','emoji-corner'].includes(anchor.dataset.activityPosition);
 
 // Compare the same venue-local wall times used by the published map schedule.
 // UTC here is just a numeric axis, independent of the viewer's time zone.
@@ -73,11 +75,14 @@ const timers=new WeakMap();
 export function clearBadgeTime(anchor) {
   if(!timers.delete(anchor))return;
   delete anchor.dataset.badgePhase;
+  hoverName(anchor)?.style.removeProperty('--wu-elapsed');
   anchor.style.removeProperty('--wu-elapsed');
   anchor.style.removeProperty('--wu-align');
+  anchor.style.removeProperty('--wu-fraction');
 }
 
 export function setBadgeTime(anchor,badge,instant=Date.now()) {
+  clearBadgeTime(anchor);
   if(!Number.isFinite(badge?.now))return;
   const minute=Math.floor(instant/60000)*60000;
   const offset=minute-badge.now;
@@ -91,7 +96,10 @@ function paint(anchor,{start,end},instant) {
   if(anchor.dataset.badgePhase!==phase)anchor.dataset.badgePhase=phase;
   if(!tracksProgress(anchor)||!end||phase!=='live')return;
   const progress=Math.min(1,Math.max(0,(instant-start)/(end-start)));
-  anchor.style.setProperty('--wu-elapsed',progress*100+'%');
+  const elapsed=progress*100+'%';
+  anchor.style.setProperty('--wu-elapsed',elapsed);
+  if(anchor.classList?.contains('wu-ticket-corner'))anchor.style.setProperty('--wu-fraction',String(progress));
+  hoverName(anchor)?.style.setProperty('--wu-elapsed',elapsed);
   anchor.style.setProperty('--wu-align',38+24*progress+'%');
 }
 
@@ -100,15 +108,19 @@ function paint(anchor,{start,end},instant) {
 function dropBadge(anchor) {
   if(!tracksProgress(anchor)||document.hidden||
      window.matchMedia('(prefers-reduced-motion: reduce)').matches||!anchor.animate)return;
-  const rect=anchor.getBoundingClientRect();
+  const name=hoverName(anchor);
+  const target=name?.getClientRects().length ? name : anchor;
+  const rect=target.getBoundingClientRect();
+  const direct=anchor.dataset.timedIcon!==undefined;
   if(!rect.width||rect.bottom<0||rect.top>innerHeight||rect.right<0||rect.left>innerWidth)return;
   const node=document.createElement('span');
-  node.textContent=anchor.dataset.activityGlyph;
+  node.textContent=direct?anchor.textContent:anchor.dataset.activityGlyph;
   node.setAttribute('aria-hidden','true');
   node.style.cssText='position:fixed;pointer-events:none;z-index:2147483001;line-height:1;translate:-50% -45%;';
-  node.style.fontSize=getComputedStyle(anchor,'::after').fontSize;
-  node.style.left=rect.left+'px';
-  node.style.top=rect.top+'px';
+  node.style.fontSize=getComputedStyle(target,direct?null:'::after').fontSize;
+  const size=parseFloat(node.style.fontSize);
+  node.style.left=(rect.left+(direct?rect.width/2:size*.4))+'px';
+  node.style.top=(rect.top+(direct?rect.height/2:0))+'px';
   document.body.appendChild(node);
   const animation=node.animate([
     {transform:'translate(0,0) rotate(0)',opacity:1},
@@ -126,6 +138,7 @@ export function tickBadges(root,instant=Date.now()) {
     if(timer.end && instant>=timer.end){
       if(timer.start!=null && instant-timer.end<2000)dropBadge(anchor);
       clearBadgeTime(anchor);
+      if(anchor.dataset.timedIcon!==undefined)anchor.hidden=true;
       delete anchor.dataset.activityPosition;
       delete anchor.dataset.activityGlyph;
       delete anchor.dataset.activity;

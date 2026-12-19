@@ -4162,46 +4162,51 @@ html, body {
 }
 .wu-pin-wrapper [data-activity-position="emoji-corner"]::after { font-size: clamp(7px, .55em, 12px); }
 .wu-pin-wrapper .zoom-far [data-activity-position="corner"]::after { font-size: 10px; }
-/* Named pins use the upper-right of the label. Bare pins use the art. */
-.wu-production-icons, .wu-ticket-corner {
+/* A on artwork, #3 on names. The center of a badge travels from
+   the inset right corner to the matching left corner. Percentages
+   in right refer to the anchor, percentages in translate to the badge. */
+.wu-production-icons {
+  justify-content: flex-end;
   position: absolute;
-  top: 0;
-  left: calc(100% + 1px);
-  transform: translateY(-45%);
+  inset: 0 0 auto;
+  pointer-events: none;
 }
+.wu-production-icons > span { pointer-events: auto; }
 .wu-ticket-corner {
   font-size: calc(var(--wu-map-emoji,25px) * .64);
   line-height: 1;
   pointer-events: none;
 }
-.wu-pin > .wu-ticket-corner {
-  left: calc(50% + var(--wu-map-emoji,25px) * .55 + 1px);
-  top: calc(100% - 20px - var(--wu-map-emoji,25px) * .5);
-}
-.wu-pin-wrapper .wu-pill > :is(.wu-production-icons,.wu-ticket-corner) {
-  left: auto;
-  right: -.4em;
-  top: auto;
-  bottom: calc(100% + 1px);
-  transform: none;
-}
-.wu-pin-wrapper .wu-pill > :is(.wu-badge,.wu-live-music-note) {
-  left: auto;
-  right: -.4em;
-  top: auto;
-  bottom: calc(100% + 1px);
-}
+.wu-pin-wrapper :is(.wu-ticket-corner,.wu-production-icons > span,.wu-badge,.wu-live-music-note),
 .wu-pin-wrapper [data-activity-position="corner"]::after,
-.wu-pin-wrapper [data-activity="exceptional_happy_hour"][data-activity-position="corner"]::before {
-  top: auto;
-  bottom: calc(100% + 1px);
-  right: -.4em;
-  translate: none;
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"][data-activity-position="corner"]::before,
+.wu-venue-pin [data-activity-position="emoji-corner"] + .wu-discovery-label::after {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  left: auto;
+  right: var(--wu-elapsed,0%);
+  translate: calc(10% + var(--wu-elapsed,0%) * .8) -35%;
 }
 .wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"]::after,
-.wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"][data-activity="exceptional_happy_hour"]::before {
-  right: 0;
-  translate: calc(100% + 1px) -45%;
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"][data-activity-position="emoji-corner"]::before,
+.wu-pin-wrapper [data-venue-type] > .wu-production-icons > span {
+  right: var(--wu-elapsed,0%);
+  translate: calc(25% + var(--wu-elapsed,0%) * .5) -45%;
+}
+/* Static shows share the right corner in schedule order. */
+.wu-pin-wrapper .wu-production-icons > span[data-moving="no"] {
+  position: relative;
+  flex: none;
+  right: auto;
+  translate: 10% -35%;
+}
+.wu-pin-wrapper [data-venue-type] > .wu-production-icons > span[data-moving="no"] { translate: 25% -45%; }
+/* A bare ticket's parent includes a transparent 40px tap area. */
+.wu-pin-wrapper .wu-pin > .wu-ticket-corner {
+  top: calc(100% - 20px - var(--wu-map-emoji,25px) * .5);
+  right: calc(50% + var(--wu-map-emoji,25px) * (var(--wu-fraction,0) - .5));
+  translate: calc(25% + var(--wu-elapsed,0%) * .5) -45%;
 }
 .wu-venue-pin .wu-discovery-label[data-corner-glyph] {
   position: relative;
@@ -4232,10 +4237,6 @@ html, body {
 .wu-venue-pin.wu-label-crowded .wu-pin-discovery .wu-discovery-label { display: none; }
 .wu-venue-pin [data-activity-position="emoji-corner"] + .wu-discovery-label::after {
   content: attr(data-corner-glyph);
-  position: absolute;
-  left: calc(100% + 1px);
-  top: 0;
-  translate: 0 -45%;
   font-size: 9px;
   line-height: 1;
   pointer-events: none;

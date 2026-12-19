@@ -115,9 +115,9 @@ test('two different shows coexist, a repeat stays single and keeps its slot',()=
  assert.deepEqual(badges('21:00').map(s=>s.icon),['🎵']);
 });
 
-test('full color on the pin and name, stationary alongside an upcoming show',()=>{
+test('full color on the pin and name, independent movement alongside an upcoming show',()=>{
  const before=global.document;
- const element=()=>({dataset:{},style:{},children:[],setAttribute(){},
+ const element=()=>({dataset:{},style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},children:[],setAttribute(){},
    appendChild(child){this.children.push(child);child.parentNode=this;},
    replaceChildren(child){this.firstElementChild=child;this.appendChild(child);}
  });
@@ -145,6 +145,8 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
        paintVenue(a.pin,[a,b],day,glyph,pill,rank,at(time));
        assert.equal(strip.children[0],play);
        assert.equal(strip.children[1],music);
+       if(time==='20:00')assert.equal(play.style['--wu-elapsed'],'50%');
+       assert.equal(music.style['--wu-elapsed'],undefined);
        assert.equal(play.textContent,'🎭');
        assert.equal(music.textContent,'🎵');
      }
@@ -155,7 +157,7 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
 
 test('stadium soccer badge follows the visible name through rank changes',()=>{
  const before=global.document;
- const element=()=>({style:{},dataset:{},children:[],setAttribute(){},
+ const element=()=>({style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[],setAttribute(){},
   appendChild(child){
    if(child.parentNode)child.parentNode.children=child.parentNode.children.filter(x=>x!==child);
    this.children.push(child);child.parentNode=this;
@@ -178,4 +180,20 @@ test('stadium soccer badge follows the visible name through rank changes',()=>{
    assert.equal(pill.children.length+art.children.length,1);
   }
  }finally{global.document=before;}
+});
+
+import {timeTicketIcon} from '../lib/performance-venue.js';
+import {tickBadges} from '../lib/activity-progress.js';
+test('ticket on bare art follows the same clock and resets for a combined pin',()=>{
+  const node={dataset:{},classList:{contains:c=>c==='wu-ticket-corner'},
+    style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}};
+  const event={lat:35.04,lng:-85.30,dateStr:'2026-12-19',timeStr:'12:00',endStr:'14:00'};
+  timeTicketIcon(node,event,event.dateStr,Date.parse('2026-12-19T17:00Z'));
+  tickBadges({querySelectorAll:()=>[node]},Date.parse('2026-12-19T18:00Z'));
+  assert.equal(node.style['--wu-fraction'],'0.5');
+  assert.equal(node.style['--wu-elapsed'],'50%');
+  timeTicketIcon(node,null,event.dateStr);
+  assert.equal(node.style['--wu-fraction'],undefined);
+  assert.equal(node.style['--wu-elapsed'],undefined);
+  assert.equal(node.hidden,false);
 });

@@ -18,7 +18,7 @@ function fixture(){
   return {style,pill,marker,root};
 }
 
-test('Friday happy hour leads poker, starts muted, crosses center and hands off at 7',()=>{
+test('Friday happy hour leads poker, starts at the right, crosses center and hands off at 7',()=>{
   const {pill,root,style}=fixture();
   const badge=choose('14:00');
   assert.equal(badge.kind,'happy_hour');
@@ -121,4 +121,23 @@ test('the same clock crosses an emoji and its ranked name at matching positions'
   }
   applyActivityIndicator(marker,null);
   assert.deepEqual(pill.dataset,{});
+});
+
+test('hover name mirrors the clock, resets on replacement and stays still without an end',()=>{
+  const {pill:emoji,style,root}=fixture();
+  const label=fixture().pill;
+  label.classList={contains:name=>name==='wu-discovery-label'};
+  emoji.nextElementSibling=label;
+  emoji.dataset.activityPosition='emoji-corner';
+  setBadgeTime(emoji,choose('14:00'),at('14:00'));
+  assert.equal(label.style['--wu-elapsed'],undefined);
+  for(const [time,value] of [['15:00','0%'],['16:00','25%'],['17:00','50%'],['18:00','75%']]){
+    tickBadges(root,at(time));
+    assert.equal(style['--wu-elapsed'],value);
+    assert.equal(label.style['--wu-elapsed'],value);
+  }
+  setBadgeTime(emoji,choose('19:00'),at('19:00'));
+  tickBadges(root,at('20:00'));
+  assert.equal(style['--wu-elapsed'],undefined);
+  assert.equal(label.style['--wu-elapsed'],undefined);
 });

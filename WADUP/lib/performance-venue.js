@@ -1,3 +1,4 @@
+import {setBadgeTime} from './activity-progress.js';
 import {venueIndicator} from './event-icons.js';
 import {EVENT_VENUES} from './event-venues.js';
 import {businessVenueClock} from './business-dashboard.js';
@@ -66,8 +67,28 @@ export function productionBadges(rows,day,local) {
   });
 }
 
-// Use the shared clock only to retire completed performances. Display
-// order comes from the venue schedule and never depends on elapsed time.
+// Keep the schedule order stable. Each performance uses its own time range.
+function timeShowIcon(node,badge,instant=Date.now()){
+  node.dataset.timedIcon='';
+  node.hidden=false;
+  setBadgeTime(node,badge,instant);
+}
+
+const ticketClocks=new WeakMap();
+export function timeTicketIcon(node,event,day,instant=Date.now()){
+  if(!event){timeShowIcon(node,null,instant);return;}
+  const minute=Math.floor(instant/60000);
+  let clock=ticketClocks.get(event);
+  if(clock?.minute!==minute){
+    clock={minute,local:businessVenueClock(event,new Date(instant))};
+    ticketClocks.set(event,clock);
+  }
+  const {local}=clock;
+  const badge=venueBadge([{pin:{event}}],day,local);
+  timeShowIcon(node,badge,instant);
+  if(!badge && local)node.hidden=true;
+}
+
 const expirations=new WeakMap();
 export function tickProductions(root,instant=Date.now()){
   let changed=false;
@@ -108,7 +129,7 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     strip=pin.showStrip=document.createElement('span');
     strip.className='wu-production-icons';
     strip.setAttribute('aria-hidden','true');
-    strip.style.cssText='position:absolute;display:flex;gap:.15em;width:max-content;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
+    strip.style.cssText='position:absolute;display:flex;gap:.15em;width:100%;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
   }
   if(!badges.length){
     strip.remove();
@@ -119,6 +140,10 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
   if(strip.parentNode!==target)target.appendChild(strip);
   const now=badges[0].now;
   let nextChange=Infinity;
+  const moving=b=>b.start!=null && b.start<=now && b.end>now;
+  // Untimed and upcoming icons keep their compact horizontal row. A live
+  // show travels on a separate line so it cannot cover another performance.
+  let lane=badges.some(b=>!moving(b))?1:0;
   badges.forEach((badge,i)=>{
     let node=strip.children[i];
     if(!node){
@@ -128,6 +153,9 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     }
     if(node.textContent!==badge.icon)node.textContent=badge.icon;
     node.title=badge.name;
+    timeShowIcon(node,badge,instant);
+    node.dataset.moving=moving(badge)?'yes':'no';
+    node.style.top=moving(badge)?(-1.1*lane++)+'em':'';
     if(badge.end>now)nextChange=Math.min(nextChange,badge.end);
   });
   while(strip.children.length>badges.length)strip.lastElementChild.remove();
