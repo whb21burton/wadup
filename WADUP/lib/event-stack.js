@@ -121,27 +121,55 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  return rank;
 }
 
-// Keep dedicated stages fixed at every zoom, outside the proximity stacks.
-function venuePlacements(pins,day) {
- const fixed=[],others=[];
+// Group shows by stage first. A shared map point is a layout constraint
+// only: each room keeps its own popup, show list, rank and ticket links.
+export function venuePlacements(pins,day) {
+ const stages=new Map(),visible=[];
  for(const group of eventGroups(pins,day)){
-  if(!performanceVenue(group[0].pin.event)){
-   others.push(...group.map(row=>row.pin));
+  const lead=group[0].pin;
+  if(!performanceVenue(lead.event)){
+   visible.push(...group.map(row=>row.pin));
    continue;
   }
   for(const {pin} of group.slice(1)){
    pin.el.style.display='none';
    pin.compactEvents=null;
   }
-  fixed.push({pin:group[0].pin,group,index:0,stacked:false,fixed:true});
+  stages.set(lead,group);
+  visible.push(lead);
  }
- return fixed.concat(eventPlacements(others,day));
+ return eventPlacements(visible,day).map(item=>{
+  const {pin,group}=item;
+  if(!group.some(row=>stages.has(row.pin)))return item;
+  return {pin,group:stages.get(pin)||group.filter(row=>row.pin===pin),
+    fixed:stages.has(pin),index:0,stacked:false,column:group.length>1?group:null};
+ });
+}
+
+// Include the title, ticket corner and show icons in the vertical allowance.
+// Translate the artwork and its click target together, never the map coordinates.
+function staggerStages(items){
+ const columns=new Map();
+ for(const item of items){
+  if(!item.column)continue;
+  if(!columns.has(item.column))columns.set(item.column,[]);
+  const height=item.pill.style.display==='none'?0:item.pill.offsetHeight||32;
+  columns.get(item.column).push({...item,height:height+64});
+ }
+ for(const column of columns.values()){
+  const total=column.reduce((sum,row)=>sum+row.height,0);
+  let y=-(total+column[0].height)/2;
+  for(const row of column){
+   y+=row.height;
+   row.root.style.translate='0px '+y+'px';
+  }
+ }
 }
 
 export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
  if(!pins.length)return;
  const neighborhood=map.getZoom()>=15;
- const items=venuePlacements(pins,day).map(({pin,group,index,labelY,stacked,fixed})=>{
+ const items=venuePlacements(pins,day).map(({pin,group,index,labelY,stacked,fixed,column})=>{
   const {el,event}=pin;
   const compact=fixed?group.length>1:stacked&&!neighborhood;
   el.style.display=compact&&index!==0?'none':'';
@@ -186,7 +214,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   // Scale the ticket with its bubble, leaving the parent hit target unchanged.
   if(fixed){
    paintVenue(pin,group,day,glyph,pill,rank);
-   return {pill,tail,glyph,stacked};
+   return {pill,tail,glyph,stacked,root,column};
   }
   const target=pin.compactEvents?glyph.firstElementChild:root;
   if(pin.compactEvents)root.querySelector(':scope > .wu-ticket-corner')?.remove();
@@ -196,8 +224,9 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
    badge.style.top=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
    badge.style.right=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
   }
-  return {pill,tail,glyph,stacked};
+  return {pill,tail,glyph,stacked,root,column};
  });
+ staggerStages(items);
  if(rankings)return;
  const occupied=[];
  for(const {el} of venues){

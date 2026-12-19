@@ -74,8 +74,12 @@ export function preferredTicketRecord(a,b) {
 }
 export function suppressTicketDuplicates(rows) {
   const groups = new Map();
-  const knownReplacement = new Map([['Z7r9jZ1A7Pv4y','rZ7HnEZ1Afr3OS']]);
-  const ids = new Set(rows.map(e=>String(e.tm_id||e.id||'').replace(/^tm_/,'')));
+  const knownReplacement = new Map([
+    ['Z7r9jZ1A7Pv4y','rZ7HnEZ1Afr3OS'],
+    // Center Stage directs the Dec 18 ONEUS performance to Ticketmaster.
+    ['rZ7HnEZ1Af1oqf','vvG1zZ_oSx1ht6'],
+  ]);
+  const ids = new Set(rows.filter(e=>ticketStatus(e)!=='dead').map(e=>String(e.tm_id||e.id||'').replace(/^tm_/,'')));
   const norm = s => String(s||'').normalize('NFKC').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   // A seating product and the game can have different provider IDs.
   // Require the same arena, local start, sport and both team names.
@@ -91,6 +95,13 @@ export function suppressTicketDuplicates(rows) {
   const premium=e=>/\bpremium seating$/i.test(String(e.name||'').trim());
   const games=new Set(rows.filter(e=>!premium(e)&&ticketStatus(e)!=='dead').map(matchup).filter(Boolean));
   for (const e of rows) {
+    // Ancillary tickets must not enter show counts, ranks or badge slots.
+    // Preserve actual concerts with "garage" or "dinner" in their titles.
+    if(!e.program && !e.is_official && (
+      /\badd[\s-]*on\s*$/i.test(e.name) ||
+      (e.segment==='Miscellaneous' && /^garage\s*[-–—]\s*\d+\s+[^:]+:\s*\S/i.test(e.name)) ||
+      /^(?:event\s+)?parking (?:pass(?:es)?|only)\b/i.test(e.name)
+    ))continue;
     if(premium(e)&&games.has(matchup(e)))continue;
     const replacement=knownReplacement.get(String(e.tm_id||e.id||'').replace(/^tm_/,''));
     if(replacement && ids.has(replacement)) continue;

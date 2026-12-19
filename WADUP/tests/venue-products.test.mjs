@@ -26,3 +26,29 @@ test('the tent stays a venue icon only, PAC holiday show is theatre',()=>{
   assert.equal(venueIndicator('🎪'),'🎟️');
   assert.equal(performanceVenue({venueName:'Outdoor Amphitheater'}),'outdoor');
 });
+
+import {venuePlacements} from '../lib/event-stack.js';
+test('different stages on a campus share a display column but keep separate programs',()=>{
+ const stage=(name,id)=>({id,lat:33.9869191,lng:-84.0907288,el:{style:{}},
+  event:{venueName:name,name:id,dateStr:'2026-12-18',timeStr:'19:00'}});
+ for(const [a,b] of [['Gas South Arena','Gas South Theater'],['Center Stage Theater','Vinyl']]){
+  const rows=venuePlacements([stage(a,'one'),stage(b,'two'),stage(a,'three')],'2026-12-18');
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].column.length,2);
+  assert.equal(rows[0].column,rows[1].column);
+  for(const row of rows)assert.ok(row.group.every(r=>r.pin.event.venueName===row.pin.event.venueName));
+ }
+});
+test('parking and dinner upgrades never take the performance ranking',()=>{
+ const concert={name:'Scott Bradlees Postmodern Jukebox - The Future Is Vintage World Tour',segment:'Music'};
+ const garage={name:'Garage - 1180 Peachtree St: Postmodern Jukebox',segment:'Miscellaneous'};
+ const dinner={name:'The Nutcracker: Prelude Dinner at 5:30 PM ADD- ON',segment:'Miscellaneous'};
+ const band={name:'Garage Rock Dinner Show',segment:'Music'};
+ assert.deepEqual(suppressTicketDuplicates([garage,concert,dinner,band]),[concert,band]);
+});
+test('ONEUS uses the operator ticket when both providers list the show',()=>{
+ const tm={tm_id:'vvG1zZ_oSx1ht6',name:'2026 ONEUS World Tour: Full Moon'};
+ const web={...tm,tm_id:'rZ7HnEZ1Af1oqf'};
+ assert.deepEqual(suppressTicketDuplicates([web,tm]),[tm]);
+ assert.deepEqual(suppressTicketDuplicates([web]),[web]);
+});
