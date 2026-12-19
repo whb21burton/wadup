@@ -1030,6 +1030,20 @@ html, body {
   max-width: 160px;
 }
 .wu-pill-tm { border-color: rgba(0,229,255,0.55); }
+.wu-pill-tm.wu-expanded-title {
+  max-width: min(175px, 47vw);
+  box-sizing: border-box;
+  padding: 5px 9px;
+  white-space: normal;
+  text-align: center;
+}
+.wu-pill-tm.wu-expanded-title .wu-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.wu-pill-tm.wu-expanded-title .wu-rating { display: none; }
 
 .wu-badge {
   position: absolute;

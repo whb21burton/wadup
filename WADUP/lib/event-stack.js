@@ -207,7 +207,12 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   pill.style.top=stacked?'50%':'';
   pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
-  pill.style.display=(rankings?!rank:stacked&&!neighborhood)?'none':'';
+  // Once a shared pin expands, each note needs its own title, even
+  // when the venue has already used its one ranking slot.
+  const expanded=stacked&&neighborhood;
+  const visible=expanded || (rankings?!!rank:!stacked);
+  pill.style.display=visible?'':'none';
+  pill.classList?.toggle('wu-expanded-title',expanded&&!rank);
   // Leave 3px above the visible emoji, independent of its 40px hit area.
   pill.style.marginBottom=stacked?'':'calc(var(--wu-map-emoji, 24px) * .5 - 17px)';
   tail.style.display='none';
@@ -221,12 +226,31 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   ticketCorner(target,pin.compactEvents?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
   const badge=target.querySelector('.wu-ticket-corner');
   if(badge){
-   badge.style.top=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .78)':'-8px';
-   badge.style.right=pin.compactEvents?'-5px':stacked?'calc(50% - var(--wu-map-emoji,25px) * .8)':'-6px';
+   // Anchor to the visible artwork, independent of the 40px tap target.
+   const corner='calc(50% - var(--wu-map-emoji,25px) * .68)';
+   badge.style.top=pin.compactEvents?'-3px':stacked||!visible?corner:'-.38em';
+   badge.style.right=pin.compactEvents?'-3px':stacked||!visible?corner:'-.28em';
   }
-  return {pill,tail,glyph,stacked,root,column};
+  return {pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
  });
- if(neighborhood)staggerStages(items);
+ if(neighborhood){
+  staggerStages(items);
+  // Wrapped titles need additional room. Preserve the 36px baseline
+  // spacing for single lines and keep the group centered at the pin.
+  const blocks=new Map();
+  for(const {expanded,root,pill} of items){
+   if(!expanded)continue;
+   if(!blocks.has(expanded))blocks.set(expanded,[]);
+   blocks.get(expanded).push({root,height:Math.max(36,(pill.offsetHeight||0)+4)});
+  }
+  for(const block of blocks.values()){
+   let y=-block.reduce((sum,row)=>sum+row.height,0)/2;
+   for(const {root,height} of block){
+    root.style.translate='0px '+(y+height/2)+'px';
+    y+=height;
+   }
+  }
+ }
  if(rankings)return;
  const occupied=[];
  for(const {el} of venues){

@@ -62,7 +62,7 @@ test('nearby distinct ranked shows stay anchored through redraws and rank change
   } finally {global.document=before;}
 });
 
-test('only ranked shows have names and a compact label opens its own later show',()=>{
+test('compact label opens its own show and expanded rows include unranked names',()=>{
   const {create,doc,selected}=ticketFixture();
   const pins=[create('film','14:00'),create('music','20:00')];
   const winners=new Map([['music',{rank:3,name:'Music'}]]);
@@ -75,13 +75,34 @@ test('only ranked shows have names and a compact label opens its own later show'
     pins[0].pill.firstElementChild.onclick({stopPropagation(){}});
     assert.deepEqual(selected,['music']);
     draw(16);
-    assert.equal(pins[0].pill.style.display,'none');
+    assert.equal(pins[0].pill.style.display,'');
     assert.equal(pins[1].pill.style.display,'');
     assert.equal(pins[1].pill.style.left,'calc(100% + 6px)');
     assert.equal(pins[1].el.style['--wu-map-emoji'],'24px');
     winners.clear();
     draw(16);
-    assert.ok(pins.every(pin=>pin.pill.style.display==='none'));
+    assert.ok(pins.every(pin=>pin.pill.style.display===''));
     assert.equal(pins[1].el.style['--wu-map-emoji'],'14px');
+  }finally{global.document=before;}
+});
+
+test('all three neighborhood titles stay visible to the right with one rank and a wrapped title',()=>{
+  const {create,doc}=ticketFixture();
+  const pins=[create('Pete Malinverni Trio','19:30'),create('Caelan Cardello Trio','21:00'),create('Solo Piano with Janice Friedman','23:55')];
+  pins[2].pill.offsetHeight=48;
+  const before=global.document;
+  try{
+    global.document=doc;
+    const winners=new Map([[pins[1].id,{rank:1,name:pins[1].id}]]);
+    for(const zoom of [14,15,20,12,16]){
+      layoutEventPins(pins,{getZoom:()=>zoom},'day',[],winners,()=>({prefix:'#1'}));
+      const shown=pins.filter(p=>p.el.style.display!=='none'&&p.pill.style.display!=='none');
+      assert.equal(shown.length,zoom<15?1:3);
+      if(zoom<15)continue;
+      assert.equal(shown.filter(p=>p.happeningRank).length,1);
+      assert.ok(shown.every(p=>p.pill.style.left==='calc(100% + 6px)'));
+      const ys=shown.map(p=>parseFloat(p.el.firstElementChild.style.translate.split(' ')[1]));
+      assert.ok(ys[2]-ys[1]>=44);
+    }
   }finally{global.document=before;}
 });

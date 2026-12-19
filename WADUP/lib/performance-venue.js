@@ -108,14 +108,14 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     strip=pin.showStrip=document.createElement('span');
     strip.className='wu-production-icons';
     strip.setAttribute('aria-hidden','true');
-    strip.style.cssText='position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);width:100%;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
+    strip.style.cssText='position:absolute;left:50%;bottom:calc(100% - .38em);transform:translateX(-50%);width:100%;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
   }
   if(!badges.length){
     strip.remove();
     return;
   }
   strip.style.fontSize=rank?'15px':'12px';
-  strip.style.minWidth=(1.15*badges.length+.65)+'em';
+  strip.style.minWidth=(1.15*badges.length)+'em';
   if(strip.parentNode!==target)target.appendChild(strip);
   const now=badges[0].now;
   let nextChange=Infinity;
@@ -128,7 +128,7 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     }
     if(node.textContent!==badge.icon)node.textContent=badge.icon;
     node.title=badge.name;
-    node.style.right=((badges.length-1-i)*1.15)+'em';
+    node.style.right=((badges.length-1-i)*1.15+.25)+'em';
     if(badge.end>now)nextChange=Math.min(nextChange,badge.end);
   });
   while(strip.children.length>badges.length)strip.lastElementChild.remove();
