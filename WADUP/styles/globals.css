@@ -4157,10 +4157,6 @@ html, body {
 }
 .wu-pin-wrapper [data-activity-position="emoji-corner"]::after { font-size: clamp(7px, .55em, 12px); }
 .wu-pin-wrapper .zoom-far [data-activity-position="corner"]::after { font-size: 10px; }
-.wu-pin-wrapper [data-badge-phase="upcoming"]::after {
-  filter: grayscale(65%);
-  opacity: .68;
-}
 /* Named pins use the upper-right of the label. Bare pins use the art. */
 .wu-production-icons, .wu-ticket-corner {
   position: absolute;
@@ -4219,10 +4215,6 @@ html, body {
   font-size: 9px;
   line-height: 1;
   pointer-events: none;
-}
-.wu-venue-pin [data-badge-phase="upcoming"] + .wu-discovery-label::after {
-  filter: grayscale(65%);
-  opacity: .68;
 }
 /* Both glyphs share the corner box. Only the flame scales and pulses. */
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
