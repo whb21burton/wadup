@@ -64,20 +64,23 @@ export function renderVenueBill(rows,day,account,now=new Date()){
     const shows=eventPerformancesOnDay(pin.event,day,now);
     if(!shows.length)return '';
     const icon=pin.category?productionIcon(pin):pin.icon;
+    const notes=[];
     const times=shows.map(show=>{
       const {time,href,label,tracked,extra}=ticketDetails(show,account);
       if(tracked)affiliate=true;
       if(show.sampleSlot)sample=true;
+      if(extra)notes.push(`<div class="tm-showtime-details">${escapeHtml(time+' · '+extra)}</div>`);
       const action=href
         ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer${tracked?' sponsored':''}" aria-label="${escapeHtml(label)} for ${escapeHtml(time)}" class="tm-ticket-action">${escapeHtml(label)} →</a>`
         : `<span class="tm-ticket-status">${escapeHtml(sampleLabel(show.sampleSlot)||'Tickets unavailable')}</span>`;
       return `<div class="tm-showtime">
         <div class="tm-showtime-row"><strong>${escapeHtml(time)}</strong>${action}</div>
-        ${show.price||extra?`<div class="tm-showtime-details">${escapeHtml([show.price,extra].filter(Boolean).join(' · '))}</div>`:''}
+        ${show.price?`<div class="tm-showtime-details">${escapeHtml(show.price)}</div>`:''}
       </div>`;
     }).join('');
     return `<div class="tm-production">
-      <div class="tm-production-name">${escapeHtml(icon)} ${escapeHtml(pin.event.name)}</div>${times}</div>`;
+      <div class="tm-production-name">${escapeHtml(icon)} ${escapeHtml(pin.event.name)}</div>${times}
+      ${notes.length?`<div class="tm-production-notes">${notes.join('')}</div>`:''}</div>`;
   }).join('');
   return `<div class="gm-iw tm-event-popup">
     <div class="popup-name">${escapeHtml(venue)}</div>

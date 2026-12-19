@@ -89,6 +89,19 @@ test('compact popup uses one bounded scroller and natural-height ticket rows',()
   assert.match(css,/\.tm-event-popup \.tm-showtime-row\s*\{[^}]*display: flex;[^}]*height: auto;[^}]*justify-content: space-between;/s);
 });
 
+test('lengthy admission details follow all ticket rows instead of separating them',()=>{
+ const showings=['19:00','21:15'].map((timeStr,i)=>({
+  dateStr:day,timeStr,lat:35.04,lng:-85.30,
+  officialUrl:'https://www.eventim.us/comedy/'+i,
+  program:{linkKind:'tickets',doors:i?'20:55':'18:00',terms:'Ages 18 and up. Food or drink minimum applies.'}
+ }));
+ const html=renderEventPopup({venueName:'Comedy Catch',name:'Comedy show',showings},day,'😂','',new Date('2026-12-18T17:00:00Z'));
+ assert.equal(html.match(/class="tm-ticket-action"/g).length,2);
+ assert.ok(html.lastIndexOf('class="tm-showtime-row"') < html.indexOf('class="tm-production-notes"'));
+ assert.match(html,/7:00 PM · Doors 6:00 PM.*9:15 PM · Doors 8:55 PM/s);
+ assert.match(html,/Ages 18 and up/);
+});
+
 import {productionBadges,paintVenue,tickProductions} from '../lib/performance-venue.js';
 test('two different shows coexist, a repeat stays single and keeps its slot',()=>{
  const a=production('Hamilton','🎭','Musical','14:00','19:00');

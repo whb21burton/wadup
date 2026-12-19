@@ -1376,6 +1376,7 @@ html, body {
   font: 11px/1.25 system-ui, sans-serif;
   padding-bottom: 3px;
 }
+.tm-event-popup .tm-production-notes { margin-top: 4px; }
 .tm-event-popup .tm-event-meta {
   display: block;
   font: 11px/1.25 system-ui, sans-serif;
