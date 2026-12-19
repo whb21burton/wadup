@@ -45,11 +45,11 @@ export function homeHappenings(events, activeOffers, date, local) {
 }
 
 export function happeningIsLive(row, local) {
-  if (!local || !row.end_time) return false;
+  if (!local || !row.start_time || !row.end_time) return false;
   const now = local.date + 'T' + local.time;
   const start = row.start_time.replace(' ', 'T').slice(0, 16);
   const end = row.end_time.replace(' ', 'T').slice(0, 16);
-  return wallTime.test(end) && start <= now && now < end;
+  return wallTime.test(start) && wallTime.test(end) && start <= now && now < end;
 }
 
 export function homeHappeningEmoji(event, venueEmoji, indicator) {

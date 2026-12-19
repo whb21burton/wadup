@@ -920,3 +920,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## December 19 — What's Happenin
 - Reuse the mobile date-sheet control in all categories with WADUP blue styling. Filter by map area, selected day, category and filters. Include individual showtimes, verified brunches and happy hours where applicable. Preserve homepage exclusions and map rankings.
 - Local checks cover the JSX parse, schedule eligibility, combined filters, chronological order and existing event tests. Physical phone review outstanding.
+
+## December 19 — Restaurant schedule crash
+- Reproduced a null start time exception in happeningIsLive with DEV calendar data. Preserve end-only brunch rows without marking them live. Added coverage for Restaurants and Bars including expiration at the reported end.
+- 46 local tests passed. Seven-day calendar replay passed across five views at two times per day. Physical device confirmation pending.

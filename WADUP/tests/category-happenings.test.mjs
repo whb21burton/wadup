@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {categoryHappenings,compareHappeningTimes,homeHappenings} from '../lib/home-happenings.js';
+import {categoryHappenings,compareHappeningTimes,happeningIsLive,homeHappenings} from '../lib/home-happenings.js';
 
 const date='2026-12-19', local={date,time:'11:00'};
 const row=(type,start,end)=>({event_type:type,title:type,start_time:date+'T'+start,end_time:date+'T'+end});
@@ -29,4 +29,16 @@ test('sort by start time even for concurrent shows, then untimed entries',()=>{
   const items=[{name:'TBD',start:null},{name:'Late',start:2,live:true,end:3},
     {name:'Early',start:1,live:true,end:4}];
   assert.deepEqual(items.sort(compareHappeningTimes).map(x=>x.name),['Early','Late','TBD']);
+});
+
+test('end-only brunch renders without claiming it is live in Restaurants and Bars',()=>{
+  for(const category of ['restaurant','bars']){
+    const until={...brunch,start_time:null};
+    const feedAt=clock=>categoryHappenings([],[],[until],{category},date,clock);
+    const items=feedAt(local);
+    assert.deepEqual(items,[until]);
+    assert.equal(happeningIsLive(items[0],local),false);
+    assert.equal(happeningIsLive(brunch,local),true);
+    assert.deepEqual(feedAt({date,time:'13:00'}),[]);
+  }
 });
