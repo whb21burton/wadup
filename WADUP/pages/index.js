@@ -16,7 +16,7 @@ import {selectBadge,tickBadges,popupActivityText} from '../lib/activity-progress
 import {applyActivityIndicator,hotDealsEnabled} from '../lib/hot-deals';
 import {businessVenueClock} from '../lib/business-dashboard';
 import {markerActivityKinds,ordinaryMapEmoji,venueIndicator} from '../lib/event-icons';
-import {activeOffersOnDay,homeHappenings,happeningIsLive,homeHappeningEmoji,matchesHappyHourDate} from '../lib/home-happenings';
+import {activeOffersOnDay,categoryHappenings,compareHappeningTimes,homeHappenings,happeningIsLive,homeHappeningEmoji,matchesHappyHourDate} from '../lib/home-happenings';
 import {calendarEvents,importedCorrectionsEnabled} from '../lib/imported-calendar';
 import {businessDevelopmentEnabled} from '../lib/business-development';
 import { Fragment, useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -3334,63 +3334,67 @@ export default function WadUp() {
   // A venue's ordinary listing never qualifies without a scheduled venue_events row.
   const wadupItems = useMemo(() => {
     const now = feedNow;
-    const today = localIsoDate(new Date(now));
+    if (!activeDate) return [];
+    const home = activeChip === 'wadup';
+    const events = activeChip === 'events';
     const map = mapObj.current;
     const bounds = map?.getBounds?.();
-    const inside = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
+    const inside = (lat, lng) => lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
       (!bounds || bounds.contains(new window.google.maps.LatLng(Number(lat), Number(lng))));
     const items = [];
-    for (const ev of tmEventsRef.current) {
-      if (ev.dateStr !== activeDate || !inside(ev.lat, ev.lng)) continue;
-      if (ev.program) {
-        for (const show of eventPerformancesOnDay(ev,activeDate,new Date(now))) {
-          const at = time => new Date(activeDate+'T'+time.slice(0,5)+':00').getTime();
-          items.push({id:show.id,name:show.name,venue:show.venueName,lat:show.lat,lng:show.lng,
-            start:at(show.timeStr),end:show.program.end ? at(show.program.end) : null,
-            icon:specificEventEmoji(show),url:show.officialUrl,live:programStatus(show,activeDate,new Date(now)).live});
-        }
-        continue;
-      }
-      for (const show of eventPerformancesOnDay(ev, activeDate, new Date(now))) {
-        const normalized = normalizeTimeStr(show.timeStr);
-        const start = normalized ? new Date(activeDate + 'T' + normalized + ':00').getTime() : null;
-        items.push({ id: show.id, name: show.name, venue: show.venueName || show.city || show.address,
-          lat: show.lat, lng: show.lng, start, end:null, icon:specificEventEmoji(show),
-          url:show.url || show.officialUrl, live:isTMEventLiveNow(show) });
-      }
-    }
     const instant=new Date(now);
+    const linkedVenues = new Set();
     for (const venue of venuesRef.current) {
       if (!venue.live || venue.is_hidden || venue.is_private || venue.regional_excluded || !inside(venue.lat,venue.lng)) continue;
+      if (venue._discoveryReview || (!home && !venueMatchesChip(activeChip,venue,events ? [] : activeSubcategory))) continue;
+      if (!home && !events && !selection.schedule.music && !selection.schedule.happyHour) {
+        linkedVenues.add(venue.id);
+      }
       const local=businessVenueClock(venue,instant);
-      for (const ev of happeningsForVenue(venue,activeDate,instant)) {
-        const start = new Date(ev.start_time.replace(' ', 'T')).getTime();
+      const rows = categoryHappenings(happeningsForVenue(venue,activeDate,instant),
+        happyHoursRef.current.get(venue.id) || [], brunchesRef.current.get(venue.id) || [],
+        selection,activeDate,local,verifiedMusicByVenue.current.get(venue.id));
+      for (const ev of rows) {
+        if (events && !matchesEventSubcategories({...ev,name:ev.title || venue.name},activeSubcategory)) continue;
+        const start = ev.start_time ? new Date(ev.start_time.replace(' ', 'T')).getTime() : null;
         const end = ev.end_time ? new Date(ev.end_time.replace(' ', 'T')).getTime() : null;
         const performerLive=liveOccurrenceState(liveRows,ev.series_id,ev.originalDate);
-        items.push({ id: 'venue_' + venue.id + '_' + ev.start_time + '_' + ev.title,
+        items.push({ id: JSON.stringify([venue.id,ev.event_type,ev.start_time,ev.title]),
           name:ev.title || EVENT_TYPE_LABEL[ev.event_type] || 'Special Event',venue:venue.name,
           lat:venue.lat,lng:venue.lng,start,end,icon:dragRacing(ev)?'🏎️':getEventIcon(ev.event_type,'🎉'),url:ev.ticket_url,
           performerLive,live:Boolean(performerLive) || !ev.member && happeningIsLive(ev,local) });
       }
     }
-    return items.sort((a, b) => Number(b.live) - Number(a.live) ||
-      (a.live && b.live ? (a.end ?? Infinity) - (b.end ?? Infinity) : (a.start ?? Infinity) - (b.start ?? Infinity)) ||
-      a.name.localeCompare(b.name));
-  }, [activeDate, feedRevision, feedNow, userPos, mapReady,liveRows]);
+    // A group can span multiple dates. Check each performance, never just the first date.
+    for (const group of tmEventsRef.current) {
+      if (!home && !events && !linkedVenues.size) break;
+      for (const show of eventPerformancesOnDay(group,activeDate,instant)) {
+        if (!inside(show.lat,show.lng) || !isTMEventVisibleForDay(show,activeDate)) continue;
+        if (!home && !events && !linkedVenues.has(show.venueId) &&
+            !linkedVenues.has(eventPresenceVenueId(show,venuesRef.current))) continue;
+        if (events && !matchesEventSubcategories(show,activeSubcategory)) continue;
+        const time = normalizeTimeStr(show.timeStr);
+        const start = time ? new Date(activeDate+'T'+time+':00').getTime() : null;
+        items.push({id:show.id,name:show.name,venue:show.venueName || show.city || show.address,
+          lat:show.lat,lng:show.lng,start,icon:specificEventEmoji(show),
+          live:show.program ? programStatus(show,activeDate,instant).live : isTMEventLiveNow(show)});
+      }
+    }
+    return items.sort(compareHappeningTimes);
+  }, [activeDate, feedRevision, feedNow, userPos, mapReady,liveRows,selection]);
 
   const mobileCategory=CATEGORY_CHIPS.find(category=>category.id===mobileDropdown);
-  const mobileHasHappenings=activeChip==='wadup' && wadupItems.length>0;
+  const mobileHasHappenings=activeChip!=='wadup' || wadupItems.length>0;
   useEffect(()=>{if(!mobileHasHappenings)setSheetExpanded(false);},[mobileHasHappenings]);
-  const mobileHappeningsTitle=!activeDate || activeDate===days[0]?.iso ? 'Happening today' :
-    'Happening '+new Date(activeDate+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const mobileHappeningsTitle="What's Happenin";
 
   const renderWadupFeed = (mobile = false) => (
     <div className="wadup-feed" style={{ padding: '10px 16px 22px' }}>
       {!mobile&&<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <strong style={{ color: '#fff', fontSize: 15 }}>{!activeDate || activeDate === days[0]?.iso ? 'HAPPENING TODAY' : 'HAPPENING ' + activeDate}</strong>
+        <strong style={{ color: '#fff', fontSize: 15 }}>{mobileHappeningsTitle}</strong>
         <span style={{ color: '#999', fontSize: 12 }}>{wadupItems.length} EVENTS</span>
       </div>}
-      {wadupItems.length === 0 && <div className="t-empty">No scheduled happenings in this area for this day.</div>}
+      {wadupItems.length === 0 && <div className="t-empty" style={mobile ? {color:"#344655"} : undefined}>No scheduled happenings in this area for this day.</div>}
       {wadupItems.map(item => (
         <button type="button" key={item.id} onClick={() => { if (mobile) setSheetExpanded(false); flyTo(Number(item.lng), Number(item.lat)); }}
           style={{ display: 'flex', width: '100%', gap: 12, alignItems: 'center', textAlign: 'left', padding: '12px 10px', marginBottom: 8, background: '#151b27', border: '1px solid #2b3444', borderRadius: 12, color: '#fff', cursor: 'pointer' }}>
@@ -3398,7 +3402,7 @@ export default function WadUp() {
           <span style={{ flex: 1, minWidth: 0 }}>
             <strong style={{ display: 'block', fontSize: 14 }}>{item.name}</strong>
             <span style={{ display: 'block', fontSize: 12, color: '#aeb6c3', marginTop: 4 }}>
-              {item.venue}{item.start != null ? ' · ' + new Date(item.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ' · Time TBD'}
+              {item.venue}{item.start != null ? ' · ' + new Date(item.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : item.end ? ' · Until ' + new Date(item.end).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : ' · Time TBD'}
             </span>
             {item.live && <span style={{ display: 'inline-block', color: '#75e7a2', fontSize: 11, fontWeight: 700, marginTop: 4 }}>● {item.performerLive?performerLiveLabel(item.performerLive):'LIVE NOW'}</span>}
           </span>
@@ -3778,7 +3782,7 @@ export default function WadUp() {
                     <strong>{mobileHappeningsTitle}</strong>
                     <button type="button" className="mobile-popover-close" aria-label="Close happenings" onClick={()=>setSheetExpanded(false)}>✕</button>
                   </div>
-                  <div className="mobile-happenings-scroll">{renderWadupFeed(true)}</div>
+                  <div key={activeChip+activeDate} className="mobile-happenings-scroll">{renderWadupFeed(true)}</div>
                 </section>}
                 <button type="button" ref={happeningsToggle} className="chip mobile-happenings-toggle" aria-expanded={sheetExpanded}
                   aria-controls={sheetExpanded?'mobile-happenings':undefined} onClick={()=>{setMobileDropdown(null);setSheetExpanded(open=>!open);}}

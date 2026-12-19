@@ -58,3 +58,34 @@ export function homeHappeningEmoji(event, venueEmoji, indicator) {
   return indicator === 'deal' || markerActivityKinds.has(indicator)
     ? venueEmoji : getEventIcon(event?.event_type, '🎉');
 }
+
+// The date sheet can show verified schedules that are intentionally absent from home pins.
+export function categoryHappenings(rows, hours, brunches, selection, date, local, music = []) {
+  const {category, schedule = {}} = selection;
+  if (category === 'wadup') return rows;
+  if (category === 'events') return rows.filter(row => !row.active_offer);
+  const combined = [...rows];
+  if (category === 'restaurant' || category === 'bars') {
+    for (const row of [...hours, ...brunches]) {
+      const end = row.end_time?.replace(' ', 'T').slice(0,16);
+      const untilOnly = row.event_type === 'brunch' && !row.start_time && wallTime.test(end || '') &&
+        end.slice(0,10) === date && (!local || local.date !== date || end.slice(11) > local.time) &&
+        !row.canceled && !row.cancelled && !['canceled','cancelled'].includes(row.status);
+      if (!untilOnly && !selectedDayHappening(row,date,local)) continue;
+      if (!combined.some(other => other.event_type === row.event_type &&
+        other.start_time?.slice(11,16) === row.start_time?.slice(11,16) &&
+        (other.active_offer || other.title === row.title))) combined.push(row);
+    }
+  }
+  if (!schedule.music && !schedule.happyHour) return combined;
+  return combined.filter(row =>
+    (schedule.happyHour && row.event_type === 'happy_hour') ||
+    (schedule.music && row.event_type === 'live_music' && (row.verified_music === true ||
+      music.some(show => show.verified_music === true && show.title === row.title &&
+        show.start_time.replace(' ','T').slice(0,16) === row.start_time.replace(' ','T').slice(0,16)))));
+}
+
+export function compareHappeningTimes(a,b) {
+  return (a.start ?? Infinity) - (b.start ?? Infinity) ||
+    a.name.localeCompare(b.name) || (a.venue || '').localeCompare(b.venue || '');
+}

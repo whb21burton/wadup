@@ -1889,7 +1889,12 @@ html, body {
   .mobile-popover-close { min-width: 34px; min-height: 32px; background: none; border: 0; color: inherit; cursor: pointer; }
   .mobile-subcategory-list, .mobile-happenings-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .mobile-subcategory-list { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; padding: 0 12px 12px; }
-  .mobile-happenings-toggle { display: flex; align-items: center; gap: 8px; margin: 0 auto; min-height: 30px; }
+  .chip.mobile-happenings-toggle {
+    display: flex; align-items: center; gap: 8px; margin: 0 auto; min-height: 30px;
+    background: radial-gradient(ellipse at 50% 100%, #055b70, #00101b 80%);
+    color: #e9ffff; text-shadow: 0 0 7px #3ef5ff, 0 0 22px #00c7f2;
+    text-transform: none; font-size: .82rem;
+  }
   .mobile-happenings .mobile-popover-header, .mobile-happenings-toggle { touch-action: none; }
   .right-sidebar { width: 100vw; border-left: none; }
   .install-modal { max-height: calc(100dvh - 34px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }

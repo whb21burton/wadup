@@ -916,3 +916,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## 2026-12-18 — Compact paid ticket disclosure
 - Remove the long commission sentence from event popups and the DEV ticket catalog. Identify actual tracked destinations using one shared helper; display the short “Paid link” disclosure on the corresponding ticket button/catalog link/Discover event card only, keep sponsored link metadata, and preserve direct links, showtimes, scroll dimensions, affiliation and revenue. No marker or ranking changes.
 - Scanned all 197 client, API and public JS/HTML/JSON source files in the relevant directories; the long wording was present only in the popup and ticket catalog. 41 targeted tests passed including mixed paid/direct/unavailable rows and exact link association. Provider-free Chromium at 320px, 390px and 1280px verified both tracked buttons, aligned rows, natural height and no horizontal overflow. Previous DEV dpl_G3UuJphqqyEnm6FHCQWA6JXttpBe (10823ba).
+
+## December 19 — What's Happenin
+- Reuse the mobile date-sheet control in all categories with WADUP blue styling. Filter by map area, selected day, category and filters. Include individual showtimes, verified brunches and happy hours where applicable. Preserve homepage exclusions and map rankings.
+- Local checks cover the JSX parse, schedule eligibility, combined filters, chronological order and existing event tests. Physical phone review outstanding.
