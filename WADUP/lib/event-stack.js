@@ -151,7 +151,7 @@ export function venuePlacements(pins,day) {
 function staggerStages(items){
  const columns=new Map();
  for(const item of items){
-  if(!item.column)continue;
+  if(!item.column||item.column.length>4)continue;
   if(!columns.has(item.column))columns.set(item.column,[]);
   const height=item.pill.style.display==='none'?0:item.pill.offsetHeight||32;
   columns.get(item.column).push({...item,height:height+64});
@@ -226,7 +226,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   }
   return {pill,tail,glyph,stacked,root,column};
  });
- staggerStages(items);
+ if(neighborhood)staggerStages(items);
  if(rankings)return;
  const occupied=[];
  for(const {el} of venues){

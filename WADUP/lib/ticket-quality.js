@@ -1,3 +1,4 @@
+import {resolveTicketLocations} from './ticket-locations.js';
 // Structural validation only; never request ticket pages during map rendering.
 const rejectedEventIds = new Set(['Z7r9jZ1A7Pv4y','Z7r9jZ1A70gug']);
 const ticketHosts = new Set(['www.ticketmaster.com','ticketmaster.com','www.ticketmaster.ca','ticketmaster.ca','www.livenation.com','livenation.com','www.ticketweb.com','ticketweb.com','www.ticketweb.ca','ticketweb.ca','www.universe.com','universe.com','www.etix.com','www.axs.com','seatgeek.com','www.gofevo.com']);
@@ -73,6 +74,7 @@ export function preferredTicketRecord(a,b) {
   return score(b)>score(a) ? b : a;
 }
 export function suppressTicketDuplicates(rows) {
+  rows=resolveTicketLocations(rows,row=>ticketStatus(row)!=="dead" && ticketQuality(row.url)>0);
   const groups = new Map();
   const knownReplacement = new Map([
     ['Z7r9jZ1A7Pv4y','rZ7HnEZ1Afr3OS'],
