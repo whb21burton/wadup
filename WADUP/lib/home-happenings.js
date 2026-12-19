@@ -88,6 +88,9 @@ export function categoryHappenings(rows, hours, brunches, selection, date, local
   return combined.filter(row => {
     if (row.event_type === 'happy_hour') return schedule.happyHour;
     if (row.event_type === 'live_music') {
+      // Published venue-calendar shows already qualify for the music badge.
+      // The separate verified_music flag belongs to the recurring schedule feed.
+      if (schedule.entertainment && row.fromVenueCalendar === true) return true;
       return (schedule.entertainment || schedule.music) && (row.verified_music === true ||
         music.some(show => show.verified_music === true && show.title === row.title &&
           show.start_time?.replace(' ','T').slice(0,16) === row.start_time?.replace(' ','T').slice(0,16)));

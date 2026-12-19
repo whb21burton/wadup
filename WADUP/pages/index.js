@@ -2550,7 +2550,7 @@ export default function WadUp() {
       verifiedMusic.get(event.venue_id).push(event);
     }
     verifiedMusicByVenue.current=verifiedMusic;
-    const originalRows = (eventRows || []).filter(visibleEvent);
+    const originalRows = (eventRows || []).filter(visibleEvent).map(row => ({...row, fromVenueCalendar:true}));
     const venueKey = event => JSON.stringify([event.venue_id,event.start_time?.replace(' ','T').slice(0,16),event.member||null,
       event.title?.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()]);
     const times = new Set(originalRows.map(venueKey));

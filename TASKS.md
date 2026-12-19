@@ -928,3 +928,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## December 19 — Entertainment star
 - Replaced the restaurant and nightlife music toggle with an outlined gold star. The map and What's Happenin include scheduled activities, verified music and matched performances. The clock stays independent. Combining filters shows either match. Map emoji and rank rules are unchanged.
 - Local JSX parse and 56 tests passed. Seven-day DEV calendar replay with fixture venue categories matched map and sheet venue sets in 28 checks (star and star plus clock). Physical device review pending.
+
+## December 19 — Star and venue calendar music
+- Reproduced the omitted Jessamyn Rains show at Puckett's. Use the existing visible venue calendar as an additional source of star eligibility without changing recurring music verification.
+- 57 tests passed. Replayed four DEV venue-calendar music entries with stored category assignments and separate schedule fixtures. The map and sheet included the appropriate shows. Device review pending.

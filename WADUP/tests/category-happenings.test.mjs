@@ -75,3 +75,19 @@ test('star preserves activity identity and unions with the clock without duplica
   assert.equal(result[1]._music,music);
   assert.deepEqual(filter({entertainment:true,happyHour:true}).map(v=>v.id),['trivia','music','both','hour']);
 });
+
+test("Puckett's calendar music stays visible under the star without a recurring schedule flag",()=>{
+  const show={...row('live_music','19:30','21:00'),title:'Jessamyn Rains',fromVenueCalendar:true};
+  for(const category of ['restaurant','bars']){
+    const filter=(event,day,clock,schedule={entertainment:true})=>
+      categoryHappenings(homeHappenings([event],[],day,clock),[],[],{category,schedule},day,clock);
+    assert.deepEqual(filter(show,date,local),[show]);
+    assert.deepEqual(filter(show,date,{date,time:'20:00'}),[show]);
+    assert.deepEqual(filter(show,date,{date,time:'21:00'}),[]);
+    assert.deepEqual(filter(show,'2026-12-20',local),[]);
+    assert.deepEqual(filter({...show,canceled:true},date,local),[]);
+    assert.deepEqual(filter(show,date,local,{happyHour:true}),[]);
+    assert.deepEqual(filter(show,date,local,{entertainment:true,happyHour:true}),[show]);
+    assert.deepEqual(filter({...show,fromVenueCalendar:false},date,local),[]);
+  }
+});
