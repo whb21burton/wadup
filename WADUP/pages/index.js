@@ -996,10 +996,8 @@ export default function WadUp() {
         activeOffersOnDay(activeOffersRef.current.get(v.id) || [],dayIso,businessVenueClock(v,clockNow))
           .some(offer => offer.kind === 'happy_hour'),
       v => entertainmentIds.has(v.id));
-    // Preserve the original category ranks when only the entertainment filter is on.
-    const entertainmentOnly = schedule.entertainment && !schedule.happyHour;
-    const rankPool = entertainmentOnly ? categoryVenues : eligible;
-    const visibleVenues = rankPool.filter(v =>
+    // Only matches on this date and in these bounds compete for the five labels.
+    const visibleVenues = eligible.filter(v =>
       v.lat != null && v.lng != null && bounds && bounds.contains(new window.google.maps.LatLng(v.lat, v.lng))
     );
     const activityFilters = chip==='activities' ? subcategories : [];
@@ -1062,8 +1060,10 @@ export default function WadUp() {
         .sort((a, b) => selected[0] === 'wadup' ? String(a._todayEvent?.start_time || '').localeCompare(String(b._todayEvent?.start_time || '')) : (a.event_rank ?? 999) - (b.event_rank ?? 999));
       ranked = [...live, ...upcoming].map((v, i) => ({ ...v, _areaRank: i + 1 }));
     } else if (experienceRanked) {
-      ranked = rankExperiences(inViewport,experienceScope).map(v=>({
+      ranked = rankExperiences(inViewport,experienceScope).map((v,index)=>({
         ...v,_experienceScore:v.experienceScores?.[experienceScope]?.score??null,
+        // Keep the existing experience ordering without inventing missing scores.
+        _areaRank:subcategories.length || schedule.entertainment || schedule.happyHour ? index+1 : v._areaRank,
       }));
     } else if (profileDevelopmentEnabled && expertRanksRef.current && chip==='restaurant') {
       const ranks = expertRanksRef.current;
@@ -1075,10 +1075,6 @@ export default function WadUp() {
         .map((v, i) => ({ ...v, _areaRank: i + 1 }));
     }
 
-    if (entertainmentOnly) {
-      ranked = ranked.filter(v => entertainmentIds.has(v.id)).map(v =>
-        musicStatus.has(v.id) ? {...v,_music:musicStatus.get(v.id)} : v);
-    }
     const viewportIds = new Set(ranked.map(venue => venue.id));
     for (const venue of reviewVenues) viewportIds.add(venue.id);
     // Keep detached markers cached while the padded viewport owns their rows.
@@ -1091,7 +1087,7 @@ export default function WadUp() {
     }
     for(const venue of ranked){
       const previous=pinRegistry.current.get(venue.id);
-      if(keepSelected&&selectedId===venue.id&&previous && !rankMode && !previous.happeningMode){
+      if(keepSelected&&selectedId===venue.id&&previous && previous.rank===venue._areaRank && !rankMode && !previous.happeningMode){
         if(refreshAdornments)applyVenueAdornments(previous.el,venue);
         continue;
       }
@@ -1130,13 +1126,14 @@ export default function WadUp() {
           })
           .map(ev => ({ ...ev, _type: 'tm' }));
 
+    // Filter changes can reuse every surviving overlay. Refresh density even then.
+    queueMapLabelLayout(map);
     if(rankMode) {
       const leaders=[...ranked.map(v=>({...v,_type:'venue'})),...tmInBounds]
         .filter(item=>winners.has(item.id))
         .map(item=>({...item,_areaRank:winners.get(item.id).rank,name:winners.get(item.id).name}))
         .sort((a,b)=>a._areaRank-b._areaRank);
       setTopRanked(leaders);
-      queueMapLabelLayout(map);
       return;
     }
     let combined;
@@ -1153,8 +1150,7 @@ export default function WadUp() {
     } else if (experienceRanked) {
       combined = ranked.map(v => ({...v,_type:'venue',_experienceScore:v.experienceScores?.[experienceScope]?.score}));
     } else {
-      combined = [...ranked.map(v => ({ ...v, _type: 'venue' })), ...tmInBounds]
-        .map((item, i) => entertainmentOnly ? item : ({ ...item, _areaRank: i + 1 }));
+      combined = ranked.map(v => ({ ...v, _type: 'venue' })).filter(v=>v._areaRank!=null).sort((a,b)=>a._areaRank-b._areaRank);
     }
     // The WADUP opening view has no ranking; legacy ranking state is only used by other features.
     if (chip !== 'wadup') {
@@ -1451,7 +1447,7 @@ export default function WadUp() {
     const day = activeDateRef.current || todayIsoStr();
     const event = v._happeningMode || selectionRef.current.category === 'wadup' ? v._todayEvent : getVenueEventForDay(v.id, day);
     const { _areaRank, _todayEvent, _isLive, ...venue } = v;
-    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), selectionRef.current.category, day, event,
+    const signature = JSON.stringify([venue, Math.min(areaRank ?? 0, MAP_RANK_LIMIT + 1), selectionRef.current.category, selectionRef.current.subcategories, day, event,
       isEventLive(event), adminRoleRef.current, sessionRef.current?.user?.id, trendingVenueIds.current.has(v.id),
       bestRatedVenueIds.current.has(v.id), eventVenueIdsTodayRef.current.has(v.id), map?.getZoom(), activityForVenue(v.id,v._todayEvent),selectionRef.current.category==='bars'?nightlifeMapEmoji(v):null]);
     const previous = pinRegistry.current.get(v.id);
@@ -1545,7 +1541,7 @@ export default function WadUp() {
       homeHappeningEmoji(todayEvent,markerEmoji,indicator)) :
       !v._discoveryReview && isParkPin ? '🌳' : null;
     const activity = indicator !== 'happy_hour' && indicator !== 'exceptional_happy_hour' ? indicator : null;
-    const tier = specialIcon && !v._happeningMode ? null : getVenueTier(areaRank);
+    const tier = specialIcon && !v._happeningMode && !activityView && !premium ? null : getVenueTier(areaRank);
     const happeningEmoji=v._happeningMode ? specialIcon || (indicator ? markerEmoji : specificEventEmoji(todayEvent)) : null;
     const rankStyle = tier === 'ranked' ? getRankStyle(areaRank) : null;
 
@@ -3132,12 +3128,7 @@ export default function WadUp() {
     const groupSelected=group&&group.subcategories.every(item=>previous.includes(item.id));
     const next = groupSelected ? [subcatId] :
       previous.includes(subcatId) ? previous.filter(id => id !== subcatId) : [...previous, subcatId];
-    if (selectionRef.current.category !== catId) {
-      selectCategory(catId,false,{subcategories:next});
-    } else {
-      applySelection(catId,{subcategories:next});
-      filterPins();
-    }
+    selectCategory(catId,false,{subcategories:next});
   };
 
   const showExpertRanks = places => {
@@ -3148,7 +3139,7 @@ export default function WadUp() {
       setMobileRatersOpen(false);
       setRightSidebarOpen(false);
     }
-    applySelection('restaurant',{subcategories:[]});
+    applySelection('restaurant',{subcategories:[],schedule:{}});
     setOpenDropdown(null);
     const first = places.find(place=>place.lat!=null && place.lng!=null);
     if (first) mapObj.current?.panTo({lat:Number(first.lat),lng:Number(first.lng)});
