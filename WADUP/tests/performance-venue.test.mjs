@@ -104,8 +104,8 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
      pill.style.display=rank?'':'none';
      paintVenue(a.pin,[a,b],day,glyph,pill,rank,at('18:30'));
      const strip=a.pin.showStrip;
-     assert.equal(strip.parentNode,glyph.firstElementChild);
-     assert.ok(strip.style.cssText.includes('left:calc(100% + 1px)'));
+     assert.equal(strip.parentNode,rank?pill:glyph.firstElementChild);
+     assert.equal(strip.className,'wu-production-icons');
      const [play,music]=strip.children;
      assert.match(music.style.cssText,/opacity:1;filter:none/);
      assert.equal(music.textContent,'🎵');
@@ -120,5 +120,32 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
      }
      assert.equal(tickProductions(root,at('21:00')),true);
    }
+ }finally{global.document=before;}
+});
+
+test('stadium soccer badge follows the visible name through rank changes',()=>{
+ const before=global.document;
+ const element=()=>({style:{},dataset:{},children:[],setAttribute(){},
+  appendChild(child){
+   if(child.parentNode)child.parentNode.children=child.parentNode.children.filter(x=>x!==child);
+   this.children.push(child);child.parentNode=this;
+  },
+  replaceChildren(child){this.firstElementChild=child;this.appendChild(child);}
+ });
+ global.document={createElement:element};
+ try{
+  const row=production('MLS Cup','⚽','Soccer','19:30');
+  Object.assign(row.pin,{category:'Sports',el:element()});
+  Object.assign(row.pin.event,{venueName:'Bank of America Stadium',lat:35.225,lng:-80.853});
+  const glyph=element(),pill=element();
+  for(const [shown,rank] of [[true,1],[false,null],[true,null],[false,null],[true,1]]){
+   pill.style.display=shown?'':'none';
+   paintVenue(row.pin,[row],day,glyph,pill,rank,Date.parse(day+'T20:00:00Z'));
+   const art=glyph.firstElementChild;
+   assert.equal(art.textContent,'🏟️');
+   assert.equal(row.pin.showStrip.children[0].textContent,'⚽');
+   assert.equal(row.pin.showStrip.parentNode,shown?pill:art);
+   assert.equal(pill.children.length+art.children.length,1);
+  }
  }finally{global.document=before;}
 });

@@ -102,20 +102,20 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     pin.clockMinute=minute;
   }
   const badges=productionBadges(rows,day,pin.localClock);
-  const target=art;
+  const target=pill.style.display==='none'?art:pill;
   let strip=pin.showStrip;
   if(!strip){
     strip=pin.showStrip=document.createElement('span');
     strip.className='wu-production-icons';
     strip.setAttribute('aria-hidden','true');
-    strip.style.cssText='position:absolute;left:calc(100% + 1px);top:0;display:flex;gap:.15em;width:max-content;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
+    strip.style.cssText='position:absolute;display:flex;gap:.15em;width:max-content;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
   }
   if(!badges.length){
     strip.remove();
     return;
   }
   strip.style.fontSize=rank?'15px':'12px';
-  strip.style.transform=pill.style.display==='none'?'translateY(-45%)':'none';
+
   if(strip.parentNode!==target)target.appendChild(strip);
   const now=badges[0].now;
   let nextChange=Infinity;

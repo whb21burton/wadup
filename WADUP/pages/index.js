@@ -821,6 +821,8 @@ export default function WadUp() {
   function applyVenueAdornments(marker,venue) {
     const badge=badgeForVenue(venue.id,venue._todayEvent);
     applyActivityIndicator(marker,badge?.kind,selectionRef.current.category==='wadup',badge);
+    const discovery=marker.querySelector('.wu-discovery-label');
+    if(discovery)discovery.dataset.cornerGlyph=marker.querySelector('[data-activity-position="emoji-corner"]')?.dataset.activityGlyph||'';
     const map=mapObj.current;
     if(map?.__wadupSelectedVenueId===venue.id && !['events','wadup'].includes(selectionRef.current.category)){
       const line=map.getDiv()?.querySelector('[data-popup-activity]');
@@ -1535,7 +1537,9 @@ export default function WadUp() {
       contentEl.appendChild(dot);
       const name=document.createElement('span');
       name.className='wu-discovery-label';
-      name.textContent=v.name;
+      const title=document.createElement('span');
+      title.textContent=v.name;
+      name.appendChild(title);
       contentEl.appendChild(name);
     } else {
       contentEl.className = `wu-pin ${zoomClass}`;

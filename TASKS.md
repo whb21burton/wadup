@@ -889,3 +889,8 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - Checked the DEV feed for Punch Line Philly and The Fillmore Philadelphia. Separate addresses project about six metres apart. Kept identities and tickets separate and grouped only for map presentation. Nearby standalone listings within 12 m and colliding on screen share a count below zoom 15 and individually labeled rows at 15+. Matching street addresses tolerate up to 50 m of coordinate variation.
 - Corrected projected row offsets and allowed space for wrapped names and upper-right badges. Production icons attach to the artwork. No ranking or ingestion changes.
 - 97 tests passed. DOM replay passed with Philadelphia DEV data at zoom 12, 14, 15 and 18–22 and back, plus NYC, West Village and Atlanta cases. Physical iPhone visual review outstanding. Previous DEV deployment dpl_G5RFe7yesy4mnzoxhvnvaFgPpDNL.
+
+## 2026-12-18 — Sub-emoji follows the visible name
+- Name visible: use its upper-right corner. Name hidden: use the artwork’s upper-right corner. Updated stadium and show icons, tickets, and activity indicators. Left the address grouping and zoom threshold unchanged.
+- 98 automated tests passed. Replayed Bank of America Stadium’s MLS Cup from the DEV feed across five visibility states and verified a single soccer badge. Philadelphia, West Village, Atlanta and NYC DOM checks passed. Actual iPhone rendering remains unverified.
+- Previous protected DEV deployment dpl_HG77oHpfvB88svuEGCXtCwWco93g.

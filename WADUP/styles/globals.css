@@ -4079,17 +4079,68 @@ html, body {
   filter: grayscale(65%);
   opacity: .68;
 }
-/* Center the badge at halfway, with matching overhang at either edge. */
-.wu-pin-wrapper [data-badge-phase]:is([data-activity-position="corner"],[data-activity-position="emoji-corner"])::after,
-.wu-pin-wrapper [data-badge-phase]:is([data-activity-position="corner"],[data-activity-position="emoji-corner"])[data-activity="exceptional_happy_hour"]::before {
-  right: var(--wu-elapsed, 0%);
-  translate: var(--wu-align, 38%) -45%;
+/* Named pins use the upper-right of the label. Bare pins use the art. */
+.wu-production-icons, .wu-ticket-corner {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 1px);
+  transform: translateY(-45%);
 }
-/* Keep sub-emojis outside the main artwork, including timed activities. */
+.wu-ticket-corner {
+  font-size: calc(var(--wu-map-emoji,25px) * .64);
+  line-height: 1;
+  pointer-events: none;
+}
+.wu-pin > .wu-ticket-corner {
+  left: calc(50% + var(--wu-map-emoji,25px) * .55 + 1px);
+  top: calc(100% - 20px - var(--wu-map-emoji,25px) * .5);
+}
+.wu-pin-wrapper .wu-pill > :is(.wu-production-icons,.wu-ticket-corner) {
+  left: auto;
+  right: -.4em;
+  top: auto;
+  bottom: calc(100% + 1px);
+  transform: none;
+}
+.wu-pin-wrapper .wu-pill > :is(.wu-badge,.wu-live-music-note) {
+  left: auto;
+  right: -.4em;
+  top: auto;
+  bottom: calc(100% + 1px);
+}
+.wu-pin-wrapper [data-activity-position="corner"]::after,
+.wu-pin-wrapper [data-activity="exceptional_happy_hour"][data-activity-position="corner"]::before {
+  top: auto;
+  bottom: calc(100% + 1px);
+  right: -.4em;
+  translate: none;
+}
 .wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"]::after,
 .wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"][data-activity="exceptional_happy_hour"]::before {
   right: 0;
   translate: calc(100% + 1px) -45%;
+}
+.wu-venue-pin .wu-discovery-label[data-corner-glyph] {
+  position: relative;
+  overflow: visible;
+}
+.wu-discovery-label > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.wu-venue-pin:not(.wu-label-crowded):is(:hover,:focus-within,:has(.wu-discovery-named)) [data-activity-position="emoji-corner"]::after,
+.wu-venue-pin:not(.wu-label-crowded):is(:hover,:focus-within,:has(.wu-discovery-named)) [data-activity-position="emoji-corner"]::before { display: none; }
+.wu-venue-pin.wu-label-crowded .wu-pin-discovery .wu-discovery-label { display: none; }
+.wu-venue-pin [data-activity-position="emoji-corner"] + .wu-discovery-label::after {
+  content: attr(data-corner-glyph);
+  position: absolute;
+  left: calc(100% + 1px);
+  top: 0;
+  translate: 0 -45%;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+.wu-venue-pin [data-badge-phase="upcoming"] + .wu-discovery-label::after {
+  filter: grayscale(65%);
+  opacity: .68;
 }
 /* Both glyphs share the corner box. Only the flame scales and pulses. */
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,

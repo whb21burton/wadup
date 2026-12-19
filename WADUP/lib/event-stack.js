@@ -10,18 +10,19 @@ export function ticketmasterOnDay(event,day) {
  });
 }
 
-function ticketCorner(root,enabled) {
+function ticketCorner(root,pill,glyph,compact,enabled) {
  let badge=root.querySelector('.wu-ticket-corner');
  if(!enabled){badge?.remove();return;}
- if(badge)return;
- badge=document.createElement('span');
- badge.className='wu-ticket-corner';
- badge.setAttribute('role','img');
- badge.setAttribute('aria-label','Ticketmaster');
- badge.textContent='🎟️';
- badge.style.cssText='position:absolute;right:-6px;top:-8px;font-size:calc(var(--wu-map-emoji,25px) * .64);line-height:1;pointer-events:none;';
- root.style.position='relative';
- root.append(badge);
+ const target=pill.style.display!=='none'?pill:compact?glyph.firstElementChild:root;
+ if(!badge){
+  badge=document.createElement('span');
+  badge.className='wu-ticket-corner';
+  badge.setAttribute('role','img');
+  badge.setAttribute('aria-label','Ticketmaster');
+  badge.textContent='🎟️';
+ }
+ if(target!==pill)target.style.position='relative';
+ if(badge.parentNode!==target)target.appendChild(badge);
 }
 
 // Group at the venue identity, never by distance between different venues.
@@ -232,7 +233,6 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   root.style.translate=stacked&&neighborhood?'0px '+labelY+'px':'none';
   pill.style.position=stacked?'absolute':'';
   pill.style.left=stacked?'calc(100% + 6px)':'';
-  pill.style.marginLeft=stacked?(pin.compactEvents?'16px':'8px'):'';
   pill.style.top=stacked?'50%':'';
   pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
@@ -250,17 +250,8 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
    paintVenue(pin,group,day,glyph,pill,rank);
    return {pill,tail,glyph,stacked,root,column};
   }
-  const target=pin.compactEvents?glyph.firstElementChild:root;
-  if(pin.compactEvents)root.querySelector(':scope > .wu-ticket-corner')?.remove();
-  ticketCorner(target,pin.compactEvents?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
-  const badge=target.querySelector('.wu-ticket-corner');
-  if(badge){
-   // Anchor to the visible artwork, independent of the 40px tap target.
-   badge.style.right='auto';
-   badge.style.left=pin.compactEvents?'calc(100% + 1px)':'calc(50% + var(--wu-map-emoji,25px) * .55 + 1px)';
-   badge.style.top=pin.compactEvents?'0':'calc(100% - 20px - var(--wu-map-emoji,25px) * .5)';
-   badge.style.transform=pin.compactEvents||stacked||!visible?'translateY(-45%)':'none';
-  }
+  ticketCorner(root,pill,glyph,pin.compactEvents,pin.compactEvents
+   ?group.every(row=>ticketmasterOnDay(row.pin.event,day)):ticketmasterOnDay(event,day));
   return {pin,pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
  });
  if(neighborhood){
@@ -273,7 +264,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
    if(!blocks.has(expanded))blocks.set(expanded,[]);
    const anchor=point(expanded[0].pin),pos=point(pin);
    blocks.get(expanded).push({root,dx:anchor.x-pos.x||0,dy:anchor.y-pos.y||0,
-    height:Math.max(44,(pill.offsetHeight||0)+8)});
+    height:Math.max(44,(pill.offsetHeight||0)+(root.querySelector('.wu-ticket-corner')?22:8))});
   }
   for(const block of blocks.values()){
    let y=-block.reduce((sum,row)=>sum+row.height,0)/2;
@@ -295,7 +286,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   occupied.push(item.box);
   item.label=item.pill.getBoundingClientRect();
  }
- for(const {pill,tail,box,label,stacked} of items){
+ for(const {pill,tail,box,label,stacked,root,glyph} of items){
   if(!label.width)continue;
   const area={left:label.left-5,right:label.right+8,top:label.top-8,bottom:label.bottom+3};
   if(stacked){
@@ -305,6 +296,10 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   }
   if(occupied.some(b=>b!==box&&overlaps(area,b))){
    pill.style.display=tail.style.display='none';
+   // Collision suppression happens after the initial name layout.
+   const strip=root.querySelector('.wu-production-icons');
+   if(strip)glyph.firstElementChild.appendChild(strip);
+   if(root.querySelector('.wu-ticket-corner'))ticketCorner(root,pill,glyph,false,true);
   }else occupied.push(area);
  }
 }
