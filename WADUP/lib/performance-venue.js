@@ -63,41 +63,19 @@ export function productionBadges(rows,day,local) {
   return rows.flatMap(row=>{
     const badge=venueBadge([row],day,local);
     return badge?[{...badge,icon:productionIcon(row.pin),name:row.pin.event.name}]:[];
-  }).sort((a,b)=>a.priority-b.priority || (a.start??Infinity)-(b.start??Infinity));
-}
-
-const tracks=new WeakMap();
-function positionShows(strip,instant){
-  const track=tracks.get(strip);
-  if(!track)return false;
-  const {badges,offset}=track;
-  const now=instant-offset;
-  if(now>=track.nextChange){
-    track.nextChange=Infinity;
-    return true;
-  }
-  // Reserve a separate slot for every other production. At either end
-  // of the track adjacent icons stay a full glyph apart, even on small pins.
-  const progress=b=>b.start!=null&&b.end!=null&&now>=b.start
-    ?Math.min(1,(now-b.start)/(b.end-b.start)):0;
-  const ordered=badges.slice().sort((a,b)=>progress(b)-progress(a));
-  const count=ordered.length;
-  ordered.forEach((b,index)=>{
-    const fraction=progress(b);
-    const right=count-1-index;
-    // The leading show follows real elapsed time across the full width.
-    // Reserve the right edge only while its neighbor would overlap it.
-    const value=count===1||fraction===0 ? 'calc('+(fraction*100)+'% + '+(right*1.15)+'em)'
-      : 'max('+(right*1.15)+'em, calc('+(fraction*100)+'% - '+(index*1.15)+'em))';
-    if(b.node.style.right!==value)b.node.style.right=value;
   });
-  return false;
 }
 
+// Use the shared clock only to retire completed performances. Display
+// order comes from the venue schedule and never depends on elapsed time.
+const expirations=new WeakMap();
 export function tickProductions(root,instant=Date.now()){
   let changed=false;
   for(const strip of root.querySelectorAll('.wu-production-icons')){
-    if(positionShows(strip,instant))changed=true;
+    if(instant>=expirations.get(strip)){
+      expirations.delete(strip);
+      changed=true;
+    }
   }
   return changed;
 }
@@ -150,11 +128,11 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     }
     if(node.textContent!==badge.icon)node.textContent=badge.icon;
     node.title=badge.name;
-    badge.node=node;
-    for(const value of [badge.start,badge.end])if(value>now)nextChange=Math.min(nextChange,value);
+    node.style.right=((badges.length-1-i)*1.15)+'em';
+    if(badge.end>now)nextChange=Math.min(nextChange,badge.end);
   });
   while(strip.children.length>badges.length)strip.lastElementChild.remove();
-  tracks.set(strip,{badges,offset:minute*60000-now,nextChange});
-  positionShows(strip,instant);
+  if(Number.isFinite(nextChange))expirations.set(strip,minute*60000+nextChange-now);
+  else expirations.delete(strip);
   pin.el.setAttribute('aria-label',[pin.event.venueName,...badges.map(b=>b.name)].join(', '));
 }

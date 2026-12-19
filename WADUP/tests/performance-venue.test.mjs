@@ -73,7 +73,7 @@ test('shared URL needs no time chooser and unrelated dates never leak',()=>{
 });
 
 import {productionBadges,paintVenue,tickProductions} from '../lib/performance-venue.js';
-test('two different shows coexist, a repeat stays single and returns to the right',()=>{
+test('two different shows coexist, a repeat stays single and keeps its slot',()=>{
  const a=production('Hamilton','🎭','Musical','14:00','19:00');
  const b=production('Band','🎵','Music','20:00');
  a.pin.event.showings[0].endStr='16:00';
@@ -85,7 +85,7 @@ test('two different shows coexist, a repeat stays single and returns to the righ
  assert.deepEqual(badges('21:00').map(s=>s.icon),['🎵']);
 });
 
-test('full color on the pin and name, timed motion alongside an upcoming show',()=>{
+test('full color on the pin and name, stationary alongside an upcoming show',()=>{
  const before=global.document;
  const element=()=>({dataset:{},style:{},children:[],setAttribute(){},
    appendChild(child){this.children.push(child);child.parentNode=this;},
@@ -109,13 +109,14 @@ test('full color on the pin and name, timed motion alongside an upcoming show',(
      assert.match(music.style.cssText,/opacity:1;filter:none/);
      assert.equal(music.textContent,'🎵');
      const root={querySelectorAll:()=>[strip]};
-     assert.equal(tickProductions(root,at('19:00')),true);
-     paintVenue(a.pin,[a,b],day,glyph,pill,rank,at('19:00'));
-     tickProductions(root,at('20:00'));
-     assert.match(play.style.right,/50%/);
-     assert.equal(music.style.right,'calc(0% + 0em)');
-     tickProductions(root,at('20:59'));
-     assert.match(play.style.right,/99\./);
+     for(const time of ['18:30','19:00','20:00','20:59']){
+       assert.equal(tickProductions(root,at(time)),false);
+       paintVenue(a.pin,[a,b],day,glyph,pill,rank,at(time));
+       assert.equal(play.style.right,'1.15em');
+       assert.equal(music.style.right,'0em');
+       assert.equal(play.textContent,'🎭');
+       assert.equal(music.textContent,'🎵');
+     }
      assert.equal(tickProductions(root,at('21:00')),true);
    }
  }finally{global.document=before;}
