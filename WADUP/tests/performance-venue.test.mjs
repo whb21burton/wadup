@@ -29,10 +29,10 @@ test('one active or next event, timed progress, overnight and no fabricated ends
  assert.equal(venueBadge([show('21:00',null,'🎵')],day,{date:day,time:'22:00'}).end,null);
  assert.equal(venueBadge(rows,'2026-12-20',{date:day,time:'18:00'}),undefined);
 });
-test('a concert in a theater retains the music category and individual performance times',()=>{
+test('venue comes before the show and individual times',()=>{
  const showings=['14:00','19:00'].map(timeStr=>({dateStr:day,timeStr}));
- const html=renderEventPopup({venueName:'Walker Theatre',name:'Concert',showings},day,'🎵','',new Date(),'Music');
- assert.match(html,/Walker Theatre · Music/);
+ const html=renderEventPopup({venueName:'Walker Theatre',name:'Concert',showings},day,'🎵','');
+ assert.match(html,/class="popup-name">Walker Theatre<.*🎵 Concert.*2:00 PM.*7:00 PM/s);
  assert.match(html,/2:00 PM/);
  assert.match(html,/7:00 PM/);
 });
@@ -47,18 +47,18 @@ function production(name,icon,genre,...times){
     }))
   }}};
 }
-test('four full-color production icons and four ticket actions for five performances',()=>{
+test('four full-color production icons and five ticket actions for five performances',()=>{
   const rows=[production('Hamilton','🎭','Musical','14:00','19:00'),
     production('Nutcracker','🩰','Ballet','15:00'),
     production('Standup','😂','Comedy','18:00'),
     production('La Traviata','🎭','Opera','20:00')];
   assert.equal(rows.map(r=>productionIcon(r.pin)).join(''),'🎭🎭😂🎼');
   const html=renderVenueBill(rows,day,'');
-  assert.equal(html.match(/Get Tickets/g).length,4);
+  assert.equal(html.match(/>Get Tickets →/g).length,5);
   assert.equal(html.match(/Hamilton/g).length,1);
-  assert.equal(html.match(/<details>/g).length,1);
-  assert.match(html,/Musical\/0"[^>]*>2:00 PM/);
-  assert.match(html,/Musical\/1"[^>]*>7:00 PM/);
+  assert.doesNotMatch(html,/<details>/);
+  assert.match(html,/2:00 PM<\/strong><a href="https:\/\/www.eventim.us\/Musical\/0"/);
+  assert.match(html,/7:00 PM<\/strong><a href="https:\/\/www.eventim.us\/Musical\/1"/);
 });
 test('shared URL needs no time chooser and unrelated dates never leak',()=>{
   const row=production('A & B','🎭','Musical','13:00','17:00','20:00');
@@ -67,9 +67,10 @@ test('shared URL needs no time chooser and unrelated dates never leak',()=>{
   times[2].dateStr='2026-12-19';
   const html=renderVenueBill([row],day,'');
   assert.match(html,/A &amp; B/);
-  assert.match(html,/1:00 PM<br>5:00 PM/);
+  assert.match(html,/1:00 PM.*5:00 PM/s);
+  assert.equal(html.match(/href="https:\/\/www.eventim.us\/Musical\/0"/g).length,2);
   assert.doesNotMatch(html,/details|8:00 PM/);
-  assert.equal(html.match(/Get Tickets/g).length,1);
+  assert.equal(html.match(/>Get Tickets →/g).length,2);
 });
 
 import {productionBadges,paintVenue,tickProductions} from '../lib/performance-venue.js';

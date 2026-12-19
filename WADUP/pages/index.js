@@ -2107,7 +2107,7 @@ export default function WadUp() {
     // Ticketmaster performance retains its own date, time and ticket URL.
     // The date picker decides whether a production's pin is visible.
     // Build popup at click time using the currently selected calendar day.
-    const buildTMPopup = () => renderEventPopup(ev, activeDateRef.current || todayIsoStr(), icon, TM_AFFILIATE_ID, new Date(), performanceVenue(ev)?eventKind(ev):'');
+    const buildTMPopup = () => renderEventPopup(ev, activeDateRef.current || todayIsoStr(), icon, TM_AFFILIATE_ID);
 
     const offsetPos = { lat: ev.lat, lng: ev.lng };
     const pos    = new window.google.maps.LatLng(offsetPos.lat, offsetPos.lng);
@@ -2135,8 +2135,11 @@ export default function WadUp() {
 
     const openPopup = (rows) => {
       const day=activeDateRef.current||todayIsoStr();
-      const content=selectionRef.current.category==='events' && performanceVenue(ev)
-        ? renderVenueBill(rows||[{pin:entry}],day,TM_AFFILIATE_ID)
+      // A compact map bubble can contain several unrelated venues.
+      const oneVenue=rows?.length && rows.every(({pin})=>ev.venueId
+        ? pin.event.venueId===ev.venueId
+        : ev.venueName && pin.event.venueName===ev.venueName && pin.lat===entry.lat && pin.lng===entry.lng);
+      const content=oneVenue ? renderVenueBill(rows,day,TM_AFFILIATE_ID)
         : rows?.length ? eventChoices(rows,day,formatTime,id=>handlePinInteraction(id,true)) : buildTMPopup();
       infoWindow.current.setContent(content);
       infoWindow.current.open(map, marker);

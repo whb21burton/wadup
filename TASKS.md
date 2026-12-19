@@ -903,3 +903,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## 2026-12-18 — Event names on the map
 - Show the winning production title on ranked performance pins and use event titles when rank data is loading. Retain venue information in the popup, shared-stage program, venue icons and sub-emojis. Regular place categories and scoring are unchanged.
 - 103 tests passed. Atlanta DEV ticket replay checked titles and venue popups at zoom 12, 16 and 19. Shared-stage winner changes and Charlotte stadium badge transitions passed. Physical iPhone review outstanding. Previous DEV dpl_9mBP6VkikXzckAWTVTKmmyFKXwNf (5bc1f05).
+
+## 2026-12-18 — Venue-first ticket profiles
+- Share one popup renderer across WADUP and Events. Venue, each show title, then one time and its own ticket link per row, including repeated destinations. Keep distinct venues in mixed clusters separate. Retain the selected date, disclosures, official special actions and unavailable ticket states.
+- 103 tests passed. Replayed Chicago and Awake and Sing! from the DEV feed and verified both 8 PM links, plus Atlanta venue checks. No actual purchases or physical iPhone test. Previous DEV dpl_H2drkmxNBrr97VQ1M3dLoWWtBXqu (aa2ac90).
