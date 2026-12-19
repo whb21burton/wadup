@@ -63,9 +63,11 @@ test('same-site emoji, badge and name move as one row only at neighborhood zoom'
   return {...pin,icon:pin.id==='class'?'🎉':'🎵',el:{style:{},firstElementChild:root,setAttribute(){},ownerDocument:{createElement:()=>({style:{},querySelector:()=>null})}}};
  };
  const pins=[early,late].map(makePin);
+ Object.assign(pins[0].el.style,{left:'110px',top:'20px'});
+ Object.assign(pins[1].el.style,{left:'135px',top:'28px'});
  for(const [zoom,right] of [[12,500],[15,500],[15,320],[15,500],[19,320],[14,320]]){
   layoutEventPins(pins,{getZoom:()=>zoom,getDiv:()=>({getBoundingClientRect:()=>({left:0,right})})},'today',[]);
-  assert.deepEqual(pins.map(p=>p.el.firstElementChild.style.translate),zoom>=15?['0px -18px','0px 18px']:['none','none']);
+  assert.deepEqual(pins.map(p=>p.el.firstElementChild.style.translate),zoom>=15?['0px -22px','-25px 14px']:['none','none']);
   assert.equal(pins[1].el.style.display,zoom<15?'none':'');
   const summary=pins[0].el.firstElementChild.querySelector('.wu-tm-attached-emoji').firstElementChild;
   assert.equal(summary?.textContent,zoom<15?'🎉 🎵 2':undefined);
@@ -114,4 +116,23 @@ test('unranked artwork and regional bubbles shrink continuously up to the city c
 
 test('only ranks one through five get the larger viewport emoji',()=>{
  assert.deepEqual([null,0,1,5,6,undefined].map(rank=>mapEmojiSize(isMapRanked(rank))),[14,14,24,24,14,14]);
+});
+
+test('Philadelphia adjacent doors share layout only while projected rows collide',()=>{
+ const comedy={...early,lat:39.965819,lng:-75.134752,el:{style:{left:'100px',top:'50px'}}};
+ const second={...comedy,id:'second'};
+ const concert={...other,lat:39.965803,lng:-75.134686,el:{style:{left:'125px',top:'58px'}}};
+ const pins=[comedy,second,concert];
+ for(const zoom of [14,15,19]){
+  const rows=eventPlacements(pins,'today',zoom);
+  assert.deepEqual(rows.map(r=>r.group.length),[3,3,3]);
+  assert.equal(new Set(rows.map(r=>r.pin.id)).size,3);
+ }
+ concert.el.style.left='400px';
+ assert.deepEqual(eventPlacements(pins,'today',22).map(r=>r.group.length),[2,2,1]);
+});
+test('matching street address with differing coordinates stays one group',()=>{
+ const a={...early,event:{...early.event,address:'33 E. Laurel Street'}};
+ const b={...other,lat:35.0001,event:{...other.event,address:'33 E Laurel St.'}};
+ assert.deepEqual(eventPlacements([a,b],'today',12).map(r=>r.group.length),[2,2]);
 });

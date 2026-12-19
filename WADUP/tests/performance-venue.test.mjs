@@ -104,8 +104,8 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
      pill.style.display=rank?'':'none';
      paintVenue(a.pin,[a,b],day,glyph,pill,rank,at('18:30'));
      const strip=a.pin.showStrip;
-     assert.equal(strip.parentNode,rank?pill:glyph.firstElementChild);
-     assert.ok(strip.style.cssText.includes('bottom:calc(100% - .38em)'));
+     assert.equal(strip.parentNode,glyph.firstElementChild);
+     assert.ok(strip.style.cssText.includes('left:calc(100% + 1px)'));
      const [play,music]=strip.children;
      assert.match(music.style.cssText,/opacity:1;filter:none/);
      assert.equal(music.textContent,'🎵');
@@ -113,8 +113,8 @@ test('full color on the pin and name, stationary alongside an upcoming show',()=
      for(const time of ['18:30','19:00','20:00','20:59']){
        assert.equal(tickProductions(root,at(time)),false);
        paintVenue(a.pin,[a,b],day,glyph,pill,rank,at(time));
-       assert.equal(play.style.right,'1.4em');
-       assert.equal(music.style.right,'0.25em');
+       assert.equal(strip.children[0],play);
+       assert.equal(strip.children[1],music);
        assert.equal(play.textContent,'🎭');
        assert.equal(music.textContent,'🎵');
      }

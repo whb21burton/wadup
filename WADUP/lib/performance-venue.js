@@ -102,20 +102,20 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     pin.clockMinute=minute;
   }
   const badges=productionBadges(rows,day,pin.localClock);
-  const target=pill.style.display==='none'?art:pill;
+  const target=art;
   let strip=pin.showStrip;
   if(!strip){
     strip=pin.showStrip=document.createElement('span');
     strip.className='wu-production-icons';
     strip.setAttribute('aria-hidden','true');
-    strip.style.cssText='position:absolute;left:50%;bottom:calc(100% - .38em);transform:translateX(-50%);width:100%;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
+    strip.style.cssText='position:absolute;left:calc(100% + 1px);top:0;display:flex;gap:.15em;width:max-content;height:1.1em;line-height:1.1;white-space:nowrap;cursor:pointer;opacity:1;filter:none;';
   }
   if(!badges.length){
     strip.remove();
     return;
   }
   strip.style.fontSize=rank?'15px':'12px';
-  strip.style.minWidth=(1.15*badges.length)+'em';
+  strip.style.transform=pill.style.display==='none'?'translateY(-45%)':'none';
   if(strip.parentNode!==target)target.appendChild(strip);
   const now=badges[0].now;
   let nextChange=Infinity;
@@ -123,12 +123,11 @@ export function paintVenue(pin,rows,day,glyph,pill,rank,instant=Date.now()) {
     let node=strip.children[i];
     if(!node){
       node=document.createElement('span');
-      node.style.cssText='position:absolute;top:0;transform:translateX(50%);font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;opacity:1;filter:none;';
+      node.style.cssText='font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;opacity:1;filter:none;';
       strip.appendChild(node);
     }
     if(node.textContent!==badge.icon)node.textContent=badge.icon;
     node.title=badge.name;
-    node.style.right=((badges.length-1-i)*1.15+.25)+'em';
     if(badge.end>now)nextChange=Math.min(nextChange,badge.end);
   });
   while(strip.children.length>badges.length)strip.lastElementChild.remove();

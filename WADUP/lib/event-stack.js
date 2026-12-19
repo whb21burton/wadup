@@ -48,28 +48,56 @@ export function mapEmojiSize(ranked) {
  return ranked ? 24 : 14;
 }
 
-// Order the visible rows by showtime around the unchanged venue anchor.
-export function eventPlacements(pins,day) {
- // Different rooms can share one map point. Stack visually without changing
- // venue identity, profile links, or the show's geographic coordinates.
- const columns=new Map(),addresses=new Map();
+// OverlayView writes projected CSS pixels on the outer wrapper. Never read
+// translated child bounds here or successive layouts will accumulate drift.
+function point(pin){
+ return {x:parseFloat(pin.el?.style.left),y:parseFloat(pin.el?.style.top)};
+}
+
+function street(pin){
+ return pin.event.address?.toLowerCase().replace(/[.,]/g,'').trim()
+  .replace(/\s+/g,' ').replace(/\bstreet\b/g,'st').replace(/\bavenue\b/g,'ave');
+}
+
+export function eventPlacements(pins,day,zoom) {
+ const columns=new Map(),bands=new Map();
  for(const group of eventGroups(pins,day)){
-  const {lat,lng}=group[0].pin;
+  const pin=group[0].pin;
+  const {lat,lng}=pin;
   const valid=Number.isFinite(lat)&&Number.isFinite(lng);
-  let key=valid?JSON.stringify([lat,lng]):group;
-  // Ticket feeds can differ by fractions of a metre at a shared entrance.
-  const address=group[0].pin.event.address?.trim().toLowerCase();
-  if(valid&&address){
-   if(!addresses.has(address))addresses.set(address,[]);
-   const anchors=addresses.get(address);
-   const same=anchors.find(a=>Math.hypot(lat-a.lat,(lng-a.lng)*Math.cos(lat*Math.PI/180))*111320<1);
-   if(same&&!columns.has(key))key=same.key;
-   anchors.push({lat,lng,key});
+  const key=valid?JSON.stringify([lat,lng]):group;
+  const address=street(pin);
+  const pos=point(pin);
+  const standalone=!performanceVenue(pin.event);
+  // Only compare to the original anchor. A chain of nearby venues must
+  // never pull a whole neighborhood into a column.
+  const band=Math.floor(lat*2000); // 55 m latitude bands
+  let column=columns.get(key);
+  if(!column&&valid){
+   for(let i=band-1;i<=band+1&&!column;i++){
+    const match=bands.get(i)?.find(a=>{
+     if(Math.abs(lat-a.lat)>.0005)return false;
+     const meters=Math.hypot(lat-a.lat,(lng-a.lng)*Math.cos(lat*Math.PI/180))*111320;
+     if(address&&address===a.address&&meters<50)return true;
+     if(!standalone||!a.standalone||meters>12||!Number.isFinite(zoom))return false;
+     // Two different doors can project onto the same icon. Only share
+     // their presentation while the nearby rows would collide.
+     return Math.abs(pos.x-a.x)<220 && Math.abs(pos.y-a.y)<64;
+    });
+    column=match?.column;
+   }
   }
-  if(!columns.has(key))columns.set(key,[]);
-  columns.get(key).push(...group);
+  if(!column){
+   column=[];
+   if(valid){
+    if(!bands.has(band))bands.set(band,[]);
+    bands.get(band).push({lat,lng,address,...pos,standalone,column});
+   }
+  }
+  columns.set(key,column);
+  column.push(...group);
  }
- return [...columns.values()].flatMap(group=>group.sort((a,b)=>
+ return [...new Set(columns.values())].flatMap(group=>group.sort((a,b)=>
   (a.times[0]||'99').localeCompare(b.times[0]||'99')||String(a.pin.id).localeCompare(String(b.pin.id))
  ).map(({pin},index)=>({
   pin, group, index, stacked:group.length>1, labelY:(index-(group.length-1)/2)*36
@@ -123,7 +151,7 @@ function ticketLabels(pin,pill,rankings,styleFor) {
 
 // Group shows by stage first. A shared map point is a layout constraint
 // only: each room keeps its own popup, show list, rank and ticket links.
-export function venuePlacements(pins,day) {
+export function venuePlacements(pins,day,zoom) {
  const stages=new Map(),visible=[];
  for(const group of eventGroups(pins,day)){
   const lead=group[0].pin;
@@ -138,7 +166,7 @@ export function venuePlacements(pins,day) {
   stages.set(lead,group);
   visible.push(lead);
  }
- return eventPlacements(visible,day).map(item=>{
+ return eventPlacements(visible,day,zoom).map(item=>{
   const {pin,group}=item;
   if(!group.some(row=>stages.has(row.pin)))return item;
   return {pin,group:stages.get(pin)||group.filter(row=>row.pin===pin),
@@ -168,8 +196,8 @@ function staggerStages(items){
 
 export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
  if(!pins.length)return;
- const neighborhood=map.getZoom()>=15;
- const items=venuePlacements(pins,day).map(({pin,group,index,labelY,stacked,fixed,column})=>{
+ const zoom=map.getZoom(),neighborhood=zoom>=15;
+ const items=venuePlacements(pins,day,zoom).map(({pin,group,index,labelY,stacked,fixed,column})=>{
   const {el,event}=pin;
   const compact=fixed?group.length>1:stacked&&!neighborhood;
   el.style.display=compact&&index!==0?'none':'';
@@ -204,6 +232,7 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   root.style.translate=stacked&&neighborhood?'0px '+labelY+'px':'none';
   pill.style.position=stacked?'absolute':'';
   pill.style.left=stacked?'calc(100% + 6px)':'';
+  pill.style.marginLeft=stacked?(pin.compactEvents?'16px':'8px'):'';
   pill.style.top=stacked?'50%':'';
   pill.style.translate=stacked?'0 -50%':'';
   pill.style.width=stacked?'max-content':'';
@@ -227,26 +256,29 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   const badge=target.querySelector('.wu-ticket-corner');
   if(badge){
    // Anchor to the visible artwork, independent of the 40px tap target.
-   const corner='calc(50% - var(--wu-map-emoji,25px) * .68)';
-   badge.style.top=pin.compactEvents?'-3px':stacked||!visible?corner:'-.38em';
-   badge.style.right=pin.compactEvents?'-3px':stacked||!visible?corner:'-.28em';
+   badge.style.right='auto';
+   badge.style.left=pin.compactEvents?'calc(100% + 1px)':'calc(50% + var(--wu-map-emoji,25px) * .55 + 1px)';
+   badge.style.top=pin.compactEvents?'0':'calc(100% - 20px - var(--wu-map-emoji,25px) * .5)';
+   badge.style.transform=pin.compactEvents||stacked||!visible?'translateY(-45%)':'none';
   }
-  return {pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
+  return {pin,pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
  });
  if(neighborhood){
   staggerStages(items);
-  // Wrapped titles need additional room. Preserve the 36px baseline
+  // Wrapped titles need additional room. Preserve the 44px baseline
   // spacing for single lines and keep the group centered at the pin.
   const blocks=new Map();
-  for(const {expanded,root,pill} of items){
+  for(const {pin,expanded,root,pill} of items){
    if(!expanded)continue;
    if(!blocks.has(expanded))blocks.set(expanded,[]);
-   blocks.get(expanded).push({root,height:Math.max(36,(pill.offsetHeight||0)+4)});
+   const anchor=point(expanded[0].pin),pos=point(pin);
+   blocks.get(expanded).push({root,dx:anchor.x-pos.x||0,dy:anchor.y-pos.y||0,
+    height:Math.max(44,(pill.offsetHeight||0)+8)});
   }
   for(const block of blocks.values()){
    let y=-block.reduce((sum,row)=>sum+row.height,0)/2;
-   for(const {root,height} of block){
-    root.style.translate='0px '+(y+height/2)+'px';
+   for(const {root,height,dx,dy} of block){
+    root.style.translate=dx+'px '+(dy+y+height/2)+'px';
     y+=height;
    }
   }

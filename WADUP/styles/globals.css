@@ -4085,6 +4085,12 @@ html, body {
   right: var(--wu-elapsed, 0%);
   translate: var(--wu-align, 38%) -45%;
 }
+/* Keep sub-emojis outside the main artwork, including timed activities. */
+.wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"]::after,
+.wu-pin-wrapper [data-activity][data-activity-position="emoji-corner"][data-activity="exceptional_happy_hour"]::before {
+  right: 0;
+  translate: calc(100% + 1px) -45%;
+}
 /* Both glyphs share the corner box. Only the flame scales and pulses. */
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::before,
 .wu-pin-wrapper [data-activity="exceptional_happy_hour"]::after {
