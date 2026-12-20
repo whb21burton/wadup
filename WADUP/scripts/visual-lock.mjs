@@ -10,10 +10,18 @@ const approved=process.argv[2];
 if(!approved)throw Error('Supply the approved WADUP directory');
 const tmp=mkdtempSync(join(tmpdir(),'wadup-visual-'));
 const url=path=>pathToFileURL(path).href;
-async function fixture(dir){
+async function fixture(dir,baseline=false){
  const read=p=>readFileSync(resolve(dir,p),'utf8');
  const {renderVenueBill}=await import(url(resolve(dir,'lib/event-popup.js')));
- const css=read('styles/globals.css').replace(/@import[^;]+;/g,'');
+ let css=read('styles/globals.css').replace(/@import[^;]+;/g,'');
+ // Keep the original checkpoint. Its phone controls are the approved reference
+ // at all widths. Adapt only the reference media query, never the candidate.
+ if(baseline){
+  const oldDock='@media (max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 600px) {';
+  assert.ok(css.includes(oldDock));
+  css=css.replace(oldDock,'@media all {')+
+    '\n@media (min-width: 769px) { .mobile-map-top .chips { justify-content: safe center; } }';
+ }
  const index=read('pages/index.js');
  const title=index.match(/const mobileHappeningsTitle="([^"]+)"/)[1];
  const rank=index.match(/function getRankStyle\(rank\) \{[\s\S]*?\n\}/)[0];
@@ -42,9 +50,9 @@ async function fixture(dir){
  }</script>`;
 }
 try{
- const pages=await Promise.all([fixture(approved),fixture(process.cwd())]);
- if(process.argv[3]==='--fixture-only'){assert.equal(pages[0],pages[1]);console.log('Fixture HTML matched');}
- else for(const size of ['390,844','1280,800']){
+ const pages=await Promise.all([fixture(approved,true),fixture(process.cwd())]);
+ if(process.argv[3]==='--fixture-only'){assert.equal(pages[0].split('</style>')[1],pages[1].split('</style>')[1]);console.log('Fixture markup matched. Run the browser comparison to check CSS.');}
+ else for(const size of ['390,844','768,900','769,900','1280,800']){
   const images=pages.map((html,i)=>{
    const path=join(tmp,'page.html'),png=join(tmp,i+'.png');
    writeFileSync(path,html);

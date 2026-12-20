@@ -1797,10 +1797,8 @@ html, body {
 .gm-style-cc, .gmnoprint { display: none !important; }
 
 /* ── RESPONSIVE LAYOUT ── */
-/* Desktop: sidebar + full-screen map */
+/* Keep desktop install prompts and account sizing separate from map navigation. */
 @media (min-width: 769px) {
-  .sidebar { display: flex; }
-  .hud { display: none; }
   .add-banner { display: none; }
   .map-frame {
     border-radius: 0;
@@ -1809,8 +1807,20 @@ html, body {
   }
 }
 
-/* Phone landscape uses the same dock when the device has a short touch viewport. */
 @media (max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 600px) {
+  .app-root > .add-banner {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  .right-sidebar { width: 100vw; border-left: none; }
+  .install-modal { max-height: calc(100dvh - 34px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+}
+
+/* The same category row and bottom dock are rendered at every width. */
+@media all {
   .app-root {
     bottom: auto;
     height: 100vh;
@@ -1818,14 +1828,6 @@ html, body {
     flex-direction: column;
     align-items: stretch;
     padding-top: env(safe-area-inset-top, 0px);
-  }
-  .app-root > .sidebar, .desktop-food-map { display: none; }
-  .app-root > .add-banner {
-    position: relative;
-    flex: 0 0 auto;
-    display: flex;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
   }
   .map-frame { width: 100%; min-height: 0; overflow: hidden; }
   .map-frame > #map { isolation: isolate; }
@@ -1857,6 +1859,9 @@ html, body {
     overflow-x: auto;
     scrollbar-width: none;
     overscroll-behavior-inline: contain;
+  }
+  @media (min-width: 769px) {
+    .mobile-map-top .chips { justify-content: safe center; }
   }
   .mobile-map-top .chips::-webkit-scrollbar { display: none; }
   .mobile-category-chip { display: flex; padding: 0; white-space: nowrap; overflow: hidden; }
@@ -1896,8 +1901,6 @@ html, body {
     text-transform: none; font-size: .82rem;
   }
   .mobile-happenings .mobile-popover-header, .mobile-happenings-toggle { touch-action: none; }
-  .right-sidebar { width: 100vw; border-left: none; }
-  .install-modal { max-height: calc(100dvh - 34px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
   .mobile-map-account { height: 100dvh; padding-top: env(safe-area-inset-top, 0px); }
   .mobile-map-account .right-sidebar-body { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
   .mobile-account-food, .mobile-account-back { width: 100%; text-align: left; cursor: pointer; margin-bottom: 10px; }

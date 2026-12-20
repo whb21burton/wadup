@@ -938,3 +938,8 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 - [x] Owner explicitly locked the map, navigation, rankings, filters, badges, timing, profiles and ticket behavior. See WADUP/docs/feature-lock.md and AGENTS.md. Only explicit owner direction changes the protected scope.
 - [x] Checkpoint 48691bb6e575752ba9c6dfd1e6224afa89084ba9 and prior DEV deployment dpl_5YFioBmV2ZoZcXPDq6FUEVD2n6pb. Added the Next build guard and offline screenshot comparison. Corrected two obsolete expected emoji CSS expressions to include the existing density multiplier. No application UI or data edits.
 - [x] 99 local tests passed. Separate mutations to global styles, event pin placement and a required test each failed the guard. Synthetic fixture HTML matched. Use the GitHub workflow result for screenshot status.
+
+## December 19, 2026 — Top map navigation on every device
+
+- [x] Owner explicitly requested top category navigation and no left sidebar at any size. Adopted the existing phone controls on the full-width map, preserving bottom dates, What's Happenin, and Food Raters through Account. Previous DEV fe9ca26 / dpl_Bo6HTR4YREnWvotGAiKxE9DB7ZXQ.
+- [x] Added navigation tests and updated only the approved navigation and visual checks in the lock. 101 local tests passed. Offline fixture screenshots matched at 390, 768, 769 and 1280 CSS pixels against the original phone dock extended to desktop. Physical device testing remains separate.

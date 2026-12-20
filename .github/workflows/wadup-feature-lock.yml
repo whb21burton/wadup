@@ -26,7 +26,7 @@ jobs:
       - name: Require the approved file manifest
         run: |
           cd WADUP
-          echo '8bccbe9ad026e0d4027a2823ea6c408b714b4fc1abbae79810e1219a0cf864a2  docs/feature-lock.json' | sha256sum -c -
+          echo '6dd992422acc540552e2e829331e1e6335fdf3a0154a1c4c38907a0211a4b63d  docs/feature-lock.json' | sha256sum -c -
       - name: Test protected behavior
         working-directory: WADUP
         run: |

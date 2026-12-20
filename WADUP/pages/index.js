@@ -392,7 +392,6 @@ export default function WadUp() {
   function applySelection(category, changes) {
     if (selectionRef.current.category !== category) {
       setOpenDropdown(open => open === category ? open : null);
-      setMobileDropdown(open => open === category ? open : null);
     }
     selectionRef.current = categorySelection(selectionRef.current, category, changes);
     setSelection(selectionRef.current);
@@ -522,21 +521,12 @@ export default function WadUp() {
   const [performerPreview,setPerformerPreview]=useState(null);
   useEffect(()=>{setPerformerPreview(null);},[activeDate,activeChip]);
   const [feedRevision, setFeedRevision] = useState(0);
-  const [foodLeaderboardOpen,setFoodLeaderboardOpen] = useState(false);
   const [mobileRatersOpen,setMobileRatersOpen] = useState(false);
-  const [isMobileMap,setIsMobileMap] = useState(false);
-  useEffect(()=>{
-    const media=window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 600px)');
-    const update=()=>setIsMobileMap(media.matches);
-    update();
-    media.addEventListener('change',update);
-    return ()=>media.removeEventListener('change',update);
-  },[]);
   const [expertMapActive,setExpertMapActive] = useState(false);
   const expertRanksRef = useRef(null);
-  const expertArea = useMemo(() => foodLeaderboardOpen || mobileRatersOpen
+  const expertArea = useMemo(() => mobileRatersOpen
     ? foodMapArea(mapObj.current,venuesRef.current)
-    : {state:null,city:null},[foodLeaderboardOpen,mobileRatersOpen,feedRevision]);
+    : {state:null,city:null},[mobileRatersOpen,feedRevision]);
   const [feedNow, setFeedNow] = useState(() => Date.now());
   const [openDropdown, setOpenDropdown] = useState(null);
   const openDropdownRef = useRef(null);
@@ -551,31 +541,28 @@ export default function WadUp() {
   useEffect(() => {
     try { if (window.sessionStorage.getItem('wadup_map_state')) setShowSplash(false); } catch (e) { /* storage unavailable */ }
   }, []);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [wadupFeedExpanded, setWadupFeedExpanded] = useState(true);
   const [zoomClass,      setZoomClass]      = useState('zoom-mid');
   const [showAddBanner,  setShowAddBanner]  = useState(false);
   const [sheetExpanded,  setSheetExpanded]  = useState(false);
-  const [mobileDropdown,setMobileDropdown]=useState(null);
   const mobileTop=useRef(null);
   const happeningsToggle=useRef(null);
   const mobileArrow=useRef(null);
   useEffect(()=>{
-    if ((!mobileDropdown && !sheetExpanded) || !isMobileMap) return;
-    const outside=event=>{if (!mobileTop.current?.contains(event.target)) setMobileDropdown(null);};
+    if (!openDropdown && !sheetExpanded) return;
+    const outside=event=>{if (!mobileTop.current?.contains(event.target)) setOpenDropdown(null);};
     const escape=event=>{
       if(event.key!=='Escape') return;
-      if(mobileDropdown){setMobileDropdown(null);mobileArrow.current?.focus();}
+      if(openDropdown){setOpenDropdown(null);mobileArrow.current?.focus();}
       if(sheetExpanded){setSheetExpanded(false);happeningsToggle.current?.focus();}
     };
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',escape);
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
-  },[mobileDropdown,sheetExpanded,isMobileMap]);
+  },[openDropdown,sheetExpanded]);
   useEffect(()=>{
-    if (isMobileMap) mobileTop.current?.querySelector('.mobile-category-label[aria-pressed="true"]')
+    mobileTop.current?.querySelector('.mobile-category-label[aria-pressed="true"]')
       ?.closest('.mobile-category-chip')?.scrollIntoView({block:'nearest',inline:'nearest'});
-  },[activeChip,isMobileMap]);
+  },[activeChip]);
   const [installPlatform, setInstallPlatform] = useState('other'); // 'ios' | 'android' | 'other'
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [session,         setSession]         = useState(null);
@@ -1407,9 +1394,6 @@ export default function WadUp() {
   function handlePinInteraction(id, individual=false) {
     const entry = pinRegistry.current.get(id);
     if (!entry) return;
-    if (profileDevelopmentEnabled && window.matchMedia('(max-width: 768px)').matches) {
-      setFoodLeaderboardOpen(false);
-    }
     const map = mapObj.current;
     if (map) {
       map.__wadupCloseEventHover?.();
@@ -3116,7 +3100,7 @@ export default function WadUp() {
     selectCategory(catId,toggleActive,catId === 'restaurant' ? {schedule:{},subcategories:[]} : undefined);
   };
   const onMobileCategoryClick = catId => {
-    setMobileDropdown(null);
+    setOpenDropdown(null);
     setSheetExpanded(false);
     onCategoryClick(catId,false);
   };
@@ -3133,7 +3117,6 @@ export default function WadUp() {
   const showExpertRanks = places => {
     expertRanksRef.current = new Map(places.map((place,index)=>[place.venue_id,index+1]));
     setExpertMapActive(true);
-    setFoodLeaderboardOpen(false);
     if (mobileRatersOpen) {
       setMobileRatersOpen(false);
       setRightSidebarOpen(false);
@@ -3251,7 +3234,7 @@ export default function WadUp() {
     }
   };
 
-  // ── Shared render helpers (used by both desktop sidebar & mobile HUD) ──
+  // ── Shared map controls at every viewport width ──
   const renderSearchTrigger = (containerClass) => (
     <button className={containerClass} onClick={openSearch}>
       🔍 Search places, events…
@@ -3280,72 +3263,15 @@ export default function WadUp() {
           <button type="button" className="mobile-category-label" aria-pressed={activeChip===c.id}
             onClick={()=>onMobileCategoryClick(c.id)}>{c.label}</button>
           {c.subcategories.length>0&&<button type="button" className="mobile-chip-arrow"
-            aria-label={c.label+' subcategories'} aria-expanded={mobileDropdown===c.id}
-            aria-controls={mobileDropdown===c.id?'mobile-subcategories':undefined} onClick={event=>{
+            aria-label={c.label+' subcategories'} aria-expanded={openDropdown===c.id}
+            aria-controls={openDropdown===c.id?'mobile-subcategories':undefined} onClick={event=>{
               mobileArrow.current=event.currentTarget;
               setSheetExpanded(false);
-              setMobileDropdown(current=>current===c.id?null:c.id);
+              setOpenDropdown(current=>current===c.id?null:c.id);
             }}><span aria-hidden="true">▾</span></button>}
           {renderScheduleToggles(c)}
         </div>
       ))}
-    </div>
-  );
-
-  const renderDesktopCategoryList = () => (
-    <div className="sidebar-categories">
-      <div className="cat-list">
-        {CATEGORY_CHIPS.map(c => {
-          const hasSubcats = c.subcategories?.length > 0;
-          const isActive = activeChip === c.id;
-          const isOpen = openDropdown === c.id;
-          return (
-            <div key={c.id}>
-              <div className="desktop-category-heading">
-              {c.id==='restaurant' ? (
-                <div className={`cat-item restaurant-selector${isActive ? ' active' : ''}`}>
-                  <button type="button" aria-pressed={isActive} onClick={()=>onCategoryClick(c.id)}>{c.label}</button>
-                  <button type="button" aria-label={c.label+' subcategories'} aria-expanded={isOpen}
-                    onClick={()=>setOpenDropdown(isOpen ? null : c.id)}>
-                    <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>
-                  </button>
-                </div>
-              ) : <button
-                type="button"
-                className={`cat-item${isActive ? ' active' : ''}`}
-                aria-pressed={isActive}
-                aria-expanded={hasSubcats ? isOpen : undefined}
-                aria-label={`${c.label}: ${isActive ? (isOpen ? 'collapse subcategories' : 'expand subcategories') : 'select category'}`}
-                onClick={() => onCategoryClick(c.id)}
-                style={{ width: '100%', border: 0, textAlign: 'left', background: isActive ? '#FFFC00' : 'transparent', color: isActive ? '#000' : '#aaa', appearance: 'none', WebkitAppearance: 'none' }}
-              >
-                <span>{c.label}</span>
-                {hasSubcats && <span className={`cat-arrow${isOpen ? ' open' : ''}`}>▼</span>}
-              </button>}
-              {renderScheduleToggles(c)}
-              </div>
-              {hasSubcats && (
-                <div className={`subcat-list${isOpen ? ' open' : ''}`}>
-                  {(c.groups || [{id:c.id,subcategories:c.subcategories}]).map(group=><Fragment key={group.id}>
-                  {renderActivityGroup(group)}
-                  {group.subcategories.map(sub => (
-                    <button
-                      type="button"
-                      key={sub.id}
-                      className={`subcat-item${isActive && (subcategoryByChip[c.id] || []).includes(sub.id) ? ' active' : ''}`}
-                      aria-pressed={isActive && (subcategoryByChip[c.id] || []).includes(sub.id)}
-                      onClick={(e) => onSubcategoryClick(c.id, sub.id, e)}
-                      style={{ width: '100%', textAlign: 'left', border: 0 }}
-                    >
-                      {sub.label}
-                    </button>
-                  ))}</Fragment>)}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 
@@ -3416,7 +3342,7 @@ export default function WadUp() {
     return items.sort(compareHappeningTimes);
   }, [activeDate, feedRevision, feedNow, userPos, mapReady,liveRows,selection]);
 
-  const mobileCategory=CATEGORY_CHIPS.find(category=>category.id===mobileDropdown);
+  const mobileCategory=CATEGORY_CHIPS.find(category=>category.id===openDropdown);
   const mobileHasHappenings=activeChip!=='wadup' || wadupItems.length>0;
   useEffect(()=>{if(!mobileHasHappenings)setSheetExpanded(false);},[mobileHasHappenings]);
   const mobileHappeningsTitle="What's Happenin";
@@ -3722,49 +3648,8 @@ export default function WadUp() {
           </div>
         )}
 
-        {/* Desktop sidebar */}
-        <aside
-          className={`sidebar${sidebarCollapsed ? ' collapsed' : ''}`}
-          onTransitionEnd={(e) => { if (e.propertyName === 'width') nudgeMap(); }}
-        >
-          <div className="sidebar-header">
-            <div aria-hidden="true" />
-            <button
-              className="sidebar-toggle"
-              onClick={() => setSidebarCollapsed(v => !v)}
-              aria-label="Toggle sidebar"
-            >
-              {sidebarCollapsed ? '›' : '‹'}
-            </button>
-          </div>
-
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-            {renderDayStrip('sidebar-days')}
-            <button type="button" onClick={() => { if (activeChip === 'wadup') { setWadupFeedExpanded(v => !v); } else { selectCategory('wadup',false); setWadupFeedExpanded(true); } }}
-              aria-label="WADUP happenings" aria-pressed={activeChip === 'wadup'}
-              style={{ display: 'block', width: '100%', textAlign: 'center', border: 0, background: 'radial-gradient(ellipse at 50% 100%, #055b70 0%, #00313e 42%, #00101b 80%)', padding: '15px 12px 18px', cursor: 'pointer', color: '#e9ffff', fontSize: 46, letterSpacing: 3, fontWeight: 1000, lineHeight: 1.2, textShadow: '0 0 6px #3ef5ff, 0 0 18px #00d9f5, 0 0 32px #00b7dc', fontFamily: 'Impact, Arial Narrow, sans-serif' }}>WADUP</button>
-            {activeChip === 'wadup' && wadupFeedExpanded && renderWadupFeed()}
-            {renderDesktopCategoryList()}
-          </div>
-        </aside>
-
-        {/* Map stage — full screen on desktop, phone mockup on mobile */}
         <div className="map-frame">
           <div ref={mapRef} id="map" />
-          {showDiscoveryAttribution && activeChip !== 'wadup' && !isMobileMap && <DiscoveryMapAttribution />}
-          {profileDevelopmentEnabled && !isMobileMap && <div className="desktop-food-map" style={{position:'absolute',top:12,left:12,zIndex:15,maxWidth:'min(360px,calc(100% - 72px))'}}>
-            <button type="button" className="auth-submit" aria-expanded={foodLeaderboardOpen}
-              onClick={()=>setFoodLeaderboardOpen(open=>!open)}>Food raters</button>
-            {expertMapActive && <button type="button" className="auth-submit" onClick={()=>{
-              expertRanksRef.current=null;
-              setExpertMapActive(false);
-              filterPins();
-            }}>Community rankings</button>}
-            {foodLeaderboardOpen && <section aria-label="Food raters" className="review-card"
-              style={{overflowY:'auto',maxHeight:'min(65vh,520px)'}}>
-              <FoodLeaderboard city={expertArea.city} state={expertArea.state} onShowMap={showExpertRanks}/>
-            </section>}
-          </div>}
           {(pinEdit || pinError && new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').has('placePin')) && (
             <div style={{position:'absolute',top:12,left:12,right:12,zIndex:100,padding:14,borderRadius:12,background:'#061420',color:'#fff',display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12,boxShadow:'0 4px 20px #0008'}}>
               <div><strong>📍 Place pin · {pinEdit?.name || 'WADUP'}</strong><div style={{fontSize:12,marginTop:5}}>Click anywhere on this map or drag the red pin. Save when it's in the right place.</div>{pinPosition && <div style={{fontSize:11,marginTop:4}}>{pinPosition.lat.toFixed(6)}, {pinPosition.lng.toFixed(6)}</div>}{pinError && <div role="alert" style={{color:'#ff9aa8',marginTop:5}}>{pinError}</div>}</div>
@@ -3789,7 +3674,7 @@ export default function WadUp() {
             {profile ? (profile.username || '?').slice(0, 1).toUpperCase() : '👤'}
           </button>
 
-          {/* Mobile map controls */}
+          {/* Map controls */}
           <div className="hud">
             <div className="mobile-map-top" ref={mobileTop}>
               <button type="button" className="mobile-wadup-header" aria-label="WADUP happenings"
@@ -3797,7 +3682,7 @@ export default function WadUp() {
               {renderMobileChips()}
               {mobileCategory&&<section id="mobile-subcategories" className="mobile-map-popover mobile-subcategories" aria-label={mobileCategory.label+' options'}>
                 <div className="mobile-popover-header"><strong>{mobileCategory.label}</strong>
-                  <button type="button" className="mobile-popover-close" aria-label="Close subcategories" onClick={()=>{setMobileDropdown(null);mobileArrow.current?.focus();}}>✕</button>
+                  <button type="button" className="mobile-popover-close" aria-label="Close subcategories" onClick={()=>{setOpenDropdown(null);mobileArrow.current?.focus();}}>✕</button>
                 </div>
                 <div className="mobile-subcategory-list">
                   {(mobileCategory.groups || [{id:mobileCategory.id,subcategories:mobileCategory.subcategories}]).map(group=><Fragment key={group.id}>
@@ -3818,12 +3703,12 @@ export default function WadUp() {
                   <div key={activeChip+activeDate} className="mobile-happenings-scroll">{renderWadupFeed(true)}</div>
                 </section>}
                 <button type="button" ref={happeningsToggle} className="chip mobile-happenings-toggle" aria-expanded={sheetExpanded}
-                  aria-controls={sheetExpanded?'mobile-happenings':undefined} onClick={()=>{setMobileDropdown(null);setSheetExpanded(open=>!open);}}
+                  aria-controls={sheetExpanded?'mobile-happenings':undefined} onClick={()=>{setOpenDropdown(null);setSheetExpanded(open=>!open);}}
                   onTouchStart={onSheetTouchStart} onTouchMove={onSheetTouchMove} onTouchEnd={onSheetTouchEnd}>
                   <span>{mobileHappeningsTitle} · {wadupItems.length}</span><span aria-hidden="true">{sheetExpanded?'▾':'▴'}</span>
                 </button>
               </>}
-              {showDiscoveryAttribution && activeChip !== 'wadup' && isMobileMap && <DiscoveryMapAttribution />}
+              {showDiscoveryAttribution && activeChip !== 'wadup' && <DiscoveryMapAttribution />}
               {renderDayStrip('day-strip')}
             </div>
           </div>
@@ -3863,7 +3748,7 @@ export default function WadUp() {
       <AuthSidebar
         open={rightSidebarOpen}
         onClose={() => {setRightSidebarOpen(false);setMobileRatersOpen(false);}}
-        mapMobileMenu={isMobileMap ? {
+        mapMobileMenu={{
           onFoodRaters:profileDevelopmentEnabled ? ()=>setMobileRatersOpen(true) : undefined,
           onCommunityRanks:profileDevelopmentEnabled && expertMapActive ? ()=>{
             expertRanksRef.current=null;setExpertMapActive(false);filterPins();setRightSidebarOpen(false);
@@ -3872,7 +3757,7 @@ export default function WadUp() {
           panel:profileDevelopmentEnabled && mobileRatersOpen ? <section className="mobile-account-raters" aria-label="Food Raters">
             <FoodLeaderboard city={expertArea.city} state={expertArea.state} onShowMap={showExpertRanks}/>
           </section> : null,
-        } : undefined}
+        }}
         session={session}
         profile={profile}
       />

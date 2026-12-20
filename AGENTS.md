@@ -18,6 +18,10 @@ WADUP is an existing application. The owner's existing design decisions take pre
 
 Read WADUP/docs/feature-lock.md before changing the app. Preserve every protected feature unless the owner explicitly directs a change to that specific behavior. A general request to fix, improve, redesign, optimize, add content or ship is insufficient. Never disable checks, refresh snapshots or edit the lock merely to make a build pass. Restore unintended changes. Keep unrelated work independent. This rule supersedes earlier conflicting display guidance.
 
+## Approved map navigation at all widths
+
+The owner requires the WADUP header and category row at the top of every map, including wide desktop windows. Keep What's Happenin and the date strip at the bottom. Never switch to a left sidebar. Keep Food Raters in Account.
+
 ## Approved mobile map baseline
 
 The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. Preserve the glowing WADUP header, category positions and original white and yellow styling, attached dropdown arrows and dropdown styling, bottom safe-area date placement, colors, typography, and overall mobile layout. Changes to any of these require the owner's explicit approval. Keep Food Raters in Account and keep What's Happenin conditional on having content.
