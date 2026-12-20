@@ -67,7 +67,22 @@ function showKey(row){
  return JSON.stringify([stage,titles.get(venue+'|'+name)||name,row.date_str,row.time_str.slice(0,5)]);
 }
 
+// New Orleans building centers (OpenStreetMap via Mapcarta). Match only
+// the reviewed feed point, venue and address. Preserve newer coordinates.
+const newOrleans=new Map([
+ ['mahalia jackson theater',['29.957399,-90.076897','801 north rampart',29.96319,-90.06946]],
+ ['saenger theatre-new orleans',['29.957399,-90.076897','1111 canal',29.95641,-90.07257]],
+ ['orpheum theater',['29.9581394,-90.0758361','129 roosevelt way',29.95449,-90.07282]],
+]);
+function reviewedLocation(row){
+ if(row.city!=='New Orleans'||row.state!=='LA'||row.is_official||row.program)return row;
+ const fix=newOrleans.get(venueKey(row));
+ if(!fix||fix[0]!==Number(row.lat)+','+Number(row.lng)||fix[1]!==street(row))return row;
+ return {...row,lat:fix[2],lng:fix[3]};
+}
+
 export function resolveTicketLocations(rows,usable){
+ rows=rows.map(reviewedLocation);
  const candidates=new Map();
  const fixes=new Map();
  const skip=new Set();

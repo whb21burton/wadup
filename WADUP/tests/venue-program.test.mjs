@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {venuePrograms,nextPerformance} from '../lib/venue-program.js';
 import {renderVenueBill} from '../lib/event-popup.js';
-import {placeStages} from '../lib/event-stack.js';
+import {placeStages,venuePlacements} from '../lib/event-stack.js';
 import {suppressTicketDuplicates} from '../lib/ticket-quality.js';
 
 const day='2026-12-19';
@@ -36,16 +36,39 @@ test('repeat performance advances ahead of a later title without changing its ti
   assert.equal(program.lead,repeat);
   assert.equal(program.bill[1].showings[1].url,repeat.url);
 });
-test('distinct theaters at a shared point have non-overlapping stable labels even above four',()=>{
-  const items=Array.from({length:7},(_,i)=>({pin:{id:'id'+i,el:{style:{left:'130px',top:'100px'}}},
-    root:{style:{}},pill:{style:{},offsetWidth:150,offsetHeight:35},glyph:{offsetWidth:40}}));
-  const offsets=()=>items.map(i=>parseFloat(i.root.style.translate.split(' ')[1])||0);
-  placeStages(items);
-  const before=offsets();
+test('ranked pins overlap naturally until neighborhood zoom, with exceptions only for shared sites',()=>{
+  const pins=Array.from({length:7},(_,i)=>({id:'id'+i,lat:35,lng:-85,happeningRank:i+1,
+    event:show('Play'+i,'19:00','21:00','stage'+i),el:{style:{left:'130px',top:'100px'}}}));
+  const draw=zoom=>{
+    const items=venuePlacements(pins,day,zoom).map(item=>({...item,root:{style:{}},pill:{style:{},offsetHeight:35}}));
+    placeStages(items,zoom);
+    return items.map(i=>parseFloat(i.root.style.translate.split(' ')[1])||0);
+  };
+  const atRest=z=>assert.ok(draw(z).every(v=>v===0));
+  atRest(10);atRest(14.99);
+  const before=draw(15);
   for(const [i,y] of before.entries())for(const other of before.slice(i+1))assert.ok(Math.abs(y-other)>90);
-  placeStages(items);assert.deepEqual(offsets(),before);
-  items.forEach((item,i)=>item.pin.el.style.left=i*300+'px');
-  placeStages(items);assert.ok(offsets().every(v=>v===0));
+  assert.deepEqual(draw(18),before);
+  atRest(14);
+  pins.forEach((p,i)=>{p.lat+=i*.00001;p.event.address=i+' Canal St';});
+  atRest(15);atRest(20);
+  pins[1].event.address='0 Canal Street';
+  assert.equal(draw(15).filter(Boolean).length,2);
+  atRest(14);
+});
+test('New Orleans reviewed theater points are independent and keep ticket links',()=>{
+ const rows=[['Mahalia Jackson Theater','801 North Rampart Street',29.957399,-90.076897],
+ ['Saenger Theatre-New Orleans','1111 Canal Street',29.957399,-90.076897],
+ ['Orpheum Theater','129 Roosevelt Way',29.9581394,-90.0758361]].map(([venue_name,address,lat,lng],i)=>({
+ venue_name,address,lat,lng,city:'New Orleans',state:'LA',name:'Show'+i,tm_id:'t'+i,
+ date_str:day,time_str:'19:00',url:'https://www.ticketmaster.com/event/SHOW'+i}));
+ const output=suppressTicketDuplicates(rows);
+ assert.deepEqual(output.map(r=>[r.lat,r.lng]),[[29.96319,-90.06946],[29.95641,-90.07257],[29.95449,-90.07282]]);
+ assert.deepEqual(output.map(r=>r.url),rows.map(r=>r.url));
+ for(const change of [{address:'different'},{lng:-90.1},{is_official:true},{city:'Chattanooga'}]){
+   const row={...rows[0],...change};
+   assert.deepEqual(suppressTicketDuplicates([row]),[row]);
+ }
 });
 test('Midtown shared point resolves only reviewed names and addresses, preserving ticket identity',()=>{
   const input=[['Richard Rodgers Theatre-NY','226 W. 46th St.'],['Hudson Theatre -NY','145 W. 44th Street'],['Lyric Theatre - NY','213 W 42nd St']].map(([venue_name,address],i)=>({

@@ -70,34 +70,30 @@ export function eventPlacements(pins,day,zoom) {
   const valid=Number.isFinite(lat)&&Number.isFinite(lng);
   const key=valid?JSON.stringify([lat,lng]):group;
   const address=street(pin);
-  const pos=point(pin);
-  const standalone=!performanceVenue(pin.event);
+
+  const canStack=zoom>=15;
   // Only compare to the original anchor. A chain of nearby venues must
   // never pull a whole neighborhood into a column.
   const band=Math.floor(lat*2000); // 55 m latitude bands
-  let column=columns.get(key);
-  if(!column&&valid){
+  let column=canStack && columns.get(key);
+  if(canStack&&!column&&valid){
    for(let i=band-1;i<=band+1&&!column;i++){
     const match=bands.get(i)?.find(a=>{
      if(Math.abs(lat-a.lat)>.0005)return false;
      const meters=Math.hypot(lat-a.lat,(lng-a.lng)*Math.cos(lat*Math.PI/180))*111320;
-     if(address&&address===a.address&&meters<50)return true;
-     if(!standalone||!a.standalone||meters>12||!Number.isFinite(zoom))return false;
-     // Two different doors can project onto the same icon. Only share
-     // their presentation while the nearby rows would collide.
-     return Math.abs(pos.x-a.x)<220 && Math.abs(pos.y-a.y)<64;
+     return !!address && address===a.address && meters<50;
     });
     column=match?.column;
    }
   }
   if(!column){
    column=[];
-   if(valid){
+   if(canStack&&valid){
     if(!bands.has(band))bands.set(band,[]);
-    bands.get(band).push({lat,lng,address,...pos,standalone,column});
+    bands.get(band).push({lat,lng,address,column});
    }
   }
-  columns.set(key,column);
+  columns.set(canStack?key:group,column);
   column.push(...group);
  }
  return [...new Set(columns.values())].flatMap(group=>group.sort((a,b)=>
@@ -128,7 +124,7 @@ function ticketLabels(pin,pill,rankings,styleFor) {
  el.style.setProperty('--wu-map-emoji','calc('+mapEmojiSize(!!rank)+'px * var(--wu-density,1))');
  if(rank)el.style.setProperty('--wu-map-scale','1');else el.style.removeProperty('--wu-map-scale');
  el.dataset.rankZ=rank?String(rankLayer(rank)):'';
- if(!el.classList.contains('wu-pin-selected'))el.style.zIndex=el.dataset.rankZ;
+ if(!el.classList.contains('wu-pin-front'))el.style.zIndex=el.dataset.rankZ;
  if(!pin.standardLabel)pin.standardLabel=pill.firstElementChild;
  if(!labels.length){
   if(pill.firstElementChild!==pin.standardLabel)pill.replaceChildren(pin.standardLabel);
@@ -180,45 +176,27 @@ export function venuePlacements(pins,day,zoom) {
 
 // Include the title, ticket corner and show icons in the vertical allowance.
 // Translate the artwork and its click target together, never the map coordinates.
-function staggerStages(items){
+export function placeStages(items,zoom){
  const columns=new Map();
  for(const item of items){
-  if(!item.column)continue;
+  if(item.stacked)continue;
+  item.root.style.translate='none';
+  if(!(zoom>=15) || !item.column)continue;
   if(!columns.has(item.column))columns.set(item.column,[]);
   const height=item.pill.style.display==='none'?0:item.pill.offsetHeight||32;
   columns.get(item.column).push({...item,height:height+64});
  }
  for(const column of columns.values()){
-  const total=column.reduce((sum,row)=>sum+row.height,0);
-  let y=-(total+column[0].height)/2;
+  // Shared locations only. Keep the order independent of ranking and start time.
+  column.sort((a,b)=>stageKey(a.pin.event).localeCompare(stageKey(b.pin.event)));
+  const anchor=point(column[0].pin);
+  let y=-column.reduce((sum,row)=>sum+row.height,0)/2;
   for(const row of column){
+   const pos=point(row.pin);
+   const dy=(anchor.y-pos.y||0)+y+row.height/2;
+   row.root.style.translate='0px '+dy+'px';
    y+=row.height;
-   row.root.style.translate='0px '+y+'px';
   }
- }
-}
-
-// Place ranked labels first. Never use a translated child as the next
-// layout's origin. Offset each complete visual and its clickable content.
-export function placeStages(items){
- const occupied=[];
- const ordered=items.filter(i=>!i.stacked).sort((a,b)=>
-   (a.pin.happeningRank??Infinity)-(b.pin.happeningRank??Infinity)||
-   String(a.pin.id).localeCompare(String(b.pin.id)));
- for(const {pin,pill,root,glyph} of ordered){
-   const {x,y}=point(pin);
-   const named=pill.style.display!=='none';
-   const half=Math.max(20,named?(pill.offsetWidth||120)/2:0,(glyph.offsetWidth||0)/2)+5;
-   const top=y-25-(named?(pill.offsetHeight||32)+12:0);
-   const bottom=y+22;
-   const near=occupied.filter(b=>b.left<x+half && b.right>x-half);
-   let dy=0;
-   if(near.some(b=>b.top<bottom && b.bottom>top)){
-     const offsets=near.flatMap(b=>[b.top-bottom-4,b.bottom-top+4]).sort((a,b)=>Math.abs(a)-Math.abs(b));
-     dy=offsets.find(d=>near.every(b=>bottom+d<=b.top||top+d>=b.bottom))??0;
-   }
-   root.style.translate=dy?'0px '+dy+'px':'none';
-   occupied.push({left:x-half,right:x+half,top:top+dy,bottom:bottom+dy});
  }
 }
 
@@ -283,13 +261,9 @@ export function layoutEventPins(pins,map,day,venues,rankings=null,styleFor) {
   if(ticket)timeTicketIcon(ticket,pin.compactEvents?null:pin.lead||event,day);
   return {pin,pill,tail,glyph,stacked,root,column,expanded:expanded?group:null};
  });
- // Keep ranked names distinct even before neighborhood zoom.
- if(!neighborhood && rankings)placeStages(items.filter(i=>i.pin.happeningRank && Number.isFinite(point(i.pin).x)));
+ // Like restaurant pins, screen overlap alone never changes a location.
+ placeStages(items,zoom);
  if(neighborhood){
-  // For real overlays use projected pixels, including collisions across
-  // nearby streets. The geographic marker and its popup anchor never move.
-  if(items.every(item=>Number.isFinite(point(item.pin).x)))placeStages(items);
-  else staggerStages(items);
   // Wrapped titles need additional room. Preserve the 44px baseline
   // spacing for single lines and keep the group centered at the pin.
   const blocks=new Map();

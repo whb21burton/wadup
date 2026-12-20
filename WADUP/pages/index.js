@@ -1318,12 +1318,6 @@ export default function WadUp() {
     return fixed;
   }
 
-  // ── Nudge a new pin's position apart from any already-dropped pin sitting
-  // at (or within ~20m of) the same spot, so pins never render exactly
-  // stacked on top of each other. Checks BOTH venue/bar pins (mapMarkers)
-  // and TM event pins (tmMarkers) — called fresh on every drop, so within a
-  // dense cluster the first pin dropped keeps the real coordinate and later
-  // ones fan out around it in ring order. ──
   // Always anchor venue and event pins to their stored geographic coordinates.
   // Never nudge them to avoid collisions: rank redraws and zoom changes must
   // not move a business to another building or street.
@@ -2146,7 +2140,7 @@ export default function WadUp() {
       return renderVenueBill(bill.map(event=>({pin:{event,icon:specificEventEmoji(event),category:eventKind(event)}})),day,TM_AFFILIATE_ID);
     };
 
-    const offsetPos = { lat: ev.lat, lng: ev.lng };
+    const offsetPos = getOffsetPosition(ev.lat, ev.lng);
     const pos    = new window.google.maps.LatLng(offsetPos.lat, offsetPos.lng);
     const marker = new window.google.maps.Marker({
       position: pos, map,
@@ -2185,11 +2179,15 @@ export default function WadUp() {
     bindMapPin(el,map,()=>handlePinInteraction(ev.id));
     const syncEventStack = () => {
       const selected = map.__wadupSelectedVenueId === ev.id;
-      el.style.zIndex = selected ? '2147483000' : el.matches(':hover') ? '2147482000' : (el.dataset.rankZ || '');
+      const hovered = el.matches(':hover') || el.matches(':focus-within');
+      el.style.zIndex = selected ? '2147483000' : hovered ? '2147482000' : (el.dataset.rankZ || '');
+      el.classList.toggle('wu-pin-front', selected || hovered);
       contentEl.style.transform = 'scale(1)';
     };
     el.addEventListener('pointerenter', e=>{if(e.pointerType==='mouse')syncEventStack();});
     el.addEventListener('pointerleave', syncEventStack);
+    el.addEventListener('focusin', syncEventStack);
+    el.addEventListener('focusout', () => requestAnimationFrame(syncEventStack));
     el.addEventListener('wadup-restack', syncEventStack);
     if (ev.venueId === 'chattanooga-songbirds') {
       let closeTimer;
