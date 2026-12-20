@@ -2,7 +2,7 @@
   "approvedCommit": "48691bb6e575752ba9c6dfd1e6224afa89084ba9",
   "files": {
     "lib/activity-progress.js": "42786fe3514a21092bd6426252e0170a67f3cc5db5e06af20850e79e0a1ec7e0",
-    "lib/data.js": "5957a1a3f48562ba7b6be59476b0dcb7e8a4cc1d4fb5c2408266450119de81e5",
+    "lib/data.js": "c1e97d071cdda3b981cca290cab2ecedf9a9c9704e5b8743f6f0f2ece7d986e3",
     "lib/event-icons.js": "ea6c7a7823b20f463fc5af47261f01ca22ef48d6030cea00f90ebc6f7b3625a9",
     "lib/event-popup.js": "b8c23e9a2ba8310d9a6ec66e672ddf051fa9df505836a3537d4d57d1cb7dfe45",
     "lib/event-stack.js": "ebf7ac3b05c2b0685c033eed874f8980b71a05c442866c596ce072618de4a378",

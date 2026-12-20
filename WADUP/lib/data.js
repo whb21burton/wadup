@@ -36,6 +36,7 @@ export const CATEGORY_CHIPS = [
     { id: 'Pizza', label: 'Pizza' },
     { id: 'Breakfast', label: 'Breakfast' },
     { id: 'Southern', label: 'Southern' },
+    { id: 'Bakery & Desserts', label: 'Bakery & Desserts' },
     { id: 'Other Restaurants', label: 'Other Restaurants' },
     { id: COFFEE_SUBCATEGORY, label: '☕ Coffee & Cafés' },
   ]},
@@ -64,7 +65,13 @@ export const CATEGORY_CHIPS = [
 // filters. Do not rely on the admin manually re-tagging every venue.
 const SUBCATEGORY_ALIASES = {
   'italian/greek': ['italian','italian restaurant','greek','greek restaurant'],
-  'other restaurants': ['restaurant','brazilian restaurant','buffet restaurant','european restaurant','french restaurant','latin american restaurant','sandwich shop','desserts','bar and grill'],
+  'bakery & desserts': [
+    'bakery','bakeries','baker','bakers','bakery and desserts','dessert','desserts',
+    'dessert shop','dessert restaurant','cake shop','cupcake shop','cookie shop',
+    'ice cream','ice cream shop','gelato shop','frozen yogurt shop','donut shop',
+    'doughnut shop','pastry shop','patisserie','chocolate shop','shaved ice shop'
+  ],
+  'other restaurants': ['restaurant','brazilian restaurant','buffet restaurant','european restaurant','french restaurant','latin american restaurant','sandwich shop','bar and grill'],
   'american': ['american restaurant'],
   'mexican': ['mexican restaurant','tex mex restaurant'],
   'asian': ['asian restaurant','chinese restaurant','japanese restaurant','thai restaurant','sushi restaurant','ramen restaurant'],

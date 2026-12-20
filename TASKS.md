@@ -943,3 +943,7 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 
 - [x] Owner explicitly requested top category navigation and no left sidebar at any size. Adopted the existing phone controls on the full-width map, preserving bottom dates, What's Happenin, and Food Raters through Account. Previous DEV fe9ca26 / dpl_Bo6HTR4YREnWvotGAiKxE9DB7ZXQ.
 - [x] Added navigation tests and updated only the approved navigation and visual checks in the lock. 101 local tests passed. Offline fixture screenshots matched at 390, 768, 769 and 1280 CSS pixels against the original phone dock extended to desktop. Physical device testing remains separate.
+
+## 2026-12-19 · P10 restaurant subcategory and private review curation
+
+Owner explicitly requested a bakery and dessert subcategory in Restaurants. Added Bakery & Desserts to the existing restaurant selector and Admin options. Routed dessert tags out of Other Restaurants and included legacy bakery and ice cream tags. Reviewed the data.js diff, its single approved file entry, and both matching manifest checks. No change to the approved visual checkpoint, map layout, ranking, or Home. Three focused tests, 101 locked tests, local production build with an offline credential placeholder, and four baseline screenshot comparisons in Edge passed. The separate P10 private DEV sweep withdrew 45 of 147 temporary discovery rows, with 102 remaining and no regular venue edits. Protected preview and DEV readback follow local verification.
