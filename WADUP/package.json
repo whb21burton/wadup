@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "test:locked": "node scripts/feature-lock.mjs",
     "start": "next start"
   },
   "dependencies": {

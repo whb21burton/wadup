@@ -1,0 +1,39 @@
+name: WADUP feature lock
+on:
+  push:
+    branches: [integration/profile-business]
+  pull_request:
+    branches: [integration/profile-business]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          ref: 48691bb6e575752ba9c6dfd1e6224afa89084ba9
+          path: approved
+          persist-credentials: false
+          sparse-checkout: WADUP
+      - name: Require the approved file manifest
+        run: |
+          cd WADUP
+          echo '8bccbe9ad026e0d4027a2823ea6c408b714b4fc1abbae79810e1219a0cf864a2  docs/feature-lock.json' | sha256sum -c -
+      - name: Test protected behavior
+        working-directory: WADUP
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run test:locked
+      - name: Compare mobile and desktop screenshots offline
+        working-directory: WADUP
+        run: |
+          ln -s "$PWD/node_modules" ../approved/WADUP/node_modules
+          node scripts/visual-lock.mjs ../approved/WADUP

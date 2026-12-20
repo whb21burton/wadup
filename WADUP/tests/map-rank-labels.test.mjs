@@ -78,11 +78,11 @@ test('compact label opens its own show and expanded rows include unranked names'
     assert.equal(pins[0].pill.style.display,'');
     assert.equal(pins[1].pill.style.display,'');
     assert.equal(pins[1].pill.style.left,'calc(100% + 6px)');
-    assert.equal(pins[1].el.style['--wu-map-emoji'],'24px');
+    assert.equal(pins[1].el.style['--wu-map-emoji'],'calc(24px * var(--wu-density,1))');
     winners.clear();
     draw(16);
     assert.ok(pins.every(pin=>pin.pill.style.display===''));
-    assert.equal(pins[1].el.style['--wu-map-emoji'],'14px');
+    assert.equal(pins[1].el.style['--wu-map-emoji'],'calc(14px * var(--wu-density,1))');
   }finally{global.document=before;}
 });
 

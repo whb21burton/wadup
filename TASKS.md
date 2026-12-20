@@ -932,3 +932,9 @@ Added regional discovery and private intake totals, filtered contact gaps and in
 ## December 19 — Star and venue calendar music
 - Reproduced the omitted Jessamyn Rains show at Puckett's. Use the existing visible venue calendar as an additional source of star eligibility without changing recurring music verification.
 - 57 tests passed. Replayed four DEV venue-calendar music entries with stored category assignments and separate schedule fixtures. The map and sheet included the appropriate shows. Device review pending.
+
+## December 19, 2026 — Owner feature lock
+
+- [x] Owner explicitly locked the map, navigation, rankings, filters, badges, timing, profiles and ticket behavior. See WADUP/docs/feature-lock.md and AGENTS.md. Only explicit owner direction changes the protected scope.
+- [x] Checkpoint 48691bb6e575752ba9c6dfd1e6224afa89084ba9 and prior DEV deployment dpl_5YFioBmV2ZoZcXPDq6FUEVD2n6pb. Added the Next build guard and offline screenshot comparison. Corrected two obsolete expected emoji CSS expressions to include the existing density multiplier. No application UI or data edits.
+- [x] 99 local tests passed. Separate mutations to global styles, event pin placement and a required test each failed the guard. Synthetic fixture HTML matched. Use the GitHub workflow result for screenshot status.

@@ -14,15 +14,19 @@ WADUP is an existing application. The owner's existing design decisions take pre
 - Maintain `TASKS.md` with outstanding tasks and completed work. Record verification for completed development work.
 - Continue through authorized tasks without repeatedly requesting permission.
 
+## Owner feature lock — December 19, 2026
+
+Read WADUP/docs/feature-lock.md before changing the app. Preserve every protected feature unless the owner explicitly directs a change to that specific behavior. A general request to fix, improve, redesign, optimize, add content or ship is insufficient. Never disable checks, refresh snapshots or edit the lock merely to make a build pass. Restore unintended changes. Keep unrelated work independent. This rule supersedes earlier conflicting display guidance.
+
 ## Approved mobile map baseline
 
-The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. Preserve the glowing WADUP header, category positions and original white and yellow styling, attached dropdown arrows and dropdown styling, bottom safe-area date placement, colors, typography, and overall mobile layout. Changes to any of these require the owner's explicit approval. Keep Food Raters in Account and keep Happening Today conditional on having content.
+The owner approved the restored mobile map on dev.wadup.app at commit 065e6c6. Preserve the glowing WADUP header, category positions and original white and yellow styling, attached dropdown arrows and dropdown styling, bottom safe-area date placement, colors, typography, and overall mobile layout. Changes to any of these require the owner's explicit approval. Keep Food Raters in Account and keep What's Happenin conditional on having content.
 
 ## WADUP homepage and map pins
 
 - The default map and the WADUP logo show only verified happenings on the selected date. Use the shared activity icons for trivia, karaoke, live music, sports and other scheduled happenings. Preserve the venue glyph and approved activity indicator placement at established venues, and use event-specific emojis for standalone events. Scheduled activities use the venue's local date and time.
 - Keep ordinary happy hours off the WADUP homepage. Only explicitly approved exceptional happy hours may appear there while active, with a clock engulfed in flames. Do not automatically classify or qualify an exceptional happy hour.
-- Put a clock filter beside the music filter in Restaurants and Bars & Nightlife. The filter shows verified happy hours for the selected venue-local date, intersects with the selected subcategories and preserves the existing map styling and interactions.
+- Put a clock filter beside the entertainment star filter in Restaurants and Bars & Nightlife. The filter shows verified happy hours for the selected venue-local date, intersects with the selected subcategories and preserves the existing map styling and interactions.
 - Ordinary venue pins belong in their matching categories, including protected DEV discovery review inventory. A staged venue must never appear on WADUP merely because review mode is active.
 - Display map rank pills for positions 1–5 only. Every ranked pin shows its rank and full venue name at every zoom. Allow names to wrap and keep ranked names visible in crowded areas. Preserve the ranking calculation, medal colors, emojis and marker interactions.
 - Reserve 🔥 on map markers for active, independently approved qualifying Hot Deals, including exceptional happy hours. Use food or other appropriate emojis for ordinary venue pins. Keep regression coverage for homepage eligibility, date switching, category navigation and protected review.
