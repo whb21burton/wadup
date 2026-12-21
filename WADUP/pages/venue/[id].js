@@ -2,6 +2,7 @@ import AdminEditPanel from '../../components/AdminEditPanel';
 import AdminProfileListing from '../../components/business/AdminProfileListing';
 import SchedulePriceFields from '../../components/SchedulePriceFields';
 import {formatSchedulePrice} from '../../lib/schedule-prices';
+import {scheduleTimeLabel} from '../../lib/schedule-time-label.mjs';
 import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
@@ -44,7 +45,7 @@ const calendarMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'US
 const calendarMonthKey = date => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
 
 function ScheduleEntry({entry:e, children}) {
-  const time = e.start ? [formatTime(e.start),formatTime(e.end)].filter(Boolean).join(' – ') : e.kind==='brunch' && e.end ? 'Until '+formatTime(e.end) : 'Time not listed';
+  const time = scheduleTimeLabel(e,formatTime);
   const heading = <>
     <span className="wu-calendar-entry-title"><CalendarGlyph entry={e}/><strong>{e.title || EVENT_TYPE_LABELS[e.kind] || 'Event'}</strong></span>
     <small>{time}</small>
