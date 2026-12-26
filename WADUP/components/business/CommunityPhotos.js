@@ -1,4 +1,15 @@
 import {useState,useEffect} from 'react';
+const licenses={'CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC0 1.0':'https://creativecommons.org/publicdomain/zero/1.0/'};
+export function Credit({credit:c}){
+ if(!c||!Object.hasOwn(licenses,c.license)||!c.author||!c.title||!c.changes)return null;
+ let url;try{url=new URL(c.source)}catch{return null}
+ if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)return null;
+ return <small style={{display:'block',overflowWrap:'anywhere'}}>
+  <a href={url.href} rel="noreferrer nofollow">{c.title}</a> by {c.author}
+  {' · '}<a href={licenses[c.license]} rel="noreferrer">{c.license}</a>
+  {' · '}{c.changes}
+ </small>;
+}
 export default function CommunityPhotos({venue,session,name}){
  const [list,setList]=useState([]),[admin,setAdmin]=useState(false),[reload,setReload]=useState(0);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -34,6 +45,7 @@ export default function CommunityPhotos({venue,session,name}){
  {list.map(p=><figure key={p.id} style={{margin:'8px 0'}}>
   <img style={{maxWidth:'100%',maxHeight:320}} alt={name+' community photo'} src={'data:image/webp;base64,'+p.src}/>
   <figcaption>{p.state!=='approved'&&p.state+' '}
+   {p.state==='approved'&&<Credit credit={p.credit}/>}
    {token&&p.state==='approved'&&!p.mine&&<button disabled={busy} onClick={()=>save('report',p.id)}>Report photo</button>}
    {admin&&!p.mine&&p.state!=='approved'&&<button disabled={busy} onClick={()=>save('approve',p.id)}>Confirm rights, branch and quality and approve</button>}
    {(p.mine||admin)&&<button disabled={busy} onClick={()=>save('remove',p.id)}>Remove photo</button>}

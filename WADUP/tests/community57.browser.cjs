@@ -20,6 +20,17 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
  await p.locator('[type=checkbox]').check();await p.locator('button').click();
  await p.getByText(/Submitted for/).waitFor({timeout:2000});
  assert.deepEqual(await p.evaluate(()=>calls),['list','submit','list']);
- console.log(width,'offline layout and consent passed');await p.close();
+ await p.evaluate(()=>{
+   const c={title:'Storefront',author:'Fixture Artist',license:'CC BY 4.0',source:'https://example.org/photo',changes:'Resized'};
+   const host=document.createElement('aside');document.body.append(host);
+   ReactDOM.createRoot(host).render(React.createElement('div',null,
+     React.createElement(exports.Credit,{credit:c}),
+     React.createElement(exports.Credit,{credit:{...c,source:'javascript:alert(1)'}})));
+ });
+ await p.locator('aside a').first().waitFor({timeout:2000});
+ assert.equal(await p.locator('aside a').count(),2);
+ assert.equal(await p.locator('aside a').last().getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ console.log(width,'offline layout, attribution and consent passed');await p.close();
  }}finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
