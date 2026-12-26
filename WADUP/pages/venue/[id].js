@@ -5,6 +5,7 @@ import {formatSchedulePrice} from '../../lib/schedule-prices';
 import {scheduleTimeLabel} from '../../lib/schedule-time-label.mjs';
 import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
+import CommunityPhotos from '../../components/business/CommunityPhotos';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
 import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {buildVenueCalendar,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
@@ -1058,6 +1059,8 @@ export default function VenuePage() {
             </div>}
           </section>
 
+          {process.env.NEXT_PUBLIC_SUPABASE_URL==='https://abershsbvasnmexgaeje.supabase.co' && venue.id===id &&
+            <CommunityPhotos key={id+':'+(session?.user?.id||'guest')} venue={id} session={session} name={venue.name}/>}
           <PublicHotDeals venue={id} session={session}/>
           {restaurantMenuAvailable && businessMenuData?.id===id && <PublicMenu menu={businessMenuData.result}/>}
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
