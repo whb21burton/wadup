@@ -10,7 +10,7 @@ export function Credit({credit:c}){
   {' · '}{c.changes}
  </small>;
 }
-export default function CommunityPhotos({venue,session,name}){
+export default function CommunityPhotos({venue,session,name,onCover}){
  const [list,setList]=useState([]),[admin,setAdmin]=useState(false),[reload,setReload]=useState(0);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const token=session?.access_token;
@@ -21,10 +21,14 @@ export default function CommunityPhotos({venue,session,name}){
  }
  useEffect(()=>{
   let active=true;
-  setList([]);setAdmin(false);
-  if(venue)request('list').then(r=>{if(active){setList(r.items);setAdmin(r.moderator);}}).catch(()=>{if(active)setMessage('Photo gallery unavailable.');});
+  setList([]);setAdmin(false);onCover?.(null);
+  if(venue)request('list').then(r=>{if(active){
+   setList(r.items);setAdmin(r.moderator);
+   const photo=r.items.find(p=>p.state==='approved'&&p.cover===true&&p.src&&Credit({credit:p.credit}));
+   if(photo)onCover?.({venue,photo});
+  }}).catch(()=>{if(active)setMessage('Photo gallery unavailable.');});
   return ()=>{active=false;};
- },[venue,token,reload]);
+ },[venue,token,reload,onCover]);
  async function save(action,photo,form){
   if(busy)return;
   setBusy(true);

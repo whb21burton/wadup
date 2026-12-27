@@ -5,7 +5,7 @@ import {formatSchedulePrice} from '../../lib/schedule-prices';
 import {scheduleTimeLabel} from '../../lib/schedule-time-label.mjs';
 import ScheduleRepeatPattern,{scheduleRepeatLabel} from '../../components/ScheduleRepeatPattern';
 import {PublicHotDeals} from '../../components/business/HotDeals';
-import CommunityPhotos from '../../components/business/CommunityPhotos';
+import CommunityPhotos,{Credit} from '../../components/business/CommunityPhotos';
 import {calendarEvents,IMPORT_EVENT_TYPES} from '../../lib/imported-calendar';
 import {shiftScheduleDate} from '../../lib/schedule-publication';
 import {buildVenueCalendar,calendarActivityIcon,venueAddressLabel} from '../../lib/venue-calendar';
@@ -163,6 +163,7 @@ export default function VenuePage() {
   const [editingProfile,setEditingProfile]=useState(false);
   const [profileDraft,setProfileDraft]=useState({});
   const [coverSource,setCoverSource]=useState('');
+  const [licensedPhoto,setLicensedPhoto]=useState(null);
   const [coverX,setCoverX]=useState(50);
   const [coverY,setCoverY]=useState(50);
   const [coverUploading,setCoverUploading]=useState(false);
@@ -747,6 +748,8 @@ export default function VenuePage() {
 
   const social = businessDetails?.instagram!==undefined ? businessDetails : venue.social_links || {};
   const businessCover=businessMediaUrl(businessDetails?.cover);
+  const fallbackPhoto=licensedPhoto?.venue===id&&venue?.id===id&&!businessCover&&!venue?.cover_photo_url&&
+    !venue?.cover_photo_mobile_url&&!venue?.custom_cover_photo&&!coverEditorOpen&&!coverSource&&licensedPhoto?.photo;
   const businessLogo=businessMediaUrl(businessDetails?.logo);
   const businessMenu=businessMediaUrl(businessDetails?.menu) || businessDetails?.menu_url;
   const locationLabel=venueAddressLabel(venue.address,venue.city,venue.state);
@@ -842,6 +845,9 @@ export default function VenuePage() {
               <img className="wu-cover-hero-image wu-cover-desktop" src={coverEditorOpen&&coverPreviewMode==='desktop'&&coverSource?coverSource:(businessCover||venue.cover_photo_url||venue.cover_photo_mobile_url)} alt="" style={coverImageStyle('desktop')}/>
               <img className="wu-cover-hero-image wu-cover-mobile" src={coverEditorOpen&&coverPreviewMode==='mobile'&&coverSource?coverSource:(businessCover||venue.cover_photo_mobile_url||venue.cover_photo_url)} alt="" style={coverImageStyle('mobile')}/>
               <div className="wu-cover-photo-shade"/>
+            </> : fallbackPhoto ? <>
+              <img className="wu-cover-hero-image" style={{display:'block',width:'100%',height:'100%',objectFit:'cover'}} alt={venue.name+' exterior'} src={'data:image/webp;base64,'+fallbackPhoto.src}/>
+              <div className="wu-cover-photo-shade"/>
             </> : <div className="venue-cover-gradient" />}
             {canManage&&editingProfile&&<button type="button" className="wu-cover-edit-trigger" onClick={openCoverEditor} title="Upload or reposition cover photo" aria-label="Edit cover photo">📷 Edit cover photo</button>}
             <button
@@ -862,6 +868,7 @@ export default function VenuePage() {
             >{editingProfile ? '✓' : '✏️'}</button>}
           </div>
 
+          {fallbackPhoto&&<div style={{background:'#fff',color:'#222',padding:'6px 14px'}}><Credit credit={fallbackPhoto.credit}/></div>}
           {coverEditorOpen&&<div className="wu-cover-inline-controls" onPointerDown={e=>e.stopPropagation()}>
             <div className="wu-cover-inline-top"><strong>📷 Edit cover on profile</strong><button type="button" onClick={()=>setCoverEditorOpen(false)} aria-label="Close cover editor">✕</button></div>
             <p>Drag the actual picture to position it. Zoom out or in, then save.</p>
@@ -1060,7 +1067,7 @@ export default function VenuePage() {
           </section>
 
           {process.env.NEXT_PUBLIC_SUPABASE_URL==='https://abershsbvasnmexgaeje.supabase.co' && venue.id===id &&
-            <CommunityPhotos key={id+':'+(session?.user?.id||'guest')} venue={id} session={session} name={venue.name}/>}
+            <CommunityPhotos key={id+':'+(session?.user?.id||'guest')} venue={id} session={session} name={venue.name} onCover={setLicensedPhoto}/>}
           <PublicHotDeals venue={id} session={session}/>
           {restaurantMenuAvailable && businessMenuData?.id===id && <PublicMenu menu={businessMenuData.result}/>}
           <nav className="wu-profile-tabs" aria-label="Venue profile sections">
