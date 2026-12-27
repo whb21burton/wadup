@@ -20,7 +20,9 @@ export default async function handler(req,res){
   }
   if(action!=='list'&&!user)return res.status(401).end();
   if(action==='submit'&&consent!==true)return res.status(400).end();
-  const {data,error}=await supabaseAdmin.rpc('wadup_contribution57',{v:venue,u:user,action,photo:photo||null,moderator,payload:action==='submit'?await cleanPhoto(image):null});
+  // Older clients cannot display attribution. Return only ordinary submissions to them.
+  const payload=action==='submit'?await cleanPhoto(image):action==='list'&&req.body.credits===1?'credits62':null;
+  const {data,error}=await supabaseAdmin.rpc('wadup_contribution57',{v:venue,u:user,action,photo:photo||null,moderator,payload});
   if(error)throw Error();
   res.json({items:action==='list'?data:[],moderator});
  }catch{return res.status(422).end();}

@@ -15,7 +15,7 @@ export default function CommunityPhotos({venue,session,name}){
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const token=session?.access_token;
  async function request(action,body={}){
-  const r=await fetch('/api/community-photo',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({venue,action,...body})});
+  const r=await fetch('/api/community-photo',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({venue,action,credits:1,...body})});
   if(!r.ok)throw Error();
   return r.json();
  }
@@ -45,7 +45,7 @@ export default function CommunityPhotos({venue,session,name}){
  {list.map(p=><figure key={p.id} style={{margin:'8px 0'}}>
   <img style={{maxWidth:'100%',maxHeight:320}} alt={name+' community photo'} src={'data:image/webp;base64,'+p.src}/>
   <figcaption>{p.state!=='approved'&&p.state+' '}
-   {p.state==='approved'&&<Credit credit={p.credit}/>}
+   <Credit credit={p.credit}/>
    {token&&p.state==='approved'&&!p.mine&&<button disabled={busy} onClick={()=>save('report',p.id)}>Report photo</button>}
    {admin&&!p.mine&&p.state!=='approved'&&<button disabled={busy} onClick={()=>save('approve',p.id)}>Confirm rights, branch and quality and approve</button>}
    {(p.mine||admin)&&<button disabled={busy} onClick={()=>save('remove',p.id)}>Remove photo</button>}
