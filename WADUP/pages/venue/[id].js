@@ -868,7 +868,6 @@ export default function VenuePage() {
             >{editingProfile ? '✓' : '✏️'}</button>}
           </div>
 
-          {fallbackPhoto&&<div style={{background:'#fff',color:'#222',padding:'6px 14px'}}><Credit credit={fallbackPhoto.credit}/></div>}
           {coverEditorOpen&&<div className="wu-cover-inline-controls" onPointerDown={e=>e.stopPropagation()}>
             <div className="wu-cover-inline-top"><strong>📷 Edit cover on profile</strong><button type="button" onClick={()=>setCoverEditorOpen(false)} aria-label="Close cover editor">✕</button></div>
             <p>Drag the actual picture to position it. Zoom out or in, then save.</p>
@@ -953,6 +952,7 @@ export default function VenuePage() {
         </div>
 
         <div className="venue-body">
+          {fallbackPhoto&&<div style={{background:'#fff',color:'#222',padding:'8px 14px',marginBottom:12}}><Credit credit={fallbackPhoto.credit}/></div>}
 
           {venue.google_photo_refs?.length > 0 && (
             <div className="google-photos-gallery">
