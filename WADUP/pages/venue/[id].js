@@ -364,7 +364,7 @@ export default function VenuePage() {
   const calendarEntries=useMemo(()=>new Map(calendarCells.filter(Boolean).map(day=>{
     const date=monthKey+'-'+String(day).padStart(2,'0');
     return [day,buildVenueCalendar(date,activitySchedule,selectedMonth?.events??events,selectedMonth?.offers??[],liveRows)
-      .filter(entry=>!['food_special','specials','promotion'].includes(entry.kind))];
+      .filter(entry=>!['specials','promotion'].includes(entry.kind))];
   })),[calendarCells,monthKey,activitySchedule,events,selectedMonth,liveRows]);
   const selectedEntries=calendarEntries.get(calendarDay)||[];
   const [sortMode,  setSortMode]  = useState('recent');
