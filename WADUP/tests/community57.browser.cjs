@@ -25,11 +25,14 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require
    const host=document.createElement('aside');document.body.append(host);
    ReactDOM.createRoot(host).render(React.createElement('div',null,
      React.createElement(exports.Credit,{credit:c}),
+     React.createElement(exports.Credit,{credit:{...c,license:'CC BY-SA 3.0'}}),
      React.createElement(exports.Credit,{credit:{...c,source:'javascript:alert(1)'}})));
  });
  await p.locator('aside a').first().waitFor({timeout:2000});
- assert.equal(await p.locator('aside a').count(),2);
- assert.equal(await p.locator('aside a').last().getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
+ assert.equal(await p.locator('aside a').count(),4);
+ assert.equal(await p.locator('aside a').nth(1).getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
+ assert.equal(await p.locator('aside a').last().getAttribute('href'),'https://creativecommons.org/licenses/by-sa/3.0/');
+ assert.match(await p.locator('aside').innerText(),/same CC BY-SA 3.0 license/);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  console.log(width,'offline layout, attribution and consent passed');await p.close();
  }}finally{await browser.close()}

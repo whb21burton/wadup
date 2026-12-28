@@ -1,5 +1,9 @@
 import {useState,useEffect} from 'react';
 const licenses={'CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC0 1.0':'https://creativecommons.org/publicdomain/zero/1.0/'};
+for(const version of ['2.0','2.5','3.0','4.0']){
+ licenses['CC BY '+version]='https://creativecommons.org/licenses/by/'+version+'/';
+ licenses['CC BY-SA '+version]='https://creativecommons.org/licenses/by-sa/'+version+'/';
+}
 export function Credit({credit:c}){
  if(!c||!Object.hasOwn(licenses,c.license)||!c.author||!c.title||!c.changes)return null;
  let url;try{url=new URL(c.source)}catch{return null}
@@ -8,6 +12,7 @@ export function Credit({credit:c}){
   <a href={url.href} rel="noreferrer nofollow">{c.title}</a> by {c.author}
   {' · '}<a href={licenses[c.license]} rel="noreferrer">{c.license}</a>
   {' · '}{c.changes}
+  {c.license.startsWith('CC BY-SA ')&&<> · This image version is available under the same {c.license} license.</>}
  </small>;
 }
 export default function CommunityPhotos({venue,session,name,onCover}){
@@ -15,7 +20,7 @@ export default function CommunityPhotos({venue,session,name,onCover}){
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const token=session?.access_token;
  async function request(action,body={}){
-  const r=await fetch('/api/community-photo',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({venue,action,credits:1,...body})});
+  const r=await fetch('/api/community-photo',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({venue,action,credits:1,shareAlike:1,...body})});
   if(!r.ok)throw Error();
   return r.json();
  }
